@@ -674,6 +674,10 @@ async function resolveProduceFileVerdict(params: {
 const ALREADY_MADE_THIS_TURN_NOTE =
 	"This file was already made in this turn, so no second copy was made. Tell the user about the one that exists; if it needs a change, say what you would change and offer it as the next step, and never say a change landed.";
 
+function isHistoryLookup({ mode }: { mode?: string }): boolean {
+	return mode === "history" || mode === "project";
+}
+
 // ── Tool factory ───────────────────────────────────────────────
 
 export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
@@ -904,510 +908,397 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
 						recorder,
 					}),
 					fetch_url: asExecutableTool(
-						tool({
-							description: i18n.fetch_url.description,
-							inputSchema: fetchUrlInputSchema,
-							execute: async (
-								input: z.infer<typeof fetchUrlInputSchema>,
-								options: ToolExecutionOptions<unknown>,
-							) => {
-								const safeInput = sanitizeFetchUrlInput(input);
-								return executeToolWithEnvelope({
-									toolName: "fetch_url",
-									timeoutMs: TOOL_TIMEOUTS_MS.fetch_url,
-									readOnly: true,
-									options,
-									recorder,
-									run: async (abortSignal) => {
-										// Only an address the user typed or a tool returned is
-										// fetched (docs/plans/exfil-channels): the model chooses
-										// these addresses, and it reads pages a stranger may have
-										// written, so one it picked may carry private data in its
-										// path, query or host. A refused address never reaches
-										// Parallel and stays only in this call's recorded input;
-										// the model hears how many, never which, and the log
-										// carries counts only.
-										const { allowed, refusedCount } =
-											await urlProvenance.partition(safeInput.urls);
-										logRefusedAddresses({
-											tool: "fetch_url",
-											allowed: allowed.length,
-											refused: refusedCount,
-										});
-										if (refusedCount > 0 && allowed.length === 0) {
-											throw new FetchUrlRefusedError(
-												allAddressesRefusedMessage(refusedCount),
-												refusedCount,
-											);
-										}
-										// What is fetched, cached and billed is what was allowed,
-										// as the check compared it: the comparison leaves the
-										// fragment out, so none is handed on (Parallel's reader
-										// opens the address it is given, and a page that runs
-										// script can read its fragment).
-										const fetchInput: FetchUrlInput = {
-											...safeInput,
-											urls: [
-												...new Set(
-													allowed.map((url) => url.split("#", 1)[0] ?? url),
-												),
-											],
-										};
-										// Per-conversation cache: fetching the same URL set again
-										// this conversation (including a fetch_url that repeats a
-										// server pasted-URL prefetch, see normal-chat-context.ts) is
-										// served from memory instead of paying and waiting twice
-										// (see tool-result-cache.ts). Keyed on {urls, objective}
-										// only — not on maxCharsTotal below — so a hit is still
-										// re-sized to THIS turn's model context window when the
-										// payload is built.
-										const cacheKey = buildToolResultCacheKey({
-											conversationId: ctx.conversationId,
-											toolName: "fetch_url",
-											input: fetchInput,
-										});
-										const cached =
-											getCachedToolResult<GroundedWebResult>(cacheKey);
-										// Size returned page content to the selected model's context
-										// window, and chain this fetch to the conversation's session.
-										const maxCharsTotal = resolveFetchContentCharCap(
-											await resolveModelContextTokens(ctx.modelId),
+						tool(
+							defineTool({
+								toolName: "fetch_url",
+								...i18n.fetch_url,
+								inputSchema: fetchUrlInputSchema,
+								recorder,
+								sourceType: "web",
+								readOnly: true,
+								// The recorded input is what the model asked for, refused addresses
+								// included: the one place they are kept.
+								recordedInput: sanitizeFetchUrlInput,
+								run: async ({ input, options, abortSignal }) => {
+									// Only an address the user typed or a tool returned is
+									// fetched (docs/plans/exfil-channels): the model chooses
+									// these addresses, and it reads pages a stranger may have
+									// written, so one it picked may carry private data in its
+									// path, query or host. A refused address never reaches
+									// Parallel and stays only in this call's recorded input;
+									// the model hears how many, never which, and the log
+									// carries counts only.
+									const { allowed, refusedCount } =
+										await urlProvenance.partition(input.urls);
+									logRefusedAddresses({
+										tool: "fetch_url",
+										allowed: allowed.length,
+										refused: refusedCount,
+									});
+									if (refusedCount > 0 && allowed.length === 0) {
+										throw new FetchUrlRefusedError(
+											allAddressesRefusedMessage(refusedCount),
+											refusedCount,
 										);
-										let result: GroundedWebResult;
-										if (cached) {
-											result = cached;
-										} else {
-											const { parallelApiKey, parallelBaseUrl } = getConfig();
-											result = await fetchUrlViaParallel(
-												fetchInput,
-												{
-													fetch,
-													config: { parallelApiKey, parallelBaseUrl },
-													signal: abortSignal,
-												},
-												{ sessionId: ctx.turnId, maxCharsTotal },
-											);
-											// Only a result that actually carries a page is
-											// cacheable. Parallel Extract reports a per-URL failure
-											// (404, paywall, timeout, transient upstream error) in
-											// the RESPONSE BODY — fetchUrlViaParallel returns
-											// normally with zero sources and a "## Could not read"
-											// brief instead of throwing (see
-											// parallel-search/fetch-url.ts). Caching that soft
-											// failure would pin it for the full TTL, leaving the
-											// model no way to retry the URL in this conversation.
-											if (result.sources.length > 0) {
-												setCachedToolResult(cacheKey, result);
-											}
-											// Fire-and-forget Parallel Extract usage tracking; never
-											// block or alter the tool result on analytics failure.
-											// Skipped entirely on a cache hit above — a repeated
-											// identical call must not bill twice.
-											void recordParallelUsage({
-												userId: ctx.userId,
-												conversationId: ctx.conversationId,
-												tool: "fetch_url",
-											}).catch(() => {});
+									}
+									// What is fetched, cached and billed is what was allowed,
+									// as the check compared it: the comparison leaves the
+									// fragment out, so none is handed on (Parallel's reader
+									// opens the address it is given, and a page that runs
+									// script can read its fragment).
+									const fetchInput: FetchUrlInput = {
+										...input,
+										urls: [
+											...new Set(
+												allowed.map((url) => url.split("#", 1)[0] ?? url),
+											),
+										],
+									};
+									// Per-conversation cache: fetching the same URL set again
+									// this conversation (including a fetch_url that repeats a
+									// server pasted-URL prefetch, see normal-chat-context.ts) is
+									// served from memory instead of paying and waiting twice
+									// (see tool-result-cache.ts). Keyed on {urls, objective}
+									// only — not on maxCharsTotal below — so a hit is still
+									// re-sized to THIS turn's model context window when the
+									// payload is built.
+									const cacheKey = buildToolResultCacheKey({
+										conversationId: ctx.conversationId,
+										toolName: "fetch_url",
+										input: fetchInput,
+									});
+									const cached =
+										getCachedToolResult<GroundedWebResult>(cacheKey);
+									// Size returned page content to the selected model's context
+									// window, and chain this fetch to the conversation's session.
+									const maxCharsTotal = resolveFetchContentCharCap(
+										await resolveModelContextTokens(ctx.modelId),
+									);
+									let result: GroundedWebResult;
+									if (cached) {
+										result = cached;
+									} else {
+										const { parallelApiKey, parallelBaseUrl } = getConfig();
+										result = await fetchUrlViaParallel(
+											fetchInput,
+											{
+												fetch,
+												config: { parallelApiKey, parallelBaseUrl },
+												signal: abortSignal,
+											},
+											{ sessionId: ctx.turnId, maxCharsTotal },
+										);
+										// Only a result that actually carries a page is
+										// cacheable. Parallel Extract reports a per-URL failure
+										// (404, paywall, timeout, transient upstream error) in
+										// the RESPONSE BODY — fetchUrlViaParallel returns
+										// normally with zero sources and a "## Could not read"
+										// brief instead of throwing (see
+										// parallel-search/fetch-url.ts). Caching that soft
+										// failure would pin it for the full TTL, leaving the
+										// model no way to retry the URL in this conversation.
+										if (result.sources.length > 0) {
+											setCachedToolResult(cacheKey, result);
 										}
-										// Keep the answer brief sized to the same model-aware cap the
-										// fetch used, so the detailed full_content isn't re-truncated
-										// below it when building the model payload.
-										const grant = getReadResultGrant(options);
-										const page =
-											grant && result.sources.length === 1
-												? buildGroundedWebPageFromFetch(result)
-												: null;
-										const selected = grant
-											? boundGroundedWebView({
-													result,
-													pages: page ? [page] : [],
-													name: "fetch_url",
-													cached: !!cached,
-													maxPayloadTokens: grant.maxPayloadTokens,
-												})
-											: undefined;
-										const modelPayload = {
-											...(selected?.modelPayload ??
-												buildGroundedWebModelPayload(result, {
-													maxMarkdownChars: maxCharsTotal,
-													name: "fetch_url",
-												})),
+										// Fire-and-forget Parallel Extract usage tracking; never
+										// block or alter the tool result on analytics failure.
+										// Skipped entirely on a cache hit above — a repeated
+										// identical call must not bill twice.
+										void recordParallelUsage({
+											userId: ctx.userId,
+											conversationId: ctx.conversationId,
+											tool: "fetch_url",
+										}).catch(() => {});
+									}
+									// Keep the answer brief sized to the same model-aware cap the
+									// fetch used, so the detailed full_content isn't re-truncated
+									// below it when building the model payload.
+									const grant = getReadResultGrant(options);
+									const page =
+										grant && result.sources.length === 1
+											? buildGroundedWebPageFromFetch(result)
+											: null;
+									const selected = grant
+										? boundGroundedWebView({
+												result,
+												pages: page ? [page] : [],
+												name: "fetch_url",
+												cached: !!cached,
+												maxPayloadTokens: grant.maxPayloadTokens,
+											})
+										: undefined;
+									const modelPayload = {
+										...(selected?.modelPayload ??
+											buildGroundedWebModelPayload(result, {
+												maxMarkdownChars: maxCharsTotal,
+												name: "fetch_url",
+											})),
+										...(cached ? { cached: true as const } : {}),
+										...(refusedCount > 0
+											? {
+													warnings: [someAddressesRefusedNote(refusedCount)],
+												}
+											: {}),
+									};
+									const candidates =
+										selected?.candidates ?? createGroundedWebCandidates(result);
+									return {
+										modelPayload,
+										outputSummary: selected
+											? `${selected.modelPayload.sources.length} sources, ${selected.modelPayload.evidence.length} evidence items (${selected.modelPayload.coverage}).`
+											: summarizeGroundedWebResult(result),
+										candidates,
+										metadata: {
+											...(selected?.metadata ??
+												createGroundedWebMetadata(result)),
 											...(cached ? { cached: true as const } : {}),
 											...(refusedCount > 0
-												? {
-														warnings: [someAddressesRefusedNote(refusedCount)],
-													}
+												? { refusedUrlCount: refusedCount }
 												: {}),
-										};
-										const candidates =
-											selected?.candidates ??
-											createGroundedWebCandidates(result);
-										return {
-											modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "fetch_url",
-												// What the model asked for, refused addresses
-												// included: the one place they are kept.
-												input: safeInput,
-												status: "done",
-												outputSummary: selected
-													? `${selected.modelPayload.sources.length} sources, ${selected.modelPayload.evidence.length} evidence items (${selected.modelPayload.coverage}).`
-													: summarizeGroundedWebResult(result),
-												sourceType: "web",
-												candidates,
-												metadata: {
-													...(selected?.metadata ??
-														createGroundedWebMetadata(result)),
-													...(cached ? { cached: true as const } : {}),
-													...(refusedCount > 0
-														? { refusedUrlCount: refusedCount }
-														: {}),
-													// Why no page could be read, when the Extract API said
-													// (a read that brought back a page names nothing).
-													...(result.readFailure
-														? reasonMetadata("fetch_url", result.readFailure)
-														: {}),
-												},
-											},
-										};
-									},
-									onError: (error) => {
-										const message = modelSafeToolError(
-											error,
-											i18n.fetch_url.errorPrefix,
-										);
-										const modelPayload = {
-											success: false as const,
-											error: message,
-										};
-										return {
-											modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "fetch_url",
-												input: safeInput,
-												status: "done",
-												outputSummary: modelPayload.error,
-												sourceType: "web",
-												candidates: [],
-												metadata: {
-													ok: false,
-													evidenceReady: false,
-													error: modelPayload.error,
-													...(error instanceof FetchUrlRefusedError
-														? { refusedUrlCount: error.refusedCount }
-														: {}),
-													// A link from neither the person nor a tool, or a page
-													// reader that answered with an error. A timeout, a Stop
-													// and a spent reading budget are the envelope's.
-													...(error instanceof FetchUrlRefusedError
-														? reasonMetadata(
-																"fetch_url",
-																"link_not_from_a_source",
-															)
-														: error instanceof ParallelApiError
-															? reasonMetadata("fetch_url", "read_unavailable")
-															: {}),
-												},
-											},
-										};
-									},
-								});
-							},
-						}),
+											// Why no page could be read, when the Extract API said
+											// (a read that brought back a page names nothing).
+											...(result.readFailure
+												? reasonMetadata("fetch_url", result.readFailure)
+												: {}),
+										},
+									};
+								},
+								onError: ({ message, error }) =>
+									failedOutcome(
+										message,
+										{ success: false as const, error: message },
+										{
+											...(error instanceof FetchUrlRefusedError
+												? { refusedUrlCount: error.refusedCount }
+												: {}),
+											// A link from neither the person nor a tool, or a page
+											// reader that answered with an error. A timeout, a Stop
+											// and a spent reading budget are the envelope's.
+											...(error instanceof FetchUrlRefusedError
+												? reasonMetadata("fetch_url", "link_not_from_a_source")
+												: error instanceof ParallelApiError
+													? reasonMetadata("fetch_url", "read_unavailable")
+													: {}),
+										},
+									),
+							}),
+						),
 					),
 				}
 			: {}),
 		memory_context: asExecutableTool(
-			tool({
-				description: i18n.memory_context.description,
-				inputSchema: compactToolInputSchema(
-					memoryContextInputSchema,
-					memoryContextInputSchema.omit({
-						selectedConversationId: true,
-						includeEvidenceCandidates: true,
-					}),
-				),
-				execute: async (
-					input: z.infer<typeof memoryContextInputSchema>,
-					options: ToolExecutionOptions<unknown>,
-				) => {
-					const safeInput = sanitizeMemoryContextInput(input);
-					const historyLookup =
-						safeInput.mode === "history" || safeInput.mode === "project";
-					const historyRequestRequired =
-						historyLookup && !pastChatLookupRequested;
-					return executeToolWithEnvelope({
-						toolName: "memory_context",
-						timeoutMs: TOOL_TIMEOUTS_MS.memory_context,
-						readOnly: true,
-						options,
-						recorder,
-						run: async () => {
-							if (historyRequestRequired)
-								throw new ToolCallRefusedError(
-									"Search past chats only when the person's latest message explicitly asks for it. Use current Memory for current facts.",
-								);
-							const result = await getMemoryContext({
-								userId: ctx.userId,
-								conversationId: ctx.conversationId,
-								...safeInput,
-								...(historyLookup && authoredHistoryTitle !== null
-									? { authoredHistoryTitle }
-									: {}),
-							});
-							const candidates = compactMemoryContextCandidates(
-								result,
-								memoryContextCandidateLimit(input, result),
+			tool(
+				defineTool({
+					toolName: "memory_context",
+					...i18n.memory_context,
+					inputSchema: compactToolInputSchema(
+						memoryContextInputSchema,
+						memoryContextInputSchema.omit({
+							selectedConversationId: true,
+							includeEvidenceCandidates: true,
+						}),
+					),
+					recorder,
+					sourceType: "memory",
+					readOnly: true,
+					recordedInput: sanitizeMemoryContextInput,
+					run: async ({ input, rawInput }) => {
+						const historyLookup = isHistoryLookup(input);
+						if (historyLookup && !pastChatLookupRequested)
+							throw new ToolCallRefusedError(
+								"Search past chats only when the person's latest message explicitly asks for it. Use current Memory for current facts.",
 							);
-							const modelPayload = compactMemoryContextModelPayload(
-								result,
-								candidates,
-							);
-							return {
-								modelPayload,
-								entry: {
-									callId: options.toolCallId,
-									name: "memory_context",
-									input: safeInput,
-									status: "done",
-									outputSummary: summarizeMemoryContextResult(result),
-									sourceType: "memory",
-									candidates,
-									metadata: createMemoryContextMetadata(result),
-								},
-							};
-						},
-						onError: (error) => {
-							const message = modelSafeToolError(
-								error,
-								i18n.memory_context.errorPrefix,
-							);
-							const modelPayload = {
-								success: false as const,
-								error: message,
-							};
-							return {
-								modelPayload,
-								entry: {
-									callId: options.toolCallId,
-									name: "memory_context",
-									input: safeInput,
-									status: "done",
-									outputSummary: modelPayload.error,
-									sourceType: "memory",
-									candidates: [],
-									metadata: {
-										ok: false,
-										evidenceReady: false,
-										error: modelPayload.error,
-										// A chat the lookup may not look into (turned down before
-										// anything of it was read, on purpose), else memory could
-										// not be read. A tool's own time limit is left to the
-										// envelope's `timed_out`, whose sentence says what
-										// happened; a Stop and the deadline override either.
-										...(error instanceof ToolCallRefusedError
-											? reasonMetadata(
-													"memory_context",
-													historyRequestRequired
-														? "history_request_required"
-														: error instanceof HistoryChatTitleUnresolvedError
-															? "history_title_unresolved"
-															: "chat_out_of_reach",
-												)
-											: isToolTimeoutError(error)
-												? {}
-												: reasonMetadata(
-														"memory_context",
-														"memory_unavailable",
-													)),
-									},
-								},
-							};
-						},
-					});
-				},
-			}),
+						const result = await getMemoryContext({
+							userId: ctx.userId,
+							conversationId: ctx.conversationId,
+							...input,
+							...(historyLookup && authoredHistoryTitle !== null
+								? { authoredHistoryTitle }
+								: {}),
+						});
+						const candidates = compactMemoryContextCandidates(
+							result,
+							memoryContextCandidateLimit(rawInput, result),
+						);
+						const modelPayload = compactMemoryContextModelPayload(
+							result,
+							candidates,
+						);
+						return {
+							modelPayload,
+							outputSummary: summarizeMemoryContextResult(result),
+							candidates,
+							metadata: createMemoryContextMetadata(result),
+						};
+					},
+					onError: ({ message, error, input }) =>
+						failedOutcome(
+							message,
+							{ success: false as const, error: message },
+							// A chat the lookup may not look into (turned down before
+							// anything of it was read, on purpose), else memory could
+							// not be read. A tool's own time limit is left to the
+							// envelope's `timed_out`, whose sentence says what
+							// happened; a Stop and the deadline override either.
+							error instanceof ToolCallRefusedError
+								? reasonMetadata(
+										"memory_context",
+										isHistoryLookup(input) && !pastChatLookupRequested
+											? "history_request_required"
+											: error instanceof HistoryChatTitleUnresolvedError
+												? "history_title_unresolved"
+												: "chat_out_of_reach",
+									)
+								: isToolTimeoutError(error)
+									? {}
+									: reasonMetadata("memory_context", "memory_unavailable"),
+						),
+				}),
+			),
 		),
 		image_search: asExecutableTool(
-			tool({
-				description: i18n.image_search.description,
-				inputSchema: compactToolInputSchema(
-					imageSearchInputSchema,
-					imageSearchShownSchema,
-				),
-				execute: async (
-					input: z.infer<typeof imageSearchInputSchema>,
-					options: ToolExecutionOptions<unknown>,
-				) => {
-					const safeInput = imageSearchInputSchema.parse(input);
-					return executeToolWithEnvelope<Record<string, unknown>>({
-						toolName: "image_search",
-						timeoutMs: TOOL_TIMEOUTS_MS.image_search,
-						readOnly: true,
-						options,
-						recorder,
-						run: async (signal) => {
-							if (safeInput.action === "inspect") {
-								const { queuedIds, queuedImages, reason } =
-									await imageInspection.inspect(safeInput.resultIds, signal);
-								const queuedCount = queuedIds.length;
-								const requestedIds = [...new Set(safeInput.resultIds)];
-								const requestedCount = requestedIds.length;
-								const unavailableIds = requestedIds.filter(
-									(id) => !queuedIds.includes(id),
-								);
-								const message = queuedCount
-									? "Look at the ID-labeled previews if they follow. For a visible match, copy its exact queuedImages.url into ![what is visible](url) and cite its sourcePageUrl when provided. Never embed an unavailableId or another search result. If none visibly shows the requested detail, answer in text."
-									: "No pixels were available. Answer in text; do not infer visual details from titles or claim to have seen a picture.";
-								return {
-									modelPayload: {
-										success: queuedCount > 0,
-										name: "image_search",
-										action: "inspect",
-										queuedIds,
-										queuedImages: queuedImages.map(
-											({ id, url, sourcePageUrl }) => ({
-												id,
-												url,
-												...(sourcePageUrl &&
-												urlProvenance.isKnown(sourcePageUrl)
-													? { sourcePageUrl }
-													: {}),
-											}),
-										),
-										unavailableIds,
-										message,
-									},
-									entry: {
-										callId: options.toolCallId,
-										name: "image_search",
-										input: safeInput,
-										status: "done",
-										sourceType: "web",
-										outputSummary: message,
-										candidates: [],
-										metadata: {
-											action: "inspect",
-											ok: queuedCount > 0,
-											evidenceReady: false,
-											requestedCount,
-											queuedCount,
-											...(queuedCount > 0 && queuedCount < requestedCount
-												? { partialReason: reason ?? "unavailable" }
-												: {}),
-											...(queuedCount === 0
-												? reasonMetadata(
-														"image_search",
-														`inspection_${reason ?? "unavailable"}`,
-													)
-												: {}),
-										},
-									},
-								};
-							}
-							const eventId = startImageSearch(ctx);
-							const results = await searchImages(safeInput, signal).catch(
-								(error) => {
-									finishImageSearch(eventId, null);
-									throw error;
-								},
+			tool(
+				defineTool({
+					toolName: "image_search",
+					...i18n.image_search,
+					inputSchema: compactToolInputSchema(
+						imageSearchInputSchema,
+						imageSearchShownSchema,
+					),
+					recorder,
+					sourceType: "web",
+					readOnly: true,
+					recordedInput: (input) => imageSearchInputSchema.parse(input),
+					run: async ({
+						input,
+						abortSignal: signal,
+					}): Promise<ToolOutcome<Record<string, unknown>>> => {
+						if (input.action === "inspect") {
+							const { queuedIds, queuedImages, reason } =
+								await imageInspection.inspect(input.resultIds, signal);
+							const queuedCount = queuedIds.length;
+							const requestedIds = [...new Set(input.resultIds)];
+							const requestedCount = requestedIds.length;
+							const unavailableIds = requestedIds.filter(
+								(id) => !queuedIds.includes(id),
 							);
-							finishImageSearch(eventId, results.length);
-							void recordParallelUsage({
-								userId: ctx.userId,
-								conversationId: ctx.conversationId,
-								tool: "image_search",
-								...(eventId ? { eventId } : {}),
-							}).catch(() => {});
-							const compactResults = compactImageSearchResults(results);
-							imageInspection.remember(compactResults);
-							const candidates = createImageSearchCandidates(compactResults);
-							const modelPayload = {
-								success: true as const,
-								name: "image_search",
-								sourceType: "web",
-								message: `Found ${compactResults.length} ${compactResults.length === 1 ? "image" : "images"}`,
-								...(compactResults.length > 0
+							const message = queuedCount
+								? "Look at the ID-labeled previews if they follow. For a visible match, copy its exact queuedImages.url into ![what is visible](url) and cite its sourcePageUrl when provided. Never embed an unavailableId or another search result. If none visibly shows the requested detail, answer in text."
+								: "No pixels were available. Answer in text; do not infer visual details from titles or claim to have seen a picture.";
+							return {
+								modelPayload: {
+									success: queuedCount > 0,
+									name: "image_search",
+									action: "inspect",
+									queuedIds,
+									queuedImages: queuedImages.map(
+										({ id, url, sourcePageUrl }) => ({
+											id,
+											url,
+											...(sourcePageUrl && urlProvenance.isKnown(sourcePageUrl)
+												? { sourcePageUrl }
+												: {}),
+										}),
+									),
+									unavailableIds,
+									message,
+								},
+								outputSummary: message,
+								candidates: [],
+								metadata: {
+									action: "inspect",
+									ok: queuedCount > 0,
+									evidenceReady: false,
+									requestedCount,
+									queuedCount,
+									...(queuedCount > 0 && queuedCount < requestedCount
+										? { partialReason: reason ?? "unavailable" }
+										: {}),
+									...(queuedCount === 0
+										? reasonMetadata(
+												"image_search",
+												`inspection_${reason ?? "unavailable"}`,
+											)
+										: {}),
+								},
+							};
+						}
+						const eventId = startImageSearch(ctx);
+						const results = await searchImages(input, signal).catch((error) => {
+							finishImageSearch(eventId, null);
+							throw error;
+						});
+						finishImageSearch(eventId, results.length);
+						void recordParallelUsage({
+							userId: ctx.userId,
+							conversationId: ctx.conversationId,
+							tool: "image_search",
+							...(eventId ? { eventId } : {}),
+						}).catch(() => {});
+						const compactResults = compactImageSearchResults(results);
+						imageInspection.remember(compactResults);
+						const candidates = createImageSearchCandidates(compactResults);
+						const modelPayload = {
+							success: true as const,
+							name: "image_search",
+							sourceType: "web",
+							message: `Found ${compactResults.length} ${compactResults.length === 1 ? "image" : "images"}`,
+							...(compactResults.length > 0
+								? {
+										guidance:
+											"These are search results, not inspected pictures. For a visual identification, comparison or instruction, call image_search with action inspect and up to two resultIds. Check the actual pixels before choosing what to show.",
+									}
+								: {}),
+							results: compactResults,
+						};
+						return {
+							modelPayload,
+							outputSummary: `${modelPayload.message}.`,
+							candidates,
+							metadata: {
+								ok: true,
+								evidenceReady: true,
+								resultCount: compactResults.length,
+								// No picture came up: still a success, and the row says so.
+								...(compactResults.length === 0
+									? reasonMetadata("image_search", "nothing_found")
+									: {}),
+							},
+						};
+					},
+					onError: ({ message, error, input }) => {
+						const said =
+							input.action === "inspect"
+								? "No pixels were available. Answer in text."
+								: message;
+						return failedOutcome(
+							said,
+							{ success: false as const, error: said },
+							{
+								...(input.action === "inspect"
 									? {
-											guidance:
-												"These are search results, not inspected pictures. For a visual identification, comparison or instruction, call image_search with action inspect and up to two resultIds. Check the actual pixels before choosing what to show.",
+											action: "inspect",
+											requestedCount: input.resultIds.length,
+											queuedCount: 0,
+											...reasonMetadata(
+												"image_search",
+												"inspection_unavailable",
+											),
 										}
 									: {}),
-								results: compactResults,
-							};
-							return {
-								modelPayload,
-								entry: {
-									callId: options.toolCallId,
-									name: "image_search",
-									input: safeInput,
-									status: "done",
-									outputSummary: `${modelPayload.message}.`,
-									sourceType: "web",
-									candidates,
-									metadata: {
-										ok: true,
-										evidenceReady: true,
-										resultCount: compactResults.length,
-										// No picture came up: still a success, and the row says so.
-										...(compactResults.length === 0
-											? reasonMetadata("image_search", "nothing_found")
-											: {}),
-									},
-								},
-							};
-						},
-						onError: (error) => {
-							const message =
-								safeInput.action === "inspect"
-									? "No pixels were available. Answer in text."
-									: modelSafeToolError(error, i18n.image_search.errorPrefix);
-							const modelPayload = {
-								success: false as const,
-								error: message,
-							};
-							return {
-								modelPayload,
-								entry: {
-									callId: options.toolCallId,
-									name: "image_search",
-									input: safeInput,
-									status: "done",
-									outputSummary: modelPayload.error,
-									sourceType: "web",
-									candidates: [],
-									metadata: {
-										ok: false,
-										evidenceReady: false,
-										error: modelPayload.error,
-										...(safeInput.action === "inspect"
-											? {
-													action: "inspect",
-													requestedCount: safeInput.resultIds.length,
-													queuedCount: 0,
-													...reasonMetadata(
-														"image_search",
-														"inspection_unavailable",
-													),
-												}
-											: {}),
-										// A search that was never set up, or one the provider refused
-										// (its plan ran out answers 402). A timeout and a Stop are the
-										// envelope's; any other failure names nothing.
-										...(error instanceof ImageSearchNotConfiguredError
-											? reasonMetadata("image_search", "not_set_up")
-											: error instanceof ParallelApiError
-												? reasonMetadata("image_search", "search_unavailable")
-												: {}),
-									},
-								},
-							};
-						},
-					});
-				},
-			}),
+								// A search that was never set up, or one the provider refused
+								// (its plan ran out answers 402). A timeout and a Stop are the
+								// envelope's; any other failure names nothing.
+								...(error instanceof ImageSearchNotConfiguredError
+									? reasonMetadata("image_search", "not_set_up")
+									: error instanceof ParallelApiError
+										? reasonMetadata("image_search", "search_unavailable")
+										: {}),
+							},
+						);
+					},
+				}),
+			),
 		),
 		produce_file: asExecutableTool(
 			tool({
