@@ -38,5 +38,36 @@
 	font-family: var(--font-mono); font-size: var(--text-md); color: var(--text-primary);
 }
 
+/* Administration > Memory (prefs-memory.js), after the app's page */
+.pf-mem-search { max-width: 420px; margin-bottom: var(--space-md); }
+.stack > .pf-mem-band { margin: 0; }
+.pf-mem-stats { --cols: 4; }
+[data-device="phone"] .pf-mem-stats { --cols: 2; }
+.pf-mem-title { margin-bottom: var(--space-md); }
+.pf-mem-group + .pf-mem-group { margin-top: var(--space-lg); }
+.pf-mem-keep { margin-top: var(--space-lg); }
+.pf-mem-result { margin-top: var(--space-md); }
+.pf-mem-service { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.pf-mem-about { flex: 1 1 16rem; min-width: 0; }
+/* an account's line under its name: the state, for how long, when it last learned; it wraps on a phone */
+.pf-mem-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--space-sm); }
+.pf-mem-head { display: flex; align-items: flex-start; gap: 12px; }
+.pf-mem-who { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-xs); min-width: 0; }
+.pf-mem-name { margin: 0; font-size: var(--text-base); font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; color: var(--text-primary); }
+.pf-mem-mono, .pf-mem-tech { margin: 0; font-family: var(--font-mono); font-size: var(--text-2xs); line-height: 1.5; overflow-wrap: anywhere; color: var(--text-muted); }
+.pf-mem-tech p { margin: var(--space-sm) 0 0; color: var(--text-primary); }
+.pf-mem-explain { margin: var(--space-md) 0; font-size: var(--text-md); line-height: 1.5; color: var(--text-primary); }
+.pf-mem-facts { display: flex; flex-direction: column; gap: var(--space-sm); margin: var(--space-md) 0 0; font-size: var(--text-sm); line-height: 1.45; }
+.pf-mem-facts > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--space-md); }
+.pf-mem-facts dt { color: var(--text-muted); }
+.pf-mem-facts dd { margin: 0; color: var(--text-primary); }
+.pf-mem-part { margin-top: var(--space-md); padding-top: var(--space-md); border-top: 1px solid var(--border-subtle); }
+.pf-mem-list { display: flex; flex-direction: column; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.pf-mem-list > li { display: flex; flex-direction: column; gap: 2px; }
+.pf-mem-problem { font-size: var(--text-md); line-height: 1.4; color: var(--text-primary); }
+.pf-mem-small { font-size: var(--text-sm); line-height: 1.45; color: var(--text-muted); }
+.pf-mem-list > .pf-mem-action { flex-direction: row; align-items: center; justify-content: space-between; gap: var(--space-md); }
+.pf-mem-action > .pf-mem-small { flex: 1 1 0; min-width: 0; color: var(--text-secondary); }
+
 /* ---- the harness page around the frames ---- */
 .pf-addr { font-family: var(--font-mono); font-size: var(--text-xs); }

@@ -49,6 +49,7 @@ window.PREFS_DATA = (function () {
 				{ id: "limits", name: "Limits", lede: "How much each person can use." },
 				{ id: "skills", name: "Skills", lede: "The built-in helpers everyone gets.", count: 7 },
 				{ id: "advanced", name: "Advanced", lede: "Every other setting, for when you know what you are changing.", count: 92 },
+				{ id: "memory", name: "Memory", lede: "Whether everybody's Memory is all right." },
 				{ id: "diagnostics", name: "Diagnostics", lede: "What is running, what is not, and where requests go." },
 			],
 		},
