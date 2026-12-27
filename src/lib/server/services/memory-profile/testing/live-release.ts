@@ -6,7 +6,8 @@ import rows from "./live-release-rows.json";
  * Puts what the release before this one (665ff2985) stored in place of the
  * account's own rows: its published rows, sources and actions, as its code
  * wrote them, and the facts and observations its Hindsight held. It recorded
- * nothing of `edited-cards.ts` on an Edit.
+ * nothing of `edited-cards.ts` on an Edit. `madeHere` are Edits of this release
+ * that one published over, after a rollback.
  *
  * - `replaced`: a newer chat it accepted took an edited memory's place.
  * - `joined`: an older chat's value stands in an observation over the Edit.
@@ -17,6 +18,7 @@ export function asLiveReleaseLeftIt(
 	h: EngineHarness,
 	f: Awaited<ReturnType<typeof editedMemory>>,
 	scenario: keyof typeof rows,
+	{ madeHere = false } = {},
 ) {
 	const left = JSON.parse(
 		JSON.stringify(rows[scenario])
@@ -40,6 +42,12 @@ export function asLiveReleaseLeftIt(
 		}
 	}
 	h.sqlite.pragma("foreign_keys = ON");
+	if (madeHere)
+		h.sqlite
+			.prepare(
+				"update memory_actions set intent_json = json_set(intent_json, '$.entryFactIds', json('[]'))",
+			)
+			.run();
 	f.hindsight.facts.clear();
 	for (const [id, fact] of left.facts) f.hindsight.facts.set(id, fact);
 	f.hindsight.observations = left.observations;

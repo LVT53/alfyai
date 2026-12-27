@@ -5,6 +5,17 @@ import type { RepairPlan } from "./dependency-plan";
 import { isJsonRecord } from "./internal-json";
 import { parseMemoryAction } from "./memory-request";
 
+/**
+ * What a newer chat replaced a fact of an Edit with: the chat, and the words by
+ * which it states the new value and the fact the old one. Hashed, as the chat
+ * may be deleted.
+ */
+export interface Replacement {
+	lineageId: string;
+	words: string[];
+	old: string[];
+}
+
 export interface ActionIntentRecord {
 	request: MemoryAction;
 	revision?: number;
@@ -52,27 +63,28 @@ export interface ActionIntentRecord {
 	 * How an accepted Edit stands with what is shown (`edited-cards.ts`): the
 	 * facts of the entry the person edited; the facts a rebuild of one of its
 	 * chats wrote for it, each with the chat it replaces; the facts of older
-	 * chats found to state what it corrected, each with its chat; the last generation this release
-	 * published it in; and how it ended, once it did.
+	 * chats found to state what it corrected, each with its chat; and how it
+	 * ended, once it did.
 	 */
 	entryFactIds?: string[];
 	/** Of the facts this action read, those Hindsight no longer held. */
 	lostFactIds?: string[];
 	/**
-	 * Once a chat of the Edit was learned again: all the facts it stands on now,
-	 * and those it left as they were (`covered`), in place of those it recorded.
+	 * Once a chat of the Edit was learned again, or a newer one replaced part of
+	 * it: all the facts it stands on now, those it left as they were (`covered`,
+	 * and `unsaid` where its words do not say them) and those that are no longer
+	 * so (`replaced`), in place of those it recorded.
 	 */
 	rebuiltFacts?: Array<{
 		id: string;
 		text: string;
 		sourceId?: string;
 		covered?: true;
+		unsaid?: true;
+		replaced?: Replacement;
 	}>;
 	overruledFacts?: Array<{ id: string; sourceId: string; textHash: string }>;
-	cardGeneration?: string;
-	ended?: { by: "edit" | "remove" | "chat" | "upgrade"; at: number };
-	/** What a newer chat replaced it with: the chat, and hashes of the value's words. */
-	replacedBy?: { lineageId: string; words: string[] };
+	ended?: { by: "edit" | "remove" | "chat"; at: number };
 	nativeFacts?: EditedFact[];
 	/** A possibly submitted, one-time targeted consolidation retry. */
 	observationResetFactId?: string;
@@ -93,6 +105,17 @@ export interface ActionIntentRecord {
 			proposal: Array<{ id: string; text: string }>;
 		}>;
 	};
+}
+
+function isReplacement(value: unknown) {
+	return (
+		isJsonRecord(value) &&
+		typeof value.lineageId === "string" &&
+		[value.words, value.old].every(
+			(words) =>
+				Array.isArray(words) && words.every((word) => typeof word === "string"),
+		)
+	);
 }
 
 function validMeaningCheck(value: unknown) {
@@ -183,14 +206,13 @@ export function parseActionIntent(json: string | null): ActionIntentRecord {
 		[value.rebuiltFacts, value.overruledFacts].some(
 			(facts) =>
 				facts !== undefined &&
-				(!Array.isArray(facts) || !facts.every(isJsonRecord)),
+				(!Array.isArray(facts) ||
+					!facts.every(isJsonRecord) ||
+					!facts.every(
+						({ replaced }) => replaced === undefined || isReplacement(replaced),
+					)),
 		) ||
 		(value.ended !== undefined && !isJsonRecord(value.ended)) ||
-		(value.replacedBy !== undefined &&
-			(!isJsonRecord(value.replacedBy) ||
-				typeof value.replacedBy.lineageId !== "string" ||
-				!Array.isArray(value.replacedBy.words) ||
-				value.replacedBy.words.some((word) => typeof word !== "string"))) ||
 		(value.excludedFactIds !== undefined &&
 			(!Array.isArray(value.excludedFactIds) ||
 				value.excludedFactIds.some((id) => typeof id !== "string"))) ||

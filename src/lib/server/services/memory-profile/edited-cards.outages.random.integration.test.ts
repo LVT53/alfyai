@@ -109,7 +109,8 @@ it("a newer chat replaces an edited memory", async () => {
 	expect(shown()).toEqual(["kayak edit2"]);
 	await f.say("kayak fact3 instead of edit2", new Date().toISOString());
 	await f.pass(3);
-	expect(shown()).toEqual(["kayak fact3 instead of edit2"]);
+	// Hindsight's own entry, which tells the new value beside the old one.
+	expect(shown()).toEqual(["kayak edit2 / kayak fact3 instead of edit2"]);
 });
 
 /** A chat about this whose worker died: its facts are in Hindsight and were never published. */
@@ -249,8 +250,10 @@ it.each(SEEDS)(
 			}
 			for (const edit of edits) {
 				if (edit.state !== "stands") continue;
-				const cards = page.filter((text) =>
-					valuesIn(text.split(" instead of ")[0]).includes(edit.value),
+				const cards = page.filter(
+					(text) =>
+						!replaces(text, edit.text) &&
+						valuesIn(text.split(" instead of ")[0]).includes(edit.value),
 				);
 				if (cards.length === 1 && cards[0] === edit.text) continue;
 				const over = page.some((text) => replaces(text, edit.text));
@@ -262,7 +265,9 @@ it.each(SEEDS)(
 			for (const value of page.flatMap((text) =>
 				text
 					.split(" / ")
-					.flatMap((part) => valuesIn(part.split(" instead")[0])),
+					.flatMap((part) => valuesIn(part.split(" instead")[0]))
+					// Told as history, beside what replaced it.
+					.filter((value) => !replaces(text, value)),
 			))
 				if (gone.has(value)) say(`${value} is back, ${gone.get(value)}`);
 		};

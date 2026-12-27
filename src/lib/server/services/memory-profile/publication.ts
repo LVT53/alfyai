@@ -318,9 +318,7 @@ export function verifiedSourceCleanupSnapshot(
 		if (excluded.factIds.has(id) || excluded.sourceIds.has(source.id))
 			accepted.delete(id);
 	const captured = publishedEntries(tx, bank);
-	const cards = editedCards(tx, bank, accepted, {
-		rows: captured.map(({ row }) => row),
-	});
+	const cards = editedCards(tx, bank, accepted);
 	const rule = cardRule(
 		cards,
 		captured.map(({ row }) => row),
@@ -329,7 +327,11 @@ export function verifiedSourceCleanupSnapshot(
 		facts.every(({ id, text }) => accepted.get(id)?.text === text),
 	);
 	const page = readable.filter(
-		({ facts }) => rule.of(facts.map(({ id }) => id)) === "shown",
+		({ facts, text }) =>
+			rule.of(
+				facts.map(({ id }) => id),
+				text,
+			) === "shown",
 	);
 	const shown = new Set(
 		[
@@ -838,8 +840,11 @@ function recordEditVerdicts(
 			!verdicts.answered.has(editQuestionKey(question))
 		)
 			throw new NativeMemoryError("memory_candidate_curation_drift", true);
-	for (const [id, replacedBy] of verdicts?.replaced ?? [])
-		recordOnEdit(tx, id, { ended: "chat", replacedBy });
+	for (const [id, { facts, isAll }] of verdicts?.replaced ?? [])
+		recordOnEdit(tx, id, {
+			rebuiltFacts: facts,
+			...(isAll && { ended: "chat" as const }),
+		});
 	for (const [id, overruledFacts] of verdicts?.overruled ?? [])
 		recordOnEdit(tx, id, { overruledFacts });
 	for (const { card, fact } of overruled)
@@ -847,8 +852,8 @@ function recordEditVerdicts(
 }
 
 /**
- * Marks the accepted Edits as published by this release, with the row each is
- * known by, and ends those the live release had already let go of.
+ * Records on the accepted Edits the row each is known by now and its facts, and
+ * ends those the Edit published here was made on.
  */
 function recordCardGeneration(
 	tx: Tx,
@@ -859,19 +864,17 @@ function recordCardGeneration(
 	for (const card of cards) {
 		const { action, ended, intent } = card;
 		if (intent.ended || intent.outcome !== "accepted") continue;
-		if (ended === "upgrade" || ended === "edit") {
+		if (ended) {
 			recordOnEdit(tx, action.id, { ended });
 			continue;
 		}
 		const result = publishedEditResult(tx, bank, action.id, generation);
-		const rebuiltFacts = card.rebuiltFacts ?? intent.rebuiltFacts;
 		tx.update(memoryActions)
 			.set({
 				...(result && { resultRowId: result.rowId }),
 				intentJson: JSON.stringify({
 					...intent,
-					cardGeneration: generation,
-					...(rebuiltFacts && { rebuiltFacts }),
+					...(card.moved && { rebuiltFacts: card.facts }),
 					...(result && {
 						resultSupport: result.support,
 						resultPresentation: result.presentation,
@@ -906,7 +909,6 @@ export function deleteWithdrawnRows(tx: Tx, bankId: string, factIds: string[]) {
 			tx,
 			bank,
 			acceptedFacts(tx, bank, new Map(), new Set(), "owner-export"),
-			{ rows: rows.filter(({ generation }) => generation === bank.generation) },
 		).map((card) => [card.action.id, card]),
 	);
 	const stale = rows.filter((row) => {
@@ -1456,7 +1458,7 @@ export function readPublishedMemory(
 		const accepted = acceptedFacts(tx, bank, new Map(), new Set(), mode);
 		return withEditedCards(
 			rows,
-			editedCards(tx, bank, accepted, { rows }),
+			editedCards(tx, bank, accepted),
 			accepted,
 		).filter((row) => {
 			const facts = readAcknowledgedFacts(row.sourceFingerprintsJson);

@@ -4336,13 +4336,11 @@ it.each([
 								saved_memory: corrected,
 								newer_message: { text: thirdText },
 							});
-							return newAssertion
-								? {
-										relation: "different_value",
-										saved_value: tea,
-										new_value: freshFact,
-									}
-								: { relation: "both_true", saved_value: "", new_value: "" };
+							return {
+								replaced: newAssertion
+									? [{ id: "1", saved_value: tea, new_value: freshFact }]
+									: [],
+							};
 						}
 						return { forget: [], replace: [freshFact], preserve: [drink] };
 					},
@@ -5403,9 +5401,7 @@ it.each([
 					verification = payload;
 					if (withdrawAtPublication) await withdraw();
 					return {
-						relation: "different_value",
-						saved_value: "purple",
-						new_value: "blue",
+						replaced: [{ id: "1", saved_value: "purple", new_value: "blue" }],
 					};
 				},
 			);
@@ -5413,9 +5409,9 @@ it.each([
 			fixture.model.mockImplementationOnce(async (_prompt, payload) => {
 				verification = payload;
 				return {
-					relation: newer ? "different_value" : "both_true",
-					saved_value: "purple",
-					new_value: newer ? "blue" : "",
+					replaced: newer
+						? [{ id: "1", saved_value: "purple", new_value: "blue" }]
+						: [],
 				};
 			});
 		}
@@ -5450,7 +5446,7 @@ it.each([
 			expect(verification).toMatchObject({
 				saved_memory: "purple kayak",
 				newer_message: { text: newAssertion, said_at: expect.any(String) },
-				learned_facts: [{ id: "incoming", text: newAssertion }],
+				learned_facts: [newAssertion],
 			});
 		else expect(verification).toBeUndefined();
 		const rows = reads.listMemory(h.userId, { scope }).rows;
@@ -5500,7 +5496,7 @@ it.each([
 	},
 );
 
-it("re-review: an Edit of the live release keeps its history whatever Hindsight joins its fact with", async () => {
+it("re-review: revocation cannot turn a captured split into a verified history", async () => {
 	const f = await setup();
 	const pub = await import("./publication");
 	const reads = await import("./native-read");
@@ -5601,23 +5597,13 @@ it("re-review: an Edit of the live release keeps its history whatever Hindsight 
 		})
 		.run();
 	const ref = { scope, generation, rowId: "only-kayak" };
-	const card = () => {
-		expect(
-			reads.listMemory(h.userId, { scope }).rows.map(({ text }) => text),
-		).toContain("green kayak");
-		expect(reads.getMemoryDetail(h.userId, ref)).toMatchObject({
-			row: { text: "green kayak" },
-			versions: [{ text: "Old kayak" }],
-		});
-		expect(
-			reads
-				.verifiedMemoryHistory(h.userId, f.bank.id, 0, "only-kayak")
-				.map(({ id }) => id),
-		).toEqual(["accepted-edit"]);
-	};
-	card();
+	expect(reads.getMemoryDetail(h.userId, ref).versions).toEqual([]);
 	rev.revokeMemorySources(h.userId, [source2.id]);
-	card();
+	// Filtering revoked rows does not change the split in the captured generation.
+	expect(reads.getMemoryDetail(h.userId, ref).versions).toEqual([]);
+	expect(
+		reads.verifiedMemoryHistory(h.userId, f.bank.id, 0, "only-kayak"),
+	).toEqual([]);
 });
 
 it("re-review: an edited chat never sends withdrawn sibling wording to the checker", async () => {

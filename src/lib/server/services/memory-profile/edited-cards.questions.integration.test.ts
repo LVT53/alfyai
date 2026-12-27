@@ -43,36 +43,42 @@ const cutShort = () => {
 };
 
 describe("a newer chat Hindsight joined with an edited memory", () => {
+	const values = { saved_value: "purple", new_value: "blue" };
+	const replaced = (...answers: object[]) => ({
+		replaced: answers.map((answer) => ({ id: "1", ...answer })),
+	});
 	const says = async (f: Edited, text: string) =>
 		(await f.say("said", text, NEWER, joins(f, "said", text))).job();
 
 	it.each([
-		["not sure", { relation: "unclear", saved_value: "", new_value: "" }],
-		["both", { relation: "both_true", saved_value: "a", new_value: "b" }],
-		["different, naming no value", { relation: "different_value" }],
+		["none", { replaced: [] }],
+		["replaced, naming no value", replaced({})],
+		["replaced, naming one", replaced({ ...values, new_value: " " })],
 		[
-			"different, naming one",
-			{ relation: "different_value", saved_value: "purple", new_value: " " },
+			"replaced, naming the same value twice",
+			replaced({ saved_value: "Purple", new_value: "purple " }),
 		],
 		[
-			"different, naming the same value twice",
-			{
-				relation: "different_value",
-				saved_value: "Purple",
-				new_value: "purple ",
-			},
+			"replaced, naming a value the memory has not",
+			replaced({ ...values, saved_value: "tall" }),
 		],
+		["replaced, about no fact", { replaced: [values] }],
+		["replaced, about another fact", { replaced: [{ id: "2", ...values }] }],
 		[
-			"another word",
-			{ relation: "replaced", saved_value: "a", new_value: "b" },
+			"replaced, by two values",
+			replaced(values, { ...values, new_value: "red" }),
 		],
-		["an old verdict", { verdict: "valid" }],
-		["a list", [{ relation: "different_value" }]],
+		["replaced, with a fact and no list", { replaced: { id: "1", ...values } }],
+		["the earlier question's", { relation: "different_value", ...values }],
+		["a list", [{ id: "1", ...values }]],
 		["nothing", null],
-		["words", "different_value"],
+		["words", "replaced"],
 		["half an answer", cutShort],
 	])("stands beside it when the answer is %s", async (_, answer) => {
 		const f = await editedMemory(h);
+		vi.spyOn(await import("./curation"), "createCurationModel").mockReturnValue(
+			f.model,
+		);
 		f.answer(() => (typeof answer === "function" ? answer() : answer));
 		expect(await says(f, "The kayak is blue")).toMatchObject({
 			status: "succeeded",
@@ -355,10 +361,13 @@ describe("what an Edit left of its entry as it was", () => {
 			});
 		});
 		const [asked] = f.model.mock.calls.map(
-			([, payload]) => (payload as { saved_memory: string }).saved_memory,
+			([, payload]) =>
+				(payload as { saved_facts: Array<{ text: string }> }).saved_facts,
 		);
-		expect(asked).toContain("Graz");
-		expect(asked).not.toContain("Zebrine");
+		expect(asked.map(({ text }) => text)).toEqual([
+			"The boat is moored in Graz",
+			"Moors the boat in Graz",
+		]);
 	});
 
 	it("goes with the entry when the person removes it", async () => {

@@ -93,7 +93,7 @@ it("does not say what a deleted chat said when the Edit had changed it too", asy
 	expect(f.shown().join()).toContain("Graz");
 });
 
-it("does not say again what the person edited once more on the live release", async () => {
+it("says nothing any more that the person edited once more on the live release", async () => {
 	const { f } = await twoChats(
 		"Owns a boat called Zebrine",
 		"Moors it in Vienna",
@@ -143,7 +143,10 @@ it("does not say again what the person edited once more on the live release", as
 			.run();
 	}
 	const yacht = () => f.shown().filter((text) => /yacht|Graz|Linz/.test(text));
-	expect(yacht()).toEqual([second]);
-	await f.say("tea", "Drinks green tea", NEWER);
-	expect(yacht()).toEqual([second]);
+	for (const tea of ["green", "black"]) {
+		await f.say(tea, `Drinks ${tea} tea`, NEWER);
+		expect(yacht().join()).toContain("Zebrine");
+		expect(yacht().join()).toContain("Linz");
+		expect(yacht().join()).not.toMatch(/Graz|Vienna/);
+	}
 });

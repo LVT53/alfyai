@@ -149,11 +149,13 @@ export async function submitMemoryAction(
 			if (!row) throw new MemoryRequestError("stale_memory", 409);
 			before = row.text;
 			if (action.kind === "edit") previousResultActionId = row.editActionId;
-			// An edited memory also says what its Edit left as it was.
+			// An edited memory also says what its Edit left as it was, and what
+			// only may say the same goes with it.
 			targetIds = new Set(
 				[
 					...readAcknowledgedFacts(row.sourceFingerprintsJson),
 					...(row.covered ?? []),
+					...(row.perhaps ?? []),
 				].map((f) => f.id),
 			);
 			// Every row of the generation the person saw, hidden ones too (a
