@@ -1547,8 +1547,8 @@ describe("what an administrator sees and does", () => {
 		expect(f.job(row.id)?.status).toBe("failed");
 		f.db.update(f.s.users).set({ memoryEnabled: false }).run();
 		expect(await seen(f)).toMatchObject({
-			state: "needs_look",
-			reason: "deletion_failed",
+			state: "repairing",
+			needsAttention: false,
 			actions: { retry: 1 },
 		});
 		expect((await press("retry")).affected).toBe(1);
@@ -1594,7 +1594,8 @@ describe("what an administrator sees and does", () => {
 		for (let minute = 0; minute < 20; minute++) {
 			await f.pass(1);
 			expect(await seen(f)).toMatchObject({
-				state: "failed",
+				state: "needs_look",
+				reason: "hindsight_away",
 				needsAttention: true,
 			});
 		}

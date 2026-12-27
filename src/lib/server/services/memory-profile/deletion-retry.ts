@@ -82,7 +82,11 @@ function failedDeletions(tx: Tx): Job[] {
  * Clear, or as part of a deleted project. A withdrawn chat stays withdrawn; one
  * that is wanted again is nobody's to delete.
  */
-function stillToDelete(tx: Tx, jobId: string): OwnerVerdict {
+function stillToDelete(
+	tx: Tx,
+	jobId: string,
+	now: number = Date.now(),
+): OwnerVerdict {
 	const no = (why: string) => ({ applies: false as const, why });
 	const job = tx
 		.select()
@@ -91,7 +95,7 @@ function stillToDelete(tx: Tx, jobId: string): OwnerVerdict {
 		.get();
 	const dueAt = job && deletionRetryAt(job);
 	if (!job || dueAt == null) return no("not_unfinished");
-	if (Date.now() < dueAt) return no("not_due");
+	if (now < dueAt) return no("not_due");
 	if (job.kind !== "cleanup") {
 		const source = job.sourceId
 			? tx
@@ -140,6 +144,13 @@ function stillToDelete(tx: Tx, jobId: string): OwnerVerdict {
 		controlRevision: job.controlRevision,
 		replacementIds: [],
 	};
+}
+
+/** The failed deletions that go on by themselves, due or not: for Administration. */
+export function deletionsGoingOn(tx: Tx): string[] {
+	return failedDeletions(tx)
+		.filter(({ id }) => stillToDelete(tx, id, Number.POSITIVE_INFINITY).applies)
+		.map(({ id }) => id);
 }
 
 /**

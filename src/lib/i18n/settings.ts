@@ -2398,6 +2398,8 @@ const settingsDict = {
 			"A change or a deletion touched more of this person's Memory than the app can redo safely, so it closed that part. Alfy neither uses it nor adds to it. Nothing on this page can open it again.",
 		"admin.memoryHealth.reason.moveUnfinished":
 			"This account's move to Hindsight was begun and never finished, so Alfy learns nothing new about this person. It does not go on by itself, and nothing on this page can finish it.",
+		"admin.memoryHealth.reason.hindsightAway":
+			"Hindsight has finished nothing for hours, so this person's messages are not learned. Usually Hindsight or its model is not working, and sometimes it is one message it cannot take. The app keeps trying and leaves nothing out for good because of it. Check Hindsight and its model first.",
 		"admin.memoryHealth.reason.repeatedSetAsides":
 			"Three messages were left out within a day, so the app stopped repairing by itself. The cause is probably bigger than a single message.",
 		"admin.memoryHealth.reason.deletionFailed":
@@ -4973,6 +4975,8 @@ const settingsDict = {
 			"Egy módosítás vagy törlés a felhasználó memóriájából többet érintett, mint amennyit az alkalmazás biztonságosan újra tud dolgozni, ezért azt a részt lezárta. Alfy nem használja, és nem is bővíti. Ezen az oldalon semmivel sem lehet újra megnyitni.",
 		"admin.memoryHealth.reason.moveUnfinished":
 			"A fiók átköltöztetése a Hindsightra elkezdődött, de nem fejeződött be, ezért Alfy erről a felhasználóról semmi újat nem jegyez meg. Ez magától nem folytatódik, és ezen az oldalon semmivel sem lehet befejezni.",
+		"admin.memoryHealth.reason.hindsightAway":
+			"A Hindsight órák óta semmit sem fejezett be, ezért Alfy nem jegyzi meg a felhasználó üzeneteit. Többnyire a Hindsight vagy a modellje nem működik, néha pedig egyetlen üzenettel nem boldogul. Az alkalmazás tovább próbálkozik, és emiatt semmit sem hagy ki végleg. Először a Hindsightot és a modelljét nézd meg.",
 		"admin.memoryHealth.reason.repeatedSetAsides":
 			"Egy napon belül három üzenet maradt ki, ezért az alkalmazás abbahagyta az automatikus javítást. A baj valószínűleg nem egyetlen üzenettel van.",
 		"admin.memoryHealth.reason.deletionFailed":

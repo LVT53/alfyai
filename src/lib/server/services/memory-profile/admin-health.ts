@@ -41,11 +41,13 @@ import { describeMemoryCode } from "./admin-health-codes";
 import { LONG_OUTAGE_REOPENS } from "./bank-repair-rules";
 import { peopleWithFailures, readRepairOutlook } from "./bank-retry-rules";
 import { deadDeliveries } from "./dead-deliveries";
+import { deletionsGoingOn } from "./deletion-retry";
 import {
 	countedDeliveryAttempt,
 	NATIVE_WAIT_CODES,
 	UNPUBLISHED_CHAT_FACTS,
 } from "./delivery-policy";
+import { hindsightAwayDuringTries } from "./hindsight-evidence";
 import { RETAIN_RESENT_FROM } from "./revisions";
 import {
 	readWorkerStatus,
@@ -64,7 +66,7 @@ export const MEMORY_HEALTH_LIMITS = {
 	dueSoonMs: 5 * MINUTE,
 	workerSeenMs: WORKER_SEEN_MS,
 	runningMs: 45 * MINUTE,
-	/** With work due and nothing of the account moving, or for one deletion in all: its turn comes far sooner. */
+	/** With work due and nothing of the account moving, for one deletion in all, or with Hindsight doing nothing: its turn comes far sooner. */
 	idleMs: 120 * MINUTE,
 	/** A move to Hindsight that begins or does something is given this long for its next step. */
 	movingMs: 30 * MINUTE,
@@ -124,7 +126,7 @@ export interface MemoryJobFacts {
 	longOutage: boolean;
 	/** A failed repair of a chat that needs none any more. */
 	moot: boolean;
-	/** A deletion that has been queued or running for `idleMs` since it was asked for. */
+	/** A deletion asked for over `idleMs` ago, queued, running, or tried again by itself. */
 	lateDeletion: boolean;
 	/**
 	 * An edited message's old wording, to be cleaned up only if the new one has
@@ -199,6 +201,8 @@ interface RepairReading {
 	closed: Set<string>;
 	/** The people for whom repair would set one more chat aside, but for the day's limit. */
 	limited: Set<string>;
+	/** Since when, epoch ms, Hindsight has done nothing for these people's chats. */
+	hindsightSince: Map<string, number>;
 }
 
 /**
@@ -215,7 +219,20 @@ function readRepairs(tx: Tx, userId: string | null): RepairReading {
 		goesOn: [],
 		closed: new Set(),
 		limited: new Set(),
+		hindsightSince: new Map(),
 	};
+	const away = (person: string, since: number) =>
+		reading.hindsightSince.set(
+			person,
+			Math.min(since, reading.hindsightSince.get(person) ?? since),
+		);
+	for (const { userId: person, since } of hindsightAwayDuringTries(tx))
+		away(person, since);
+	try {
+		reading.goesOn.push(...deletionsGoingOn(tx));
+	} catch {
+		// Then they show as failed, and the tick logs which one it cannot read.
+	}
 	for (const person of peopleWithFailures(tx, userId)) {
 		let outlook: ReturnType<typeof readRepairOutlook>;
 		try {
@@ -227,6 +244,7 @@ function readRepairs(tx: Tx, userId: string | null): RepairReading {
 		reading.retry.push(...outlook.retry.map(({ jobId }) => jobId));
 		reading.repair.push(...outlook.repair.map(({ jobId }) => jobId));
 		reading.goesOn.push(...goesOn);
+		if (outlook.hindsightSince !== null) away(person, outlook.hindsightSince);
 		for (const { why, jobId } of outlook.blockers) {
 			if (why === "bank_closed") reading.closed.add(person);
 			// The daily limit has a reason of its own, and ends by itself.
@@ -284,7 +302,7 @@ function openJobs(
 				AND (${json(sql`j.retry_state_json`, REPAIR_OUTAGES_FIELD)}) >= ${LONG_OUTAGE_REOPENS}`)} AS longOutage,
 			${flag(sql`j.kind = ${REPAIR_KIND} AND j.status = 'failed' AND repaired.id IS NOT NULL
 				AND NOT (repaired.native_submitted = 1 AND repaired.state IN ('pending', 'staged'))`)} AS moot,
-			${flag(sql`j.status IN ('queued', 'running') AND j.created_at < ${late}
+			${flag(sql`(j.status IN ('queued', 'running') OR ${named(repairs.goesOn)}) AND j.created_at < ${late}
 				AND (j.kind IN ('cleanup', 'source_cleanup') OR action.kind = 'remove')`)} AS lateDeletion,
 			${flag(sql`j.kind = 'source_cleanup' AND j.status = 'queued' AND j.run_after > ${soon}`)} AS reserved,
 			j.created_at AS createdAt,
@@ -676,6 +694,8 @@ export interface MemoryAccountSituation {
 	setAsidesAt: number | null;
 	/** A repair found more than it may touch and closed one of the banks. */
 	bankClosed: boolean;
+	/** Since when Hindsight has done nothing for the account's chats, or null. */
+	hindsightSince: number | null;
 }
 
 interface Finding {
@@ -821,10 +841,8 @@ const STATE_RULES: Readonly<
 > = {
 	needs_look: {
 		attention: true,
-		// A bank whose repair goes on for too long belongs here as well, once the
-		// bank's plan says so: read it in `readRepairs`, beside `closed`.
 		when: (situation) => {
-			const { jobs, setAsidesAt, bankClosed } = situation;
+			const { now, jobs, setAsidesAt, bankClosed, hindsightSince } = situation;
 			return (
 				unfinishedMove(situation) ??
 				first(
@@ -834,11 +852,16 @@ const STATE_RULES: Readonly<
 					"blocked_for_good",
 				) ??
 				(bankClosed ? { since: null, reason: "bank_closed" } : null) ??
+				(hindsightSince !== null &&
+				now - hindsightSince > MEMORY_HEALTH_LIMITS.idleMs
+					? { since: hindsightSince, reason: "hindsight_away" }
+					: null) ??
 				(setAsidesAt === null
 					? null
 					: { since: setAsidesAt, reason: "repeated_set_asides" }) ??
 				first(
-					jobs.filter((job) => isDeletion(job) && ended(job)),
+					// One that is tried again by itself is only late (`lateDeletion`).
+					jobs.filter((job) => isDeletion(job) && ended(job) && !job.goesOn),
 					"endedAt",
 					"deletion_failed",
 				)
@@ -1132,7 +1155,7 @@ const left = <J extends MemoryJobFacts>(jobs: readonly J[]): J[] =>
 	jobs.map((job) => ({ ...job, goesOn: false }));
 
 /**
- * Six reads, whatever the number of accounts and jobs, and a handful more for
+ * Eight reads, whatever the number of accounts and jobs, and a handful more for
  * each bank something failed in.
  */
 function readHealth(userId: string | null): Read {
@@ -1165,6 +1188,11 @@ function readHealth(userId: string | null): Read {
 				? (setAsides.get(account.userId) ?? null)
 				: null,
 			bankClosed: learns(account) && repairs.closed.has(account.userId),
+			// A pause or a worker that is off holds the tries too, and is said itself.
+			hindsightSince:
+				learns(account) && account.pausedAt === null && worker.workerEnabled
+					? (repairs.hindsightSince.get(account.userId) ?? null)
+					: null,
 		});
 		const waiting = jobs.filter(waits);
 		return {
@@ -1232,9 +1260,9 @@ function overallOf(read: Read): MemoryHealthOverall {
 			notOnHindsight: people(notOnHindsight),
 		},
 		deletedAccounts: {
-			waiting: total(orphans.filter((job) => !ended(job))),
+			waiting: total(orphans.filter((job) => !ended(job) || job.goesOn)),
 			late: hadTime ? total(orphans.filter((job) => job.lateDeletion)) : 0,
-			failed: total(orphans.filter(ended)),
+			failed: total(orphans.filter((job) => ended(job) && !job.goesOn)),
 		},
 	};
 }

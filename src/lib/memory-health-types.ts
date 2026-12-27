@@ -38,6 +38,8 @@ export type MemoryAccountReason =
 	| "bank_closed"
 	/** `needs_look`: its move to Hindsight was begun and left, and it learns nothing. */
 	| "move_unfinished"
+	/** `needs_look`: for over two hours Hindsight has finished none of its chats, nor anybody's. */
+	| "hindsight_away"
 	/** `needs_look`: repair set three chats aside within a day and stopped. */
 	| "repeated_set_asides"
 	/** `needs_look`: something the person deleted may still be in Hindsight. */

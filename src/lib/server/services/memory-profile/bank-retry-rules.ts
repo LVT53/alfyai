@@ -208,6 +208,8 @@ export interface AccountRepairOutlook {
 	blockers: BankBlocker[];
 	/** Failed jobs that are taken up again without anybody's help. */
 	goesOn: string[];
+	/** Since when, epoch ms, Hindsight does nothing for one of the banks (`BankRepairPlan`). */
+	hindsightSince: number | null;
 }
 
 /**
@@ -230,6 +232,7 @@ export function readRepairOutlook(
 		repair: [],
 		blockers: [],
 		goesOn: [],
+		hindsightSince: null,
 	};
 	const account = accountOf(tx, userId);
 	if (!account) return outlook;
@@ -260,6 +263,11 @@ export function readRepairOutlook(
 		const plan = planBankRepair(tx, userId, bank.id, Date.now(), reading);
 		outlook.blockers.push(...plan.blockers);
 		outlook.goesOn.push(...plan.goesOn);
+		if (plan.hindsightSince !== null)
+			outlook.hindsightSince = Math.min(
+				plan.hindsightSince,
+				outlook.hindsightSince ?? plan.hindsightSince,
+			);
 		const repair = bankRepairVerdict(tx, { userId, bankId: bank.id }, reading);
 		if (repair.applies)
 			outlook.repair.push({ bankId: bank.id, jobId: repair.jobId });

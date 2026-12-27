@@ -128,6 +128,36 @@ export function hindsightAwaySince(tx: Tx, bankId: string): number | null {
 }
 
 /**
+ * The same for the banks one of whose chats is on such a try right now, by
+ * person. It is no failed one meanwhile, and a try can last over an hour.
+ */
+export function hindsightAwayDuringTries(
+	tx: Tx,
+): Array<{ userId: string; since: number }> {
+	const state = memoryDeliveryJobs.retryState;
+	return tx
+		.selectDistinct({
+			userId: memoryDeliveryJobs.userId,
+			bankId: memoryDeliveryJobs.bankId,
+		})
+		.from(memoryDeliveryJobs)
+		.where(
+			and(
+				eq(memoryDeliveryJobs.kind, "source"),
+				inArray(memoryDeliveryJobs.status, ["queued", "running"]),
+				sql`CASE WHEN json_valid(${state}) THEN
+					json_extract(${state}, '$.repair.outages') > 0
+					AND coalesce(json_extract(${state}, '$.repair.proven'), 0) = 0 END`,
+			),
+		)
+		.all()
+		.flatMap(({ userId, bankId }) => {
+			const since = hindsightAwaySince(tx, bankId);
+			return since === null ? [] : [{ userId, since }];
+		});
+}
+
+/**
  * Whether Hindsight never confirmed a thing of this bank: nothing published, and
  * no chat it said it had taken. Only then does a bank it does not know mean that
  * nothing is there; one that held something and is gone is an error.
