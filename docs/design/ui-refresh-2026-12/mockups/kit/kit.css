@@ -3050,7 +3050,7 @@ html.reduce-motion *::after {
      the plain box (default)  in the flow, tinted by its tone: a note in a message, a warning in a card
      notice--card             a raised soft card with a 32px tone tile (the icon sits in .notice-icon)
      notice--float            a card of --notice-w (520px) inside a .notice-layer; a phone's action takes its own row
-     notice--band             an in-flow tinted band across the top of a column; a phone drops its .notice-text
+     notice--band             an in-flow tinted band across the top of a column; a phone drops its .notice-text (notice--full keeps it)
      notice--note             a card with a title row and a pill, the text, the action under it, the X at the right
    Parts: .notice-icon .notice-body (.notice-head .notice-title .notice-text .notice-actions) .notice-action .notice-close */
 .notice {
@@ -3239,13 +3239,37 @@ html.reduce-motion *::after {
 	margin: 12px 12px 0;
 	padding: 10px 12px 10px 14px;
 }
+/* only a warning (or an error) tints the whole band; good news stays quiet and tints its tile */
+.notice--band:is(.notice--accent, .notice--success) {
+	background-color: var(--surface-overlay);
+}
 [data-device="phone"] .notice--band {
 	margin: 8px max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left));
 	padding: 10px 10px 10px 12px;
 }
 /* as today, a phone keeps the title and the action and drops the longer line */
-[data-device="phone"] .notice--band .notice-text {
+[data-device="phone"] .notice--band:not(.notice--full) .notice-text {
 	display: none;
+}
+/* a band whose longer line is the news itself (Memory has stopped learning): a phone keeps the text, and the action goes under it */
+[data-device="phone"] .notice--band.notice--full {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	align-items: start;
+	gap: var(--space-sm);
+}
+[data-device="phone"] .notice--band.notice--full > .notice-body {
+	grid-column: 2;
+}
+[data-device="phone"] .notice--band.notice--full > .notice-close {
+	grid-column: 3;
+	grid-row: 1;
+}
+[data-device="phone"] .notice--band.notice--full > :is(.btn-primary, .btn-secondary) {
+	grid-column: 2 / -1;
+	grid-row: 2;
+	justify-self: start;
+	min-height: 44px;
 }
 /* shape: note (a feature note). A card with a title row (title and a pill), the text, the action
    under it and the X at the right; a phone lets the text run under the tile. The body's children
@@ -5451,6 +5475,12 @@ html.reduce-motion .progress--indeterminate .progress-bar {
 	font-size: var(--text-2xs);
 	font-variant-numeric: tabular-nums;
 	color: var(--text-muted);
+}
+/* something here needs looking at that no number can say (Administration's Memory when nobody learns): a warning sign, before the count.
+   Its words are in its title and, for a screen reader, in the item's description. */
+.section-index-mark {
+	flex: none;
+	color: var(--warning-text);
 }
 .section-index-item:is(:hover, .is-hover):not([aria-current="true"], [aria-current="page"], [aria-current="location"], .is-current) {
 	background-color: color-mix(in srgb, var(--text-primary) 4%, transparent);
