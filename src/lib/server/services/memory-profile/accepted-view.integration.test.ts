@@ -107,6 +107,38 @@ it("lets three unrelated chats be learned after a message sent again unchanged b
 	);
 });
 
+it("is learned again unchanged while a Remove of its memory waits for the model, which stays removed", async () => {
+	const c = await editedMemoryChat(h);
+	await c.write("first", BEFORE);
+	await c.f.drain();
+	c.f.model.mockRejectedValue(new Error("connection refused"));
+	await c.f.act({ kind: "remove", rowId: "o-first" });
+	expect(c.f.shown()).not.toContain(BEFORE);
+	const second = await c.write("second", BEFORE, "first");
+	await c.f.drain();
+	// It failed for good on the Remove's missing plan, and nothing took it up again.
+	expect(c.jobOf(second.source.id)).toMatchObject({ status: "succeeded" });
+	expect(c.f.shown()).not.toContain(BEFORE);
+	editsMessages(c);
+	const { runMemoryHealthAction } = await import("./admin-health-actions");
+	await runMemoryHealthAction({
+		userId: h.userId,
+		action: "retry",
+		by: h.userId,
+	});
+	await c.f.drain();
+	await c.f.threeUnrelatedChats();
+	expect(c.f.shown()).not.toContain(BEFORE);
+	expect(
+		c.f.db
+			.select()
+			.from(c.f.s.memoryDeliveryJobs)
+			.all()
+			.filter(({ status }) => status !== "succeeded")
+			.map(({ kind, errorCode }) => `${kind} ${errorCode}`),
+	).toEqual([]);
+});
+
 describe("a deleted chat Hindsight had merged with another", () => {
 	it.each([false, true])(
 		"leaves the other's memory on the page (another chat publishes first: %s)",

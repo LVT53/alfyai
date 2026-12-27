@@ -2724,11 +2724,12 @@ export function prepareUnchangedSourceCuration(
 			throw new NativeMemoryError("memory_unchanged_source_unverified", true);
 	}
 	const verifiedOwners = new Set([source.id, predecessor.id, ...sourceIds]);
-	const checks: ReplayCheck[] = sourceCurationActions(
-		source,
-		predecessor.id,
-		true,
-	).map(({ action, intent, order }) => ({
+	// A Remove the model has not planned yet has written nothing to check again,
+	// and what it takes away is left out already (`excludedNativeEvidence`).
+	const planned = sourceCurationActions(source, predecessor.id, true).filter(
+		({ intent }) => intent.plan,
+	);
+	const checks: ReplayCheck[] = planned.map(({ action, intent, order }) => ({
 		actionId: action.id,
 		revision: intent.revision ?? 0,
 		actionAt: action.createdAt.getTime(),
