@@ -3,11 +3,11 @@ import {
 	APICallError,
 	type FinishReason,
 	generateText,
+	isStepCount,
 	type LanguageModelUsage,
 	type ModelMessage,
 	type OnStepFinishEvent,
 	type StopCondition,
-	stepCountIs,
 	streamText,
 	type TextStreamPart,
 	type ToolChoice,
@@ -153,7 +153,7 @@ function askedTheUser(): StopCondition<ToolSet> {
 // the SDK's own end of the loop. These conditions end it early, when the person
 // is asked, when the calls stop getting anywhere, or when the step budget is spent.
 function buildToolStopWhen(maxToolSteps: number): StopCondition<ToolSet>[] {
-	return [askedTheUser(), stagnantProgress(), stepCountIs(maxToolSteps)];
+	return [askedTheUser(), stagnantProgress(), isStepCount(maxToolSteps)];
 }
 
 type NormalChatReasoningEffort = NonNullable<ModelConfig["reasoningEffort"]>;
