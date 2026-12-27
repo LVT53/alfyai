@@ -563,6 +563,60 @@ describe("OpenAI-compatible stream normalizer", () => {
 		},
 	);
 
+	const lookupCall = {
+		index: 0,
+		id: "call-provider-1",
+		type: "function",
+		function: { name: "produce_file", arguments: '{"title":"Report"}' },
+	};
+	const report = {
+		id: "call-provider-1",
+		name: "produce_file",
+		input: { title: "Report" },
+	};
+
+	it.each([
+		["empty arguments", { index: 0, function: { arguments: "" } }],
+		["no function", { index: 0, id: "call-empty" }],
+		["a blank name", { index: 0, function: { name: "" } }],
+		["no index", { function: { arguments: "" } }],
+	])("drops a call delta that never gets a name: %s", async (_shape, empty) => {
+		const read = await readWithSdk([
+			{ choices: [{ index: 0, delta: { content: "The whole answer." } }] },
+			toolCallFrame(empty),
+			"[DONE]",
+		]);
+
+		// The answer stays an answer, also when the reason is one we fill in.
+		expect(read).toMatchObject({
+			failed: false,
+			text: "The whole answer.",
+			calls: [],
+			finish: { unified: "stop" },
+		});
+	});
+
+	it("runs a real call once when an empty nameless one follows at the next index", async () => {
+		const read = await readWithSdk([
+			toolCallFrame(lookupCall),
+			toolCallFrame({ index: 1, function: { arguments: "" } }),
+			{ choices: [{ index: 0, delta: {}, finish_reason: "tool_calls" }] },
+			"[DONE]",
+		]);
+
+		expect(read).toMatchObject({ failed: false, calls: [report] });
+	});
+
+	it("keeps the id of an empty delta for the name that comes later", async () => {
+		const read = await readWithSdk([
+			toolCallFrame({ index: 0, id: "call-provider-1", function: {} }),
+			toolCallFrame({ index: 0, function: lookupCall.function }),
+			"[DONE]",
+		]);
+
+		expect(read.calls).toEqual([report]);
+	});
+
 	it("leaves provider stream fixtures raw when normalization is disabled", async () => {
 		const fixture = providerStreamFixtures.xiaomiMiMoArgumentsBeforeName;
 		const adapterFetch = composeOpenAICompatibleProviderAdapterFetch({

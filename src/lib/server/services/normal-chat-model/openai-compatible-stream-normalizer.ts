@@ -265,34 +265,43 @@ function normalizeChatCompletionChunkToolCalls(
 
 		const choiceIndex = idPart(choice.index, choicePosition);
 		let choiceChanged = false;
-		const normalizedToolCalls = toolCalls.map((toolCall, toolCallPosition) => {
-			if (!isRecord(toolCall)) return toolCall;
-			const id = normalizeToolCallId(
-				toolCall,
-				state,
-				`${choiceIndex}:${idPart(toolCall.index, toolCallPosition)}`,
-				createSyntheticId,
-			);
-			const functionDelta = toolCall.function ?? {};
-			const blankName =
-				isRecord(functionDelta) &&
-				typeof functionDelta.name === "string" &&
-				functionDelta.name.trim() === "";
-			if (
-				id === toolCall.id &&
-				functionDelta === toolCall.function &&
-				!blankName
-			) {
-				return toolCall;
-			}
+		const normalizedToolCalls = toolCalls.flatMap(
+			(toolCall, toolCallPosition) => {
+				if (!isRecord(toolCall)) return toolCall;
+				const id = normalizeToolCallId(
+					toolCall,
+					state,
+					`${choiceIndex}:${idPart(toolCall.index, toolCallPosition)}`,
+					createSyntheticId,
+				);
+				// Its id is remembered above. The SDK fails a call that never gets a name.
+				if (isEmptyCallDelta(toolCall)) {
+					choiceChanged = true;
+					return [];
+				}
+				const functionDelta = toolCall.function ?? {};
+				const blankName =
+					isRecord(functionDelta) &&
+					typeof functionDelta.name === "string" &&
+					functionDelta.name.trim() === "";
+				if (
+					id === toolCall.id &&
+					functionDelta === toolCall.function &&
+					!blankName
+				) {
+					return toolCall;
+				}
 
-			choiceChanged = true;
-			return {
-				...toolCall,
-				id,
-				function: blankName ? { ...functionDelta, name: null } : functionDelta,
-			};
-		});
+				choiceChanged = true;
+				return {
+					...toolCall,
+					id,
+					function: blankName
+						? { ...functionDelta, name: null }
+						: functionDelta,
+				};
+			},
+		);
 
 		if (!choiceChanged) return choice;
 		changed = true;
@@ -303,6 +312,15 @@ function normalizeChatCompletionChunkToolCalls(
 	});
 
 	return changed ? { ...value, choices } : value;
+}
+
+/** No name and no arguments: it says nothing about a call. */
+function isEmptyCallDelta(toolCall: unknown): boolean {
+	if (!isRecord(toolCall)) return false;
+	const fn = toolCall.function ?? {};
+	if (!isRecord(fn)) return false;
+	const name = typeof fn.name === "string" ? fn.name.trim() : fn.name;
+	return !name && !fn.arguments;
 }
 
 function normalizeChatCompletionChunkChoiceUsage(value: unknown): unknown {
@@ -429,7 +447,7 @@ function mayMeanToolCalls(reason: unknown): boolean {
 	);
 }
 
-function holdsToolCall(message: unknown): boolean {
+function holdsToolCall(message: unknown): message is { tool_calls: unknown[] } {
 	return (
 		isRecord(message) &&
 		Array.isArray(message.tool_calls) &&
@@ -452,7 +470,11 @@ function normalizeStreamedFinishReason(
 	const choices = value.choices.map((choice) => {
 		if (!isRecord(choice)) return choice;
 		state.sawChoice = true;
-		if (holdsToolCall(choice.delta)) state.sawToolCall = true;
+		if (
+			holdsToolCall(choice.delta) &&
+			!choice.delta.tool_calls.every(isEmptyCallDelta)
+		)
+			state.sawToolCall = true;
 		const reason = choice.finish_reason;
 		if (reason === undefined || reason === null) return choice;
 		if (reason === "" || state.sawFailure) {
