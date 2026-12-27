@@ -493,6 +493,48 @@ describe("an Edit whose attempt fails with a plain error", () => {
 		await f.threeUnrelatedChats();
 	});
 
+	it("cannot be started again while another Edit is half done, so neither holds the other", async () => {
+		const f = await setup();
+		const jobs = await import("./delivery-job");
+		let model: "down" | "refuses" | "agrees" = "down";
+		f.model.mockImplementation(async (_prompt, input) => {
+			const payload = input as Partial<Payload> & { facts?: { id: string }[] };
+			if (model === "down") throw Error("down");
+			if (!("edit_plan" in payload))
+				return { forget: [], replace: ["new"], preserve: [] };
+			if (payload.facts)
+				return { facts: payload.facts.map(({ id }) => ({ id, text: "" })) };
+			return payload.displayed_observations && model === "refuses"
+				? refused
+				: valid;
+		});
+		const edit = async (rowId: string, text: string) =>
+			(await f.act({ kind: "edit", rowId, text }))?.id;
+		const retry = async (actionId?: string) => {
+			const job = () =>
+				f.db
+					.select()
+					.from(f.s.memoryDeliveryJobs)
+					.all()
+					.find((row) => row.actionId === actionId);
+			await h.engine.retry(jobs.memoryDeliveryJob, job()?.id ?? "", {
+				userId: h.userId,
+			});
+			await f.drain();
+			return job();
+		};
+		const garden = await edit("o-garden", "Has a terrace");
+		model = "refuses";
+		const kayak = await edit("o-kayak", "The kayak is orange");
+		model = "agrees";
+		expect(await retry(garden)).toMatchObject({
+			status: "failed",
+			errorCode: "memory_curation_publication_held",
+		});
+		await retry(kayak);
+		await f.threeUnrelatedChats();
+	});
+
 	it("leaves a Remove that met the same its Retry, and the memory hidden", async () => {
 		const f = await setup();
 		f.answer((payload) => {

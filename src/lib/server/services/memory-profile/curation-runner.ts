@@ -1460,6 +1460,10 @@ async function executeMemoryAction(
 	const { bank, sharedSupportObservations } = db.transaction((tx) => {
 		checkSources(tx);
 		const bank = actionFence(tx, ctx);
+		// An Edit that changes nothing yet waits for another that is half done:
+		// two half-done Edits each keep the other from ever publishing.
+		if (action.kind === "edit" && !intent.proposal)
+			assertCurationPublication(tx, bank.id, bank.epoch);
 		return {
 			bank,
 			sharedSupportObservations: readSharedSupport(tx),
