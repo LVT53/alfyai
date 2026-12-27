@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { bootEngine, type EngineHarness } from "../jobs/testing/harness";
 import {
@@ -90,4 +91,59 @@ it("does not say what a deleted chat said when the Edit had changed it too", asy
 	await f.say("tea", "Drinks green tea", NEWER);
 	expect(f.shown().join()).not.toContain("Zebrine");
 	expect(f.shown().join()).toContain("Graz");
+});
+
+it("does not say again what the person edited once more on the live release", async () => {
+	const { f } = await twoChats(
+		"Owns a boat called Zebrine",
+		"Moors it in Vienna",
+	);
+	rewriting(f, (text) =>
+		text.replace("in Vienna", "in Graz").replace("a boat", "a yacht"),
+	);
+	f.hindsight.takes = () => "It is moored in Graz";
+	const first = "Owns a yacht called Zebrine, moored in Graz";
+	await f.act({ kind: "edit", rowId: "o-both", text: first });
+	const row = f.pub
+		.readPublishedMemory(h.userId, f.bank.id)
+		.find(({ text }) => text === first);
+	rewriting(f, (text) => text.replace("in Graz", "in Linz"));
+	f.hindsight.takes = () => "It is moored in Linz";
+	const second = "Owns a yacht called Zebrine, moored in Linz";
+	expect(
+		await f.act({ kind: "edit", rowId: row?.nativeId ?? "", text: second }),
+	).toMatchObject({ status: "applied" });
+	// That release stores the row over all the entry's facts, knows the Edit by
+	// them, and records neither the entry nor that an Edit ended.
+	const { memorySupportFingerprint } = await import("./accepted-facts");
+	const facts = [...f.hindsight.facts]
+		.filter(([, { text }]) => /yacht|Linz/.test(text))
+		.map(([id, { text }]) => ({ id, text }));
+	for (const stored of f.db.select().from(f.s.memoryPublishedRows).all())
+		if (stored.text.includes("Linz"))
+			f.db
+				.update(f.s.memoryPublishedRows)
+				.set({ sourceFingerprintsJson: JSON.stringify(facts) })
+				.where(eq(f.s.memoryPublishedRows.id, stored.id))
+				.run();
+	for (const { id, intentJson } of f.db
+		.select()
+		.from(f.s.memoryActions)
+		.all()) {
+		const intent = JSON.parse(intentJson ?? "{}");
+		delete intent.ended;
+		if (intent.request?.text === second) {
+			delete intent.entryFactIds;
+			intent.resultSupport = memorySupportFingerprint(facts);
+		}
+		f.db
+			.update(f.s.memoryActions)
+			.set({ intentJson: JSON.stringify(intent) })
+			.where(eq(f.s.memoryActions.id, id))
+			.run();
+	}
+	const yacht = () => f.shown().filter((text) => /yacht|Graz|Linz/.test(text));
+	expect(yacht()).toEqual([second]);
+	await f.say("tea", "Drinks green tea", NEWER);
+	expect(yacht()).toEqual([second]);
 });
