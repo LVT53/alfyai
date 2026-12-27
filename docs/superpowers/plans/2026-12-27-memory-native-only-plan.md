@@ -399,3 +399,8 @@ A fresh agent that had not written any of this read the plan against the deploye
 | T1 | The job engine logs whole error objects; a database error can quote its values | T4 (`jobs/runner.ts`) |
 | T1 | Accounts still `preparing` keep the old generic code, because `migration-recovery.ts` needs it | Removed with that file in T18 |
 | T6 | The pause switch is honoured wherever an account row is made, not only at sign-up | T4 and T5 do the same; the switch goes in Release 2 |
+| T4 | `drainMemory` on a paused account claims nothing and loops to its deadline (60 minutes) | T7, which owns `operator-tools.ts`: check the lane first |
+| T4 | A release is known only by its folder name; deploying the same commit again gives the same one | T9 also compares when the lane was last seen |
+| T4 | No lane rows exist until the worker has run once | T11's "pause all" takes its list from `readWorkerStatus().lanes`, which names every served account anyway |
+| T4 | If undoing a deploy's drain fails, chat and Memory stay held until a restart | T9: say so loudly |
+| T4 | A Remove or cleanup on a paused lane starts, but may still wait on a held Edit or a chat already sent | T11: the pause dialog says so |
