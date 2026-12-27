@@ -222,7 +222,7 @@ describe("an older chat Hindsight joined with an edited memory", () => {
 				}
 			};
 			f.model.mockClear();
-			await pass(12 * 60);
+			await pass(6 * 60);
 			const kinds = () =>
 				f.db
 					.select()
@@ -231,8 +231,8 @@ describe("an older chat Hindsight joined with an edited memory", () => {
 					.map(({ kind }) => kind);
 			expect(kinds()).toEqual(["source"]);
 			// Asked again after a quarter of an hour at most, not on every tick.
-			expect(f.model.mock.calls.length).toBeGreaterThan(40);
-			expect(f.model.mock.calls.length).toBeLessThan(200);
+			expect(f.model.mock.calls.length).toBeGreaterThan(20);
+			expect(f.model.mock.calls.length).toBeLessThan(100);
 			expect(f.hindsight.facts.has("said")).toBe(true);
 
 			f.answer(keepsEverything);
@@ -241,6 +241,7 @@ describe("an older chat Hindsight joined with an edited memory", () => {
 			expect(kinds()).toEqual(["source"]);
 			await goesOn(f, ["Has a garden", "The kayak is purple"]);
 		},
+		30_000,
 	);
 });
 

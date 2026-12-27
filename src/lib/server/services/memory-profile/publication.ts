@@ -988,6 +988,12 @@ export function publishNativeSnapshot(
 		 * Edit holds the chats' publications, so it must never wait on a chat.
 		 */
 		onUnpublishedChat?: UnpublishedChatAnswer;
+		/**
+		 * Undoing an Edit: it only puts back what was accepted, so another chat's
+		 * unpublished facts are left out of it, not a reason to refuse it. That
+		 * chat waits for the undoing, which would otherwise wait for it for ever.
+		 */
+		leaveOutUnpublished?: boolean;
 	},
 ) {
 	const snapshot = input.prepared ?? prepareNativeSnapshot(input.memories);
@@ -1003,6 +1009,9 @@ export function publishNativeSnapshot(
 	// A refused item is left out for good instead of holding the bank, and a
 	// memory the person edited stays shown whatever Hindsight did around it.
 	const excluded = unpublishableEvidence(tx, bank, input.ownActionId);
+	if (input.leaveOutUnpublished)
+		for (const { id } of unpublishedChats(tx, bank, input.sourceIds).chats)
+			excluded.sourceIds.add(id);
 	for (const id of factsTakenWithTheirEntry(tx, bank)) excluded.factIds.add(id);
 	const options = {
 		prepared: snapshot,

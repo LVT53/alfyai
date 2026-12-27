@@ -73,6 +73,7 @@ import {
 	readPublishedMemory,
 	republishRenumberedNativeObservations,
 	unpublishableEvidence,
+	unpublishedChats,
 	withoutExcludedEvidence,
 } from "./publication";
 import {
@@ -228,6 +229,9 @@ async function checkCandidate(
 						}
 					: undefined;
 			const excluded = evidenceLeftOut(tx, ctx, bank, sourceIds);
+			if (edit.restorePrevious)
+				for (const { id } of unpublishedChats(tx, bank, [...sourceIds]).chats)
+					excluded.sourceIds.add(id);
 			// What publication leaves out was taken away, or is no longer the
 			// person's: its words never go to the model as something to preserve.
 			const leftOut = new Set(excluded.factIds);
@@ -1256,6 +1260,7 @@ async function restoreCancelledEdit(
 						action.id,
 						...repair.replays.map((r) => r.actionId),
 					],
+					leaveOutUnpublished: true,
 				});
 				if (intent.addedSourceId)
 					tx.update(memorySourceRevisions)
