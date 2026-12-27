@@ -234,9 +234,10 @@ function revisionOf(tx: Tx, sourceId: unknown, own: Source) {
 
 /**
  * The messages of these that the person took something away from or corrected on
- * their Memory page, there or in what another chat said. Learned again they are left out of what is learned beside
- * the others: until their own delivery ends nothing tells which of their words
- * that was, and the answer to them may repeat it.
+ * their Memory page, there or in what another chat said. Learned again they are
+ * left out of what is learned beside the others: until their own delivery ends
+ * nothing tells which of their words that was, and the answer to them may
+ * repeat it.
  */
 function messagesTakenFrom(tx: Tx, sources: Source[]) {
 	const [first] = sources;
