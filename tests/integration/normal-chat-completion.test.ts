@@ -7,6 +7,10 @@ import {
 	CONTEXT_GUARD_MARGIN_TOKENS,
 	countToolCatalogueTokens,
 } from "$lib/server/services/normal-chat-model/context-guard";
+import {
+	createToolCallRecorder,
+	executeToolWithEnvelope,
+} from "$lib/server/services/normal-chat-tools/shared";
 import type { NormalChatCompletion } from "$lib/shared/normal-chat-completion";
 import {
 	type NormalChatOutputEvent,
@@ -2173,5 +2177,96 @@ describe("the words a reply writes before it asks with a card", () => {
 		expect(projection.answer).toBe("");
 		expect(roleOf(projection.blocks, intro)).toBe("activity");
 		expect(saved).toBe("");
+	});
+});
+
+describe("what a paused reply stores of a tool result", () => {
+	it("keeps the result exactly as the model was given it, cut by the envelope's ceiling", async () => {
+		const listing = {
+			success: true,
+			message: "Listed 6000 files.",
+			results: Array.from({ length: 6000 }, (_, index) => ({
+				name: `file-${index}.txt`,
+				path: `/Documents/file-${index}.txt`,
+			})),
+		};
+		const recorder = createToolCallRecorder();
+		const wires: Array<{
+			messages: Array<{ role: string; content: unknown }>;
+		}> = [];
+		const toolCall = (id: string, name: string) => ({
+			id,
+			type: "function",
+			function: { name, arguments: "{}" },
+		});
+		// A window wide enough that only the envelope cuts the listing.
+		const result = await runPlainNormalChatModelRun({
+			...setup(),
+			provider: { ...provider, maxModelContext: 400_000 },
+			tools: {
+				files: tool({
+					inputSchema: z.object({}),
+					execute: (input, options) =>
+						executeToolWithEnvelope({
+							toolName: "files",
+							timeoutMs: 5_000,
+							options,
+							recorder,
+							run: async () => ({
+								modelPayload: listing,
+								entry: {
+									callId: options.toolCallId,
+									name: "files",
+									input,
+									status: "done",
+									outputSummary: listing.message,
+									sourceType: "tool",
+									metadata: {},
+								},
+							}),
+							onError: (error) => {
+								throw error;
+							},
+						}),
+				}),
+				ask_user: tool({
+					inputSchema: z.object({}),
+					execute: async () => ({ status: "waiting_for_user" }),
+				}),
+			},
+			fetch: async (_url, init) => {
+				wires.push(JSON.parse(String(init?.body)));
+				return wires.length === 1
+					? reply("", "tool_calls", [toolCall("read", "files")])
+					: reply("", "tool_calls", [toolCall("ask", "ask_user")]);
+			},
+		});
+
+		expect(result.completion?.outcome).toBe("paused");
+		expect(wires).toHaveLength(2);
+		const given = wires[1]?.messages.find((m) => m.role === "tool")?.content;
+		const snapshot = parseNormalChatContinuation(
+			serializeNormalChatContinuation(
+				result.continuation as NormalChatContinuationSnapshot,
+			),
+		);
+		const stored = snapshot.steps
+			.flatMap((step) => step.response)
+			.flatMap((message) => (message.role === "tool" ? message.content : []))
+			.flatMap((part) =>
+				part.type === "tool-result" && part.toolCallId === "read"
+					? [part.output]
+					: [],
+			);
+		expect(stored).toHaveLength(1);
+		const output = stored[0] as {
+			type: string;
+			value: { truncated?: boolean; results: unknown[] };
+		};
+		expect(output.type).toBe("json");
+		expect(output.value.truncated).toBe(true);
+		expect(output.value.results.length).toBeGreaterThan(0);
+		expect(output.value.results.length).toBeLessThan(listing.results.length);
+		expect(JSON.stringify(output.value)).toBe(given);
 	});
 });
