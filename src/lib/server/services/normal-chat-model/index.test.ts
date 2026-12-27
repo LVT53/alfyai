@@ -363,6 +363,26 @@ async function collectStreamingEvents(args: StreamRunArgs) {
 	return events;
 }
 
+/** The same run as chat makes it: through the completion engine, bound like a prepared turn. */
+function onCompletionEngine(args: StreamRunArgs): StreamRunArgs {
+	return {
+		...args,
+		// The engine sends nothing it cannot prove to fit, so it needs a cap.
+		maxOutputTokens: 1000,
+		completionPolicy: {
+			turnId: "turn",
+			segmentId: "segment",
+			deadlineAt: Date.now() + 300_000,
+			totalTimeoutMs: 300_000,
+			forAttempt: () => ({
+				tools: args.tools,
+				classifyExecution: () => "succeeded" as const,
+				projectContext: ({ system, messages }) => ({ system, messages }),
+			}),
+		},
+	};
+}
+
 function expectedUsageEvent(fixture: ProviderStreamFixture) {
 	return {
 		type: "usage",
@@ -5523,783 +5543,715 @@ describe("Normal Chat Model Run pictures in the user message", () => {
 	});
 });
 
-describe("Normal Chat Model Run thumbnails a tool asked the model to see", () => {
-	// A tool result reaches the model as text, so the pictures a tool wants it to
-	// see ride in a user message that follows the result (vision/AGENTS.md). The
-	// step that adds it is built for each attempt, on the model that attempt runs.
-	let warn: ReturnType<typeof vi.spyOn>;
+describe.each([
+	["older path", (args: StreamRunArgs) => args],
+	["completion engine", onCompletionEngine],
+] as const)(
+	"Normal Chat Model Run thumbnails a tool asked the model to see (%s)",
+	(_runPath, onPath) => {
+		// A tool result reaches the model as text, so the pictures a tool wants it to
+		// see ride in a user message that follows the result (vision/AGENTS.md). The
+		// step that adds it is built for each attempt, on the model that attempt runs.
+		let warn: ReturnType<typeof vi.spyOn>;
 
-	beforeEach(() => {
-		warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-		mocks.getProviderByName.mockReset();
-		mocks.getProviderWithSecrets.mockReset();
-		mocks.getProviderModel.mockReset();
-		mocks.listEnabledProviderModels.mockReset();
-		mocks.decryptApiKey.mockReset();
-		mocks.getProviderByName.mockResolvedValue(null);
-		mocks.getProviderWithSecrets.mockResolvedValue(null);
-		mocks.getProviderModel.mockResolvedValue(null);
-		mocks.listEnabledProviderModels.mockResolvedValue([]);
-		mocks.decryptApiKey.mockReturnValue("plain-secret");
-	});
-
-	afterEach(() => {
-		warn.mockRestore();
-	});
-
-	const LABEL =
-		"Thumbnails from the photos tool, in result order: 1 = beach.jpg, 2 = dunes.jpg";
-	const LABEL_WITHOUT_NAMES =
-		"Thumbnails from the photos tool, in result order: 1, 2";
-	const question = "Which of my beach photos is the sharpest?";
-	const thumbnails: TurnImage[] = [
-		{
-			artifactId: "immich:asset-1",
-			name: "beach.jpg",
-			image: {
-				base64: "QUFBQQ==",
-				mediaType: "image/jpeg",
-				width: 64,
-				height: 48,
-				estimatedTokens: 6,
-			},
-		},
-		{
-			artifactId: "immich:asset-2",
-			name: "dunes.jpg",
-			image: {
-				base64: "QkJCQg==",
-				mediaType: "image/jpeg",
-				width: 64,
-				height: 48,
-				estimatedTokens: 6,
-			},
-		},
-	];
-	const seeingProvider = {
-		id: "provider-1",
-		name: "local",
-		displayName: "Local",
-		baseUrl: "https://vllm.example/v1",
-		modelName: "flash-next",
-		apiKey: "plain-secret",
-		capabilities: createModelCapabilitySet({
-			imageMessageParts: {
-				state: "manual_override",
-				supported: true,
-				source: "manual_override",
-			},
-		}),
-	};
-	const blindProvider = { ...seeingProvider, capabilities: undefined };
-
-	const photosSchema = z.object({ query: z.string() });
-
-	/**
-	 * A photos tool that, like the real one, queues thumbnails and returns text.
-	 * With `localOnly` the entry is cleared for a model on the person's own box
-	 * only, as the real tool queues it for a person who keeps summarising local.
-	 */
-	function createPhotosTool(
-		queue: StepImageQueue,
-		options: { queueNothing?: boolean; localOnly?: boolean } = {},
-	) {
-		return tool({
-			description: "Find photos.",
-			inputSchema: photosSchema,
-			execute: async () => {
-				if (!options.queueNothing) {
-					queue.push({
-						label: LABEL,
-						images: thumbnails,
-						...(options.localOnly
-							? {
-									localOnly: true as const,
-									labelWithoutNames: LABEL_WITHOUT_NAMES,
-								}
-							: {}),
-					});
-				}
-				return { success: true, message: "2 thumbnails follow" };
-			},
+		beforeEach(() => {
+			warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+			mocks.getProviderByName.mockReset();
+			mocks.getProviderWithSecrets.mockReset();
+			mocks.getProviderModel.mockReset();
+			mocks.listEnabledProviderModels.mockReset();
+			mocks.decryptApiKey.mockReset();
+			mocks.getProviderByName.mockResolvedValue(null);
+			mocks.getProviderWithSecrets.mockResolvedValue(null);
+			mocks.getProviderModel.mockResolvedValue(null);
+			mocks.listEnabledProviderModels.mockResolvedValue([]);
+			mocks.decryptApiKey.mockReturnValue("plain-secret");
 		});
-	}
 
-	function plainToolCall() {
-		return createMockChatCompletionResponse({
-			message: {
-				role: "assistant",
-				content: null,
-				tool_calls: [
-					{
-						id: "call-1",
-						type: "function",
-						function: {
+		afterEach(() => {
+			warn.mockRestore();
+		});
+
+		const LABEL =
+			"Thumbnails from the photos tool, in result order: 1 = beach.jpg, 2 = dunes.jpg";
+		const LABEL_WITHOUT_NAMES =
+			"Thumbnails from the photos tool, in result order: 1, 2";
+		const question = "Which of my beach photos is the sharpest?";
+		const thumbnails: TurnImage[] = [
+			{
+				artifactId: "immich:asset-1",
+				name: "beach.jpg",
+				image: {
+					base64: "QUFBQQ==",
+					mediaType: "image/jpeg",
+					width: 64,
+					height: 48,
+					estimatedTokens: 6,
+				},
+			},
+			{
+				artifactId: "immich:asset-2",
+				name: "dunes.jpg",
+				image: {
+					base64: "QkJCQg==",
+					mediaType: "image/jpeg",
+					width: 64,
+					height: 48,
+					estimatedTokens: 6,
+				},
+			},
+		];
+		const seeingProvider = {
+			id: "provider-1",
+			name: "local",
+			displayName: "Local",
+			baseUrl: "https://vllm.example/v1",
+			modelName: "flash-next",
+			apiKey: "plain-secret",
+			capabilities: createModelCapabilitySet({
+				imageMessageParts: {
+					state: "manual_override",
+					supported: true,
+					source: "manual_override",
+				},
+			}),
+		};
+		const blindProvider = { ...seeingProvider, capabilities: undefined };
+
+		const photosSchema = z.object({ query: z.string() });
+
+		/**
+		 * A photos tool that, like the real one, queues thumbnails and returns text.
+		 * With `localOnly` the entry is cleared for a model on the person's own box
+		 * only, as the real tool queues it for a person who keeps summarising local.
+		 */
+		function createPhotosTool(
+			queue: StepImageQueue,
+			options: { queueNothing?: boolean; localOnly?: boolean } = {},
+		) {
+			return tool({
+				description: "Find photos.",
+				inputSchema: photosSchema,
+				execute: async () => {
+					if (!options.queueNothing) {
+						queue.push({
+							label: LABEL,
+							images: thumbnails,
+							...(options.localOnly
+								? {
+										localOnly: true as const,
+										labelWithoutNames: LABEL_WITHOUT_NAMES,
+									}
+								: {}),
+						});
+					}
+					return { success: true, message: "2 thumbnails follow" };
+				},
+			});
+		}
+
+		function plainToolCall() {
+			return createMockChatCompletionResponse({
+				message: {
+					role: "assistant",
+					content: null,
+					tool_calls: [
+						{
+							id: "call-1",
+							type: "function",
+							function: {
+								name: "photos",
+								arguments: JSON.stringify({ query: "beach" }),
+							},
+						},
+					],
+				},
+				finishReason: "tool_calls",
+			});
+		}
+
+		function plainAnswer() {
+			return createMockChatCompletionResponse({
+				message: { role: "assistant", content: "The first one." },
+			});
+		}
+
+		function streamedToolCall() {
+			return createStreamResponse([
+				{
+					toolCalls: [
+						{
+							id: "call-1",
 							name: "photos",
 							arguments: JSON.stringify({ query: "beach" }),
 						},
-					},
-				],
-			},
-			finishReason: "tool_calls",
-		});
-	}
-
-	function plainAnswer() {
-		return createMockChatCompletionResponse({
-			message: { role: "assistant", content: "The first one." },
-		});
-	}
-
-	function streamedToolCall() {
-		return createStreamResponse([
-			{
-				toolCalls: [
-					{
-						id: "call-1",
-						name: "photos",
-						arguments: JSON.stringify({ query: "beach" }),
-					},
-				],
-			},
-			{ finishReason: "tool_calls" },
-		]);
-	}
-
-	function streamedAnswer() {
-		return createStreamResponse([
-			{ content: "The first one." },
-			{ finishReason: "stop" },
-		]);
-	}
-
-	type Body = {
-		messages: Array<{ role: string; content: unknown }>;
-		tool_choice?: unknown;
-	};
-
-	describe.each([
-		["a plain run", "plain"],
-		["a streaming run", "streaming"],
-	] as const)("%s", (_label, path) => {
-		function toolCallResponse() {
-			return path === "plain" ? plainToolCall() : streamedToolCall();
+					],
+				},
+				{ finishReason: "tool_calls" },
+			]);
 		}
 
-		function answerResponse() {
-			return path === "plain" ? plainAnswer() : streamedAnswer();
+		function streamedAnswer() {
+			return createStreamResponse([
+				{ content: "The first one." },
+				{ finishReason: "stop" },
+			]);
 		}
 
-		async function run(args: StreamRunArgs) {
-			if (path === "plain") {
-				await runPlainNormalChatModelRun(args);
-			} else {
-				await collectStreamingEvents(args);
+		type Body = {
+			messages: Array<{ role: string; content: unknown }>;
+			tool_choice?: unknown;
+		};
+
+		describe.each([
+			["a plain run", "plain"],
+			["a streaming run", "streaming"],
+		] as const)("%s", (_label, path) => {
+			function toolCallResponse() {
+				return path === "plain" ? plainToolCall() : streamedToolCall();
 			}
-		}
 
-		/** A model that calls the photos tool, then answers. */
-		function toolThenAnswer() {
-			return vi
-				.fn<typeof globalThis.fetch>()
-				.mockResolvedValueOnce(toolCallResponse())
-				.mockResolvedValueOnce(answerResponse());
-		}
+			function answerResponse() {
+				return path === "plain" ? plainAnswer() : streamedAnswer();
+			}
 
-		it("hands the model the thumbnails in the step after the tool result", async () => {
-			const queue = createStepImageQueue();
-			const fetch = toolThenAnswer();
+			async function run(args: StreamRunArgs) {
+				if (path === "plain") {
+					await runPlainNormalChatModelRun(onPath(args));
+				} else {
+					await collectStreamingEvents(onPath(args));
+				}
+			}
 
-			await run({
-				provider: seeingProvider,
-				messages: [buildCurrentUserMessage(question, [])],
-				tools: { photos: createPhotosTool(queue) },
-				stepImages: queue,
-				fetch,
+			/** A model that calls the photos tool, then answers. */
+			function toolThenAnswer() {
+				return vi
+					.fn<typeof globalThis.fetch>()
+					.mockResolvedValueOnce(toolCallResponse())
+					.mockResolvedValueOnce(answerResponse());
+			}
+
+			it("hands the model the thumbnails in the step after the tool result", async () => {
+				const queue = createStepImageQueue();
+				const fetch = toolThenAnswer();
+
+				await run({
+					provider: seeingProvider,
+					messages: [buildCurrentUserMessage(question, [])],
+					tools: { photos: createPhotosTool(queue) },
+					stepImages: queue,
+					fetch,
+				});
+
+				expect(fetch).toHaveBeenCalledTimes(2);
+				const first = parseRequestBody(fetch, 0) as Body;
+				expect(JSON.stringify(first)).not.toContain("image_url");
+				const second = parseRequestBody(fetch, 1) as Body;
+				// ... assistant's call, the tool result, then the pictures as the user.
+				expect(second.messages.at(-2)?.role).toBe("tool");
+				expect(second.messages.at(-1)).toEqual({
+					role: "user",
+					content: [
+						{ type: "text", text: LABEL },
+						{
+							type: "image_url",
+							image_url: { url: "data:image/jpeg;base64,QUFBQQ==" },
+						},
+						{
+							type: "image_url",
+							image_url: { url: "data:image/jpeg;base64,QkJCQg==" },
+						},
+					],
+				});
+				// The question is where it was.
+				expect(second.messages.find((m) => m.role === "user")?.content).toEqual(
+					question,
+				);
 			});
 
-			expect(fetch).toHaveBeenCalledTimes(2);
-			const first = parseRequestBody(fetch, 0) as Body;
-			expect(JSON.stringify(first)).not.toContain("image_url");
-			const second = parseRequestBody(fetch, 1) as Body;
-			// ... assistant's call, the tool result, then the pictures as the user.
-			expect(second.messages.at(-2)?.role).toBe("tool");
-			expect(second.messages.at(-1)).toEqual({
-				role: "user",
-				content: [
-					{ type: "text", text: LABEL },
-					{
-						type: "image_url",
-						image_url: { url: "data:image/jpeg;base64,QUFBQQ==" },
+			it("takes the pictures out of the queue: the model has them once", async () => {
+				const queue = createStepImageQueue();
+
+				await run({
+					provider: seeingProvider,
+					messages: [buildCurrentUserMessage(question, [])],
+					tools: { photos: createPhotosTool(queue) },
+					stepImages: queue,
+					fetch: toolThenAnswer(),
+				});
+
+				expect(queue.drain()).toEqual([]);
+			});
+
+			it("gives a model that cannot see the label and the note, and no picture", async () => {
+				const queue = createStepImageQueue();
+				const fetch = toolThenAnswer();
+
+				await run({
+					provider: blindProvider,
+					messages: [buildCurrentUserMessage(question, [])],
+					tools: { photos: createPhotosTool(queue) },
+					stepImages: queue,
+					fetch,
+				});
+
+				const second = parseRequestBody(fetch, 1) as Body;
+				expect(JSON.stringify(second)).not.toContain("image_url");
+				expect(JSON.stringify(second)).not.toContain("QUFBQQ==");
+				expect(second.messages.at(-1)).toEqual({
+					role: "user",
+					content: [
+						{ type: "text", text: LABEL },
+						{ type: "text", text: STRIPPED_IMAGE_NOTE },
+					],
+				});
+			});
+
+			/** A tool that, like make_image, queues the look at a picture it made. */
+			function createPictureTool(queue: StepImageQueue) {
+				return tool({
+					description: "Make a picture.",
+					inputSchema: photosSchema,
+					execute: async () => {
+						queue.reserve(1);
+						queue.push({
+							label: resultLookLabel("take-1", 2),
+							images: [
+								{
+									artifactId: "image-file:file-1",
+									name: "make_image result",
+									image: thumbnails[0].image,
+								},
+							],
+						});
+						return { ok: true, status: "succeeded" };
 					},
-					{
-						type: "image_url",
-						image_url: { url: "data:image/jpeg;base64,QkJCQg==" },
+				});
+			}
+
+			it("hands the model a made picture under its label, as one picture, in the step after the tool result", async () => {
+				const queue = createStepImageQueue();
+				const fetch = toolThenAnswer();
+
+				await run({
+					provider: seeingProvider,
+					messages: [buildCurrentUserMessage(question, [])],
+					tools: { photos: createPictureTool(queue) },
+					stepImages: queue,
+					fetch,
+				});
+
+				const second = parseRequestBody(fetch, 1) as Body;
+				expect(second.messages.at(-2)?.role).toBe("tool");
+				expect(second.messages.at(-1)).toEqual({
+					role: "user",
+					content: [
+						{
+							type: "text",
+							text: "Result of make_image (takeId take-1), changed from picture 2:",
+						},
+						{
+							type: "image_url",
+							image_url: { url: "data:image/jpeg;base64,QUFBQQ==" },
+						},
+					],
+				});
+			});
+
+			it("gives an attempt on a model that cannot see a made picture the label and the note, no pixels", async () => {
+				const queue = createStepImageQueue();
+				const fetch = toolThenAnswer();
+
+				await run({
+					provider: blindProvider,
+					messages: [buildCurrentUserMessage(question, [])],
+					tools: { photos: createPictureTool(queue) },
+					stepImages: queue,
+					fetch,
+				});
+
+				const second = parseRequestBody(fetch, 1) as Body;
+				expect(JSON.stringify(second)).not.toContain("image_url");
+				expect(second.messages.at(-1)).toEqual({
+					role: "user",
+					content: [
+						{
+							type: "text",
+							text: "Result of make_image (takeId take-1), changed from picture 2:",
+						},
+						{ type: "text", text: STRIPPED_IMAGE_NOTE },
+					],
+				});
+			});
+
+			it("adds nothing when the tool queued nothing", async () => {
+				const queue = createStepImageQueue();
+				const fetch = toolThenAnswer();
+
+				await run({
+					provider: seeingProvider,
+					messages: [buildCurrentUserMessage(question, [])],
+					tools: { photos: createPhotosTool(queue, { queueNothing: true }) },
+					stepImages: queue,
+					fetch,
+				});
+
+				const second = parseRequestBody(fetch, 1) as Body;
+				expect(second.messages.at(-1)?.role).toBe("tool");
+				expect(JSON.stringify(second)).not.toContain("image_url");
+			});
+
+			it("is the same run as before when no queue is given", async () => {
+				const queue = createStepImageQueue();
+				const fetch = toolThenAnswer();
+
+				await run({
+					provider: seeingProvider,
+					messages: [buildCurrentUserMessage(question, [])],
+					tools: { photos: createPhotosTool(queue) },
+					fetch,
+				});
+
+				const second = parseRequestBody(fetch, 1) as Body;
+				expect(second.messages.at(-1)?.role).toBe("tool");
+				expect(JSON.stringify(second)).not.toContain("image_url");
+				// Nothing took the pictures.
+				expect(queue.drain()).toHaveLength(1);
+			});
+
+			it("keeps forcing the first step's tool and adds the pictures to the next", async () => {
+				const queue = createStepImageQueue();
+				const fetch = toolThenAnswer();
+
+				await run({
+					provider: seeingProvider,
+					messages: [buildCurrentUserMessage(question, [])],
+					tools: { photos: createPhotosTool(queue) },
+					firstStepToolChoice: { type: "tool", toolName: "photos" },
+					stepImages: queue,
+					fetch,
+				});
+
+				const first = parseRequestBody(fetch, 0) as Body;
+				expect(first.tool_choice).toEqual({
+					type: "function",
+					function: { name: "photos" },
+				});
+				const second = parseRequestBody(fetch, 1) as Body;
+				expect(second.tool_choice).not.toEqual({
+					type: "function",
+					function: { name: "photos" },
+				});
+				expect(JSON.stringify(second.messages.at(-1))).toContain("image_url");
+			});
+
+			it("applies both steps when they land on the same one: the forced tool and the pictures", async () => {
+				const queue = createStepImageQueue();
+				// Pictures already waiting when the run starts, so the first step has both
+				// a tool to force and pictures to add.
+				queue.push({ label: LABEL, images: thumbnails });
+				const fetch = vi
+					.fn<typeof globalThis.fetch>()
+					.mockResolvedValueOnce(answerResponse());
+
+				await run({
+					provider: seeingProvider,
+					messages: [buildCurrentUserMessage(question, [])],
+					tools: { photos: createPhotosTool(queue) },
+					firstStepToolChoice: { type: "tool", toolName: "photos" },
+					stepImages: queue,
+					fetch,
+				});
+
+				const first = parseRequestBody(fetch, 0) as Body;
+				expect(first.tool_choice).toEqual({
+					type: "function",
+					function: { name: "photos" },
+				});
+				expect(JSON.stringify(first.messages.at(-1))).toContain("image_url");
+			});
+		});
+
+		// A failover starts the attempt over, and the step is built for the model it
+		// runs on: the primary may see and the fallback not. Only the plain loop can
+		// fail over after a tool has run (a stream may not, once it has said a tool
+		// was called), so only it is driven here.
+		describe("a plain run that fails over after the pictures were handed over", () => {
+			function failoverConfig(target: string) {
+				return {
+					requestTimeoutMs: 30_000,
+					modelTimeoutFailoverEnabled: true,
+					modelTimeoutFailoverTargetModel: target,
+					modelTimeoutFailoverTimeoutMs: 1_000,
+					model2Enabled: true,
+					model1: {
+						baseUrl: "https://model-one.example/v1",
+						apiKey: "model-one-secret",
+						modelName: "model-one",
+						displayName: "Model One",
+						systemPrompt: "",
+						maxTokens: null,
+						reasoningEffort: null,
+						thinkingType: null,
 					},
-				],
+					model2: {
+						baseUrl: "https://model-two.example/v1",
+						apiKey: "model-two-secret",
+						modelName: "model-two",
+						displayName: "Model Two",
+						systemPrompt: "",
+						maxTokens: null,
+						reasoningEffort: null,
+						thinkingType: null,
+					},
+				} as never;
+			}
+
+			/** The seeing primary calls the tool, then its next request times out. */
+			async function failOverAfterTheToolRan(
+				fallbackIsAnswered: () => Response[],
+			) {
+				const queue = createStepImageQueue();
+				const timeout = Object.assign(new Error("Provider request timed out"), {
+					name: "TimeoutError",
+				});
+				const fetch = vi
+					.fn<typeof globalThis.fetch>()
+					.mockResolvedValueOnce(plainToolCall())
+					.mockRejectedValueOnce(timeout);
+				for (const response of fallbackIsAnswered()) {
+					fetch.mockResolvedValueOnce(response);
+				}
+
+				await runPlainNormalChatModelRun(
+					onPath({
+						provider: seeingProvider,
+						modelId: "model1",
+						runtimeConfig: failoverConfig("model2"),
+						messages: [buildCurrentUserMessage(question, [])],
+						tools: { photos: createPhotosTool(queue) },
+						stepImages: queue,
+						fetch,
+						maxRetries: 0,
+					}),
+				);
+				return { fetch, queue };
+			}
+
+			it("gives the fallback that cannot see the label and the note, though the primary was handed the pictures", async () => {
+				const engine = onPath === onCompletionEngine;
+				// The engine never runs a tool a second time: its fallback closes the reply
+				// from what the primary's run already read, pictures included.
+				const { fetch } = await failOverAfterTheToolRan(() =>
+					engine ? [plainAnswer()] : [plainToolCall(), plainAnswer()],
+				);
+
+				expect(fetch).toHaveBeenCalledTimes(engine ? 3 : 4);
+				// The primary's second step carried the pictures ...
+				expect(JSON.stringify(parseRequestBody(fetch, 1))).toContain(
+					"image_url",
+				);
+				expect(fetch.mock.calls[2]?.[0]).toBe(
+					"https://model-two.example/v1/chat/completions",
+				);
+				// ... the fallback's, which cannot see, did not.
+				const fallbackSecond = parseRequestBody(fetch, engine ? 2 : 3) as Body;
+				expect(JSON.stringify(fallbackSecond)).not.toContain("image_url");
+				expect(JSON.stringify(fallbackSecond)).not.toContain("QUFBQQ==");
+				// The engine's closing request ends with its own instruction.
+				expect(fallbackSecond.messages.at(engine ? -2 : -1)).toEqual({
+					role: "user",
+					content: [
+						{ type: "text", text: LABEL },
+						{ type: "text", text: STRIPPED_IMAGE_NOTE },
+					],
+				});
 			});
-			// The question is where it was.
-			expect(second.messages.find((m) => m.role === "user")?.content).toEqual(
-				question,
-			);
 		});
 
-		it("takes the pictures out of the queue: the model has them once", async () => {
-			const queue = createStepImageQueue();
+		// The person keeps summarising local, so the tool cleared the pictures for a
+		// model on their own box (`localOnly`). The tool decided for the model the turn
+		// started on; the attempt that is sent them can be somewhere else, and then it
+		// is sent neither the pictures nor the names of the photos, whatever it can see.
+		describe.each([
+			["a plain run", "plain"],
+			["a streaming run", "streaming"],
+		] as const)(
+			"%s, with pictures cleared for the box only",
+			(_label, path) => {
+				// A model on the person's own box, and one that is not.
+				const onTheBox = {
+					...seeingProvider,
+					baseUrl: "http://192.168.1.96:30000/v1",
+				};
 
-			await run({
-				provider: seeingProvider,
-				messages: [buildCurrentUserMessage(question, [])],
-				tools: { photos: createPhotosTool(queue) },
-				stepImages: queue,
-				fetch: toolThenAnswer(),
-			});
+				async function run(args: StreamRunArgs) {
+					if (path === "plain") {
+						await runPlainNormalChatModelRun(onPath(args));
+					} else {
+						await collectStreamingEvents(onPath(args));
+					}
+				}
 
-			expect(queue.drain()).toEqual([]);
-		});
+				async function afterTheTool(provider: StreamRunArgs["provider"]) {
+					const queue = createStepImageQueue();
+					const fetch = vi
+						.fn<typeof globalThis.fetch>()
+						.mockResolvedValueOnce(
+							path === "plain" ? plainToolCall() : streamedToolCall(),
+						)
+						.mockResolvedValueOnce(
+							path === "plain" ? plainAnswer() : streamedAnswer(),
+						);
 
-		it("gives a model that cannot see the label and the note, and no picture", async () => {
-			const queue = createStepImageQueue();
-			const fetch = toolThenAnswer();
+					await run({
+						provider,
+						messages: [buildCurrentUserMessage(question, [])],
+						tools: { photos: createPhotosTool(queue, { localOnly: true }) },
+						stepImages: queue,
+						fetch,
+					});
 
-			await run({
-				provider: blindProvider,
-				messages: [buildCurrentUserMessage(question, [])],
-				tools: { photos: createPhotosTool(queue) },
-				stepImages: queue,
-				fetch,
-			});
+					return parseRequestBody(fetch, 1) as Body;
+				}
 
-			const second = parseRequestBody(fetch, 1) as Body;
-			expect(JSON.stringify(second)).not.toContain("image_url");
-			expect(JSON.stringify(second)).not.toContain("QUFBQQ==");
-			expect(second.messages.at(-1)).toEqual({
-				role: "user",
-				content: [
-					{ type: "text", text: LABEL },
-					{ type: "text", text: STRIPPED_IMAGE_NOTE },
-				],
-			});
-		});
+				it("sends an attempt on another host that can see no picture and no name", async () => {
+					const second = await afterTheTool(seeingProvider);
 
-		/** A tool that, like make_image, queues the look at a picture it made. */
-		function createPictureTool(queue: StepImageQueue) {
-			return tool({
-				description: "Make a picture.",
-				inputSchema: photosSchema,
-				execute: async () => {
-					queue.reserve(1);
-					queue.push({
-						label: resultLookLabel("take-1", 2),
-						images: [
+					const wire = JSON.stringify(second);
+					expect(wire).not.toContain("image_url");
+					expect(wire).not.toContain("base64,");
+					expect(wire).not.toContain("QUFBQQ==");
+					expect(wire).not.toContain("beach.jpg");
+					expect(wire).not.toContain("dunes.jpg");
+					expect(second.messages.at(-1)).toEqual({
+						role: "user",
+						content: [
+							{ type: "text", text: LABEL_WITHOUT_NAMES },
+							{ type: "text", text: STRIPPED_IMAGE_NOTE },
+						],
+					});
+				});
+
+				it("sends an attempt on another host that cannot see the same", async () => {
+					const second = await afterTheTool(blindProvider);
+
+					const wire = JSON.stringify(second);
+					expect(wire).not.toContain("image_url");
+					expect(wire).not.toContain("beach.jpg");
+					expect(second.messages.at(-1)).toEqual({
+						role: "user",
+						content: [
+							{ type: "text", text: LABEL_WITHOUT_NAMES },
+							{ type: "text", text: STRIPPED_IMAGE_NOTE },
+						],
+					});
+				});
+
+				it("shows an attempt on the person's box that can see the pictures, with the names", async () => {
+					const second = await afterTheTool(onTheBox);
+
+					expect(second.messages.at(-1)).toEqual({
+						role: "user",
+						content: [
+							{ type: "text", text: LABEL },
 							{
-								artifactId: "image-file:file-1",
-								name: "make_image result",
-								image: thumbnails[0].image,
+								type: "image_url",
+								image_url: { url: "data:image/jpeg;base64,QUFBQQ==" },
+							},
+							{
+								type: "image_url",
+								image_url: { url: "data:image/jpeg;base64,QkJCQg==" },
 							},
 						],
 					});
-					return { ok: true, status: "succeeded" };
-				},
-			});
-		}
+				});
 
-		it("hands the model a made picture under its label, as one picture, in the step after the tool result", async () => {
-			const queue = createStepImageQueue();
-			const fetch = toolThenAnswer();
+				it("names the photos to an attempt on the box that cannot see: the names stay on the box", async () => {
+					const second = await afterTheTool({
+						...onTheBox,
+						capabilities: undefined,
+					});
 
-			await run({
-				provider: seeingProvider,
-				messages: [buildCurrentUserMessage(question, [])],
-				tools: { photos: createPictureTool(queue) },
-				stepImages: queue,
-				fetch,
-			});
+					expect(JSON.stringify(second)).not.toContain("image_url");
+					expect(second.messages.at(-1)).toEqual({
+						role: "user",
+						content: [
+							{ type: "text", text: LABEL },
+							{ type: "text", text: STRIPPED_IMAGE_NOTE },
+						],
+					});
+				});
+			},
+		);
 
-			const second = parseRequestBody(fetch, 1) as Body;
-			expect(second.messages.at(-2)?.role).toBe("tool");
-			expect(second.messages.at(-1)).toEqual({
-				role: "user",
-				content: [
-					{
-						type: "text",
-						text: "Result of make_image (takeId take-1), changed from picture 2:",
+		// The path of the review, through the real loops: a local primary, a person who
+		// keeps summarising local, and a failover to a cloud model that is ticked "Can
+		// see images". In the plain loop the primary asks for the photos and then fails;
+		// in a stream, which may not fail over once it has said a tool was called, the
+		// primary fails before its first output. Either way the cloud model asks for
+		// the photos, and the tool (which decided for the model the turn started on)
+		// clears the pictures for the box again.
+		describe("a run that fails over from a local primary to a cloud model that can see", () => {
+			const localPrimary = {
+				...seeingProvider,
+				baseUrl: "http://192.168.1.96:30000/v1",
+			};
+
+			function failoverConfig(target: string) {
+				return {
+					requestTimeoutMs: 30_000,
+					modelTimeoutFailoverEnabled: true,
+					modelTimeoutFailoverTargetModel: target,
+					modelTimeoutFailoverTimeoutMs: 1_000,
+					model2Enabled: true,
+					model1: {
+						baseUrl: "http://192.168.1.96:30000/v1",
+						apiKey: "model-one-secret",
+						modelName: "model-one",
+						displayName: "Model One",
+						systemPrompt: "",
+						maxTokens: null,
+						reasoningEffort: null,
+						thinkingType: null,
 					},
-					{
-						type: "image_url",
-						image_url: { url: "data:image/jpeg;base64,QUFBQQ==" },
+					model2: {
+						baseUrl: "https://model-two.example/v1",
+						apiKey: "model-two-secret",
+						modelName: "model-two",
+						displayName: "Model Two",
+						systemPrompt: "",
+						maxTokens: null,
+						reasoningEffort: null,
+						thinkingType: null,
 					},
-				],
-			});
-		});
-
-		it("gives an attempt on a model that cannot see a made picture the label and the note, no pixels", async () => {
-			const queue = createStepImageQueue();
-			const fetch = toolThenAnswer();
-
-			await run({
-				provider: blindProvider,
-				messages: [buildCurrentUserMessage(question, [])],
-				tools: { photos: createPictureTool(queue) },
-				stepImages: queue,
-				fetch,
-			});
-
-			const second = parseRequestBody(fetch, 1) as Body;
-			expect(JSON.stringify(second)).not.toContain("image_url");
-			expect(second.messages.at(-1)).toEqual({
-				role: "user",
-				content: [
-					{
-						type: "text",
-						text: "Result of make_image (takeId take-1), changed from picture 2:",
-					},
-					{ type: "text", text: STRIPPED_IMAGE_NOTE },
-				],
-			});
-		});
-
-		it("adds nothing when the tool queued nothing", async () => {
-			const queue = createStepImageQueue();
-			const fetch = toolThenAnswer();
-
-			await run({
-				provider: seeingProvider,
-				messages: [buildCurrentUserMessage(question, [])],
-				tools: { photos: createPhotosTool(queue, { queueNothing: true }) },
-				stepImages: queue,
-				fetch,
-			});
-
-			const second = parseRequestBody(fetch, 1) as Body;
-			expect(second.messages.at(-1)?.role).toBe("tool");
-			expect(JSON.stringify(second)).not.toContain("image_url");
-		});
-
-		it("is the same run as before when no queue is given", async () => {
-			const queue = createStepImageQueue();
-			const fetch = toolThenAnswer();
-
-			await run({
-				provider: seeingProvider,
-				messages: [buildCurrentUserMessage(question, [])],
-				tools: { photos: createPhotosTool(queue) },
-				fetch,
-			});
-
-			const second = parseRequestBody(fetch, 1) as Body;
-			expect(second.messages.at(-1)?.role).toBe("tool");
-			expect(JSON.stringify(second)).not.toContain("image_url");
-			// Nothing took the pictures.
-			expect(queue.drain()).toHaveLength(1);
-		});
-
-		it("keeps forcing the first step's tool and adds the pictures to the next", async () => {
-			const queue = createStepImageQueue();
-			const fetch = toolThenAnswer();
-
-			await run({
-				provider: seeingProvider,
-				messages: [buildCurrentUserMessage(question, [])],
-				tools: { photos: createPhotosTool(queue) },
-				firstStepToolChoice: { type: "tool", toolName: "photos" },
-				stepImages: queue,
-				fetch,
-			});
-
-			const first = parseRequestBody(fetch, 0) as Body;
-			expect(first.tool_choice).toEqual({
-				type: "function",
-				function: { name: "photos" },
-			});
-			const second = parseRequestBody(fetch, 1) as Body;
-			expect(second.tool_choice).not.toEqual({
-				type: "function",
-				function: { name: "photos" },
-			});
-			expect(JSON.stringify(second.messages.at(-1))).toContain("image_url");
-		});
-
-		it("applies both steps when they land on the same one: the forced tool and the pictures", async () => {
-			const queue = createStepImageQueue();
-			// Pictures already waiting when the run starts, so the first step has both
-			// a tool to force and pictures to add.
-			queue.push({ label: LABEL, images: thumbnails });
-			const fetch = vi
-				.fn<typeof globalThis.fetch>()
-				.mockResolvedValueOnce(answerResponse());
-
-			await run({
-				provider: seeingProvider,
-				messages: [buildCurrentUserMessage(question, [])],
-				tools: { photos: createPhotosTool(queue) },
-				firstStepToolChoice: { type: "tool", toolName: "photos" },
-				stepImages: queue,
-				fetch,
-			});
-
-			const first = parseRequestBody(fetch, 0) as Body;
-			expect(first.tool_choice).toEqual({
-				type: "function",
-				function: { name: "photos" },
-			});
-			expect(JSON.stringify(first.messages.at(-1))).toContain("image_url");
-		});
-	});
-
-	// A failover starts the attempt over, and the step is built for the model it
-	// runs on: the primary may see and the fallback not. Only the plain loop can
-	// fail over after a tool has run (a stream may not, once it has said a tool
-	// was called), so only it is driven here.
-	describe("a plain run that fails over after the pictures were handed over", () => {
-		function failoverConfig(target: string) {
-			return {
-				requestTimeoutMs: 30_000,
-				modelTimeoutFailoverEnabled: true,
-				modelTimeoutFailoverTargetModel: target,
-				modelTimeoutFailoverTimeoutMs: 1_000,
-				model2Enabled: true,
-				model1: {
-					baseUrl: "https://model-one.example/v1",
-					apiKey: "model-one-secret",
-					modelName: "model-one",
-					displayName: "Model One",
-					systemPrompt: "",
-					maxTokens: null,
-					reasoningEffort: null,
-					thinkingType: null,
-				},
-				model2: {
-					baseUrl: "https://model-two.example/v1",
-					apiKey: "model-two-secret",
-					modelName: "model-two",
-					displayName: "Model Two",
-					systemPrompt: "",
-					maxTokens: null,
-					reasoningEffort: null,
-					thinkingType: null,
-				},
-			} as never;
-		}
-
-		/** The seeing primary calls the tool, then its next request times out. */
-		async function failOverAfterTheToolRan(
-			fallbackIsAnswered: () => Response[],
-		) {
-			const queue = createStepImageQueue();
-			const timeout = Object.assign(new Error("Provider request timed out"), {
-				name: "TimeoutError",
-			});
-			const fetch = vi
-				.fn<typeof globalThis.fetch>()
-				.mockResolvedValueOnce(plainToolCall())
-				.mockRejectedValueOnce(timeout);
-			for (const response of fallbackIsAnswered()) {
-				fetch.mockResolvedValueOnce(response);
+				} as never;
 			}
 
-			await runPlainNormalChatModelRun({
-				provider: seeingProvider,
-				modelId: "model1",
-				runtimeConfig: failoverConfig("model2"),
-				messages: [buildCurrentUserMessage(question, [])],
-				tools: { photos: createPhotosTool(queue) },
-				stepImages: queue,
-				fetch,
-				maxRetries: 0,
-			});
-			return { fetch, queue };
-		}
-
-		it("gives the fallback that cannot see the label and the note, though the primary was handed the pictures", async () => {
-			const { fetch } = await failOverAfterTheToolRan(() => [
-				plainToolCall(),
-				plainAnswer(),
-			]);
-
-			expect(fetch).toHaveBeenCalledTimes(4);
-			// The primary's second step carried the pictures ...
-			expect(JSON.stringify(parseRequestBody(fetch, 1))).toContain("image_url");
-			expect(fetch.mock.calls[2]?.[0]).toBe(
-				"https://model-two.example/v1/chat/completions",
-			);
-			// ... the fallback's, which cannot see, did not.
-			const fallbackSecond = parseRequestBody(fetch, 3) as Body;
-			expect(JSON.stringify(fallbackSecond)).not.toContain("image_url");
-			expect(JSON.stringify(fallbackSecond)).not.toContain("QUFBQQ==");
-			expect(fallbackSecond.messages.at(-1)).toEqual({
-				role: "user",
-				content: [
-					{ type: "text", text: LABEL },
-					{ type: "text", text: STRIPPED_IMAGE_NOTE },
-				],
-			});
-		});
-	});
-
-	// The person keeps summarising local, so the tool cleared the pictures for a
-	// model on their own box (`localOnly`). The tool decided for the model the turn
-	// started on; the attempt that is sent them can be somewhere else, and then it
-	// is sent neither the pictures nor the names of the photos, whatever it can see.
-	describe.each([
-		["a plain run", "plain"],
-		["a streaming run", "streaming"],
-	] as const)("%s, with pictures cleared for the box only", (_label, path) => {
-		// A model on the person's own box, and one that is not.
-		const onTheBox = {
-			...seeingProvider,
-			baseUrl: "http://192.168.1.96:30000/v1",
-		};
-
-		async function run(args: StreamRunArgs) {
-			if (path === "plain") {
-				await runPlainNormalChatModelRun(args);
-			} else {
-				await collectStreamingEvents(args);
-			}
-		}
-
-		async function afterTheTool(provider: StreamRunArgs["provider"]) {
-			const queue = createStepImageQueue();
-			const fetch = vi
-				.fn<typeof globalThis.fetch>()
-				.mockResolvedValueOnce(
-					path === "plain" ? plainToolCall() : streamedToolCall(),
-				)
-				.mockResolvedValueOnce(
-					path === "plain" ? plainAnswer() : streamedAnswer(),
+			/** A cloud provider's model the admin ticked "Can see images". */
+			function arrangeCloudModelThatSees() {
+				const row = createProviderModelRow({
+					id: "model-b",
+					name: "flash-next-b",
+					displayName: "Flash B",
+					capabilitiesJson: setModelImageInput("{}", true),
+				});
+				mocks.getProviderWithSecrets.mockResolvedValue({
+					id: "provider-1",
+					name: "cloud",
+					displayName: "Cloud",
+					baseUrl: "https://cloud.example/v1",
+					apiKeyEncrypted: "encrypted-secret",
+					apiKeyIv: "secret-iv",
+					enabled: true,
+				});
+				mocks.getProviderModel.mockImplementation(async (id: string) =>
+					id === "model-b" ? row : null,
 				);
-
-			await run({
-				provider,
-				messages: [buildCurrentUserMessage(question, [])],
-				tools: { photos: createPhotosTool(queue, { localOnly: true }) },
-				stepImages: queue,
-				fetch,
-			});
-
-			return parseRequestBody(fetch, 1) as Body;
-		}
-
-		it("sends an attempt on another host that can see no picture and no name", async () => {
-			const second = await afterTheTool(seeingProvider);
-
-			const wire = JSON.stringify(second);
-			expect(wire).not.toContain("image_url");
-			expect(wire).not.toContain("base64,");
-			expect(wire).not.toContain("QUFBQQ==");
-			expect(wire).not.toContain("beach.jpg");
-			expect(wire).not.toContain("dunes.jpg");
-			expect(second.messages.at(-1)).toEqual({
-				role: "user",
-				content: [
-					{ type: "text", text: LABEL_WITHOUT_NAMES },
-					{ type: "text", text: STRIPPED_IMAGE_NOTE },
-				],
-			});
-		});
-
-		it("sends an attempt on another host that cannot see the same", async () => {
-			const second = await afterTheTool(blindProvider);
-
-			const wire = JSON.stringify(second);
-			expect(wire).not.toContain("image_url");
-			expect(wire).not.toContain("beach.jpg");
-			expect(second.messages.at(-1)).toEqual({
-				role: "user",
-				content: [
-					{ type: "text", text: LABEL_WITHOUT_NAMES },
-					{ type: "text", text: STRIPPED_IMAGE_NOTE },
-				],
-			});
-		});
-
-		it("shows an attempt on the person's box that can see the pictures, with the names", async () => {
-			const second = await afterTheTool(onTheBox);
-
-			expect(second.messages.at(-1)).toEqual({
-				role: "user",
-				content: [
-					{ type: "text", text: LABEL },
-					{
-						type: "image_url",
-						image_url: { url: "data:image/jpeg;base64,QUFBQQ==" },
-					},
-					{
-						type: "image_url",
-						image_url: { url: "data:image/jpeg;base64,QkJCQg==" },
-					},
-				],
-			});
-		});
-
-		it("names the photos to an attempt on the box that cannot see: the names stay on the box", async () => {
-			const second = await afterTheTool({
-				...onTheBox,
-				capabilities: undefined,
-			});
-
-			expect(JSON.stringify(second)).not.toContain("image_url");
-			expect(second.messages.at(-1)).toEqual({
-				role: "user",
-				content: [
-					{ type: "text", text: LABEL },
-					{ type: "text", text: STRIPPED_IMAGE_NOTE },
-				],
-			});
-		});
-	});
-
-	// The path of the review, through the real loops: a local primary, a person who
-	// keeps summarising local, and a failover to a cloud model that is ticked "Can
-	// see images". In the plain loop the primary asks for the photos and then fails;
-	// in a stream, which may not fail over once it has said a tool was called, the
-	// primary fails before its first output. Either way the cloud model asks for
-	// the photos, and the tool (which decided for the model the turn started on)
-	// clears the pictures for the box again.
-	describe("a run that fails over from a local primary to a cloud model that can see", () => {
-		const localPrimary = {
-			...seeingProvider,
-			baseUrl: "http://192.168.1.96:30000/v1",
-		};
-
-		function failoverConfig(target: string) {
-			return {
-				requestTimeoutMs: 30_000,
-				modelTimeoutFailoverEnabled: true,
-				modelTimeoutFailoverTargetModel: target,
-				modelTimeoutFailoverTimeoutMs: 1_000,
-				model2Enabled: true,
-				model1: {
-					baseUrl: "http://192.168.1.96:30000/v1",
-					apiKey: "model-one-secret",
-					modelName: "model-one",
-					displayName: "Model One",
-					systemPrompt: "",
-					maxTokens: null,
-					reasoningEffort: null,
-					thinkingType: null,
-				},
-				model2: {
-					baseUrl: "https://model-two.example/v1",
-					apiKey: "model-two-secret",
-					modelName: "model-two",
-					displayName: "Model Two",
-					systemPrompt: "",
-					maxTokens: null,
-					reasoningEffort: null,
-					thinkingType: null,
-				},
-			} as never;
-		}
-
-		/** A cloud provider's model the admin ticked "Can see images". */
-		function arrangeCloudModelThatSees() {
-			const row = createProviderModelRow({
-				id: "model-b",
-				name: "flash-next-b",
-				displayName: "Flash B",
-				capabilitiesJson: setModelImageInput("{}", true),
-			});
-			mocks.getProviderWithSecrets.mockResolvedValue({
-				id: "provider-1",
-				name: "cloud",
-				displayName: "Cloud",
-				baseUrl: "https://cloud.example/v1",
-				apiKeyEncrypted: "encrypted-secret",
-				apiKeyIv: "secret-iv",
-				enabled: true,
-			});
-			mocks.getProviderModel.mockImplementation(async (id: string) =>
-				id === "model-b" ? row : null,
-			);
-			mocks.listEnabledProviderModels.mockResolvedValue([row]);
-		}
-
-		async function failOverToTheCloud() {
-			arrangeCloudModelThatSees();
-			const queue = createStepImageQueue();
-			const timeout = Object.assign(new Error("Provider request timed out"), {
-				name: "TimeoutError",
-			});
-			const fetch = vi
-				.fn<typeof globalThis.fetch>()
-				// The local primary asks for the photos, and its next request fails ...
-				.mockResolvedValueOnce(plainToolCall())
-				.mockRejectedValueOnce(timeout)
-				// ... the cloud model asks for them too, and then answers.
-				.mockResolvedValueOnce(plainToolCall())
-				.mockResolvedValueOnce(plainAnswer());
-
-			await runPlainNormalChatModelRun({
-				provider: localPrimary,
-				modelId: "model1",
-				runtimeConfig: failoverConfig("provider:provider-1:model-b"),
-				messages: [buildCurrentUserMessage(question, [])],
-				tools: { photos: createPhotosTool(queue, { localOnly: true }) },
-				stepImages: queue,
-				fetch,
-				maxRetries: 0,
-			});
-			return fetch;
-		}
-
-		it("sends the cloud model no picture, no bytes and no file name", async () => {
-			const fetch = await failOverToTheCloud();
-
-			expect(fetch).toHaveBeenCalledTimes(4);
-			const cloudRequests = [2, 3].map((call) => {
-				expect(fetch.mock.calls[call]?.[0]).toBe(
-					"https://cloud.example/v1/chat/completions",
-				);
-				return JSON.stringify(parseRequestBody(fetch, call));
-			});
-			for (const wire of cloudRequests) {
-				expect(wire).not.toContain("image_url");
-				expect(wire).not.toContain("base64,");
-				expect(wire).not.toContain("QUFBQQ==");
-				expect(wire).not.toContain("QkJCQg==");
-				expect(wire).not.toContain("beach.jpg");
-				expect(wire).not.toContain("dunes.jpg");
+				mocks.listEnabledProviderModels.mockResolvedValue([row]);
 			}
-			const cloudSecond = parseRequestBody(fetch, 3) as Body;
-			expect(cloudSecond.messages.at(-1)).toEqual({
-				role: "user",
-				content: [
-					{ type: "text", text: LABEL_WITHOUT_NAMES },
-					{ type: "text", text: STRIPPED_IMAGE_NOTE },
-				],
-			});
-		});
 
-		it("still shows the local primary the pictures and the names, before it fails", async () => {
-			const fetch = await failOverToTheCloud();
-
-			expect(fetch.mock.calls[1]?.[0]).toBe(
-				"http://192.168.1.96:30000/v1/chat/completions",
-			);
-			const primarySecond = parseRequestBody(fetch, 1) as Body;
-			expect(primarySecond.messages.at(-1)).toEqual({
-				role: "user",
-				content: [
-					{ type: "text", text: LABEL },
-					{
-						type: "image_url",
-						image_url: { url: "data:image/jpeg;base64,QUFBQQ==" },
-					},
-					{
-						type: "image_url",
-						image_url: { url: "data:image/jpeg;base64,QkJCQg==" },
-					},
-				],
-			});
-		});
-
-		// What a stream hands its fallback is a turn that has run nothing yet: the
-		// primary fails before its first output, and the cloud model is the first to
-		// ask for the photos.
-		describe("in a stream, before its first output", () => {
-			async function streamAndFailOverToTheCloud() {
+			async function failOverToTheCloud() {
 				arrangeCloudModelThatSees();
 				const queue = createStepImageQueue();
 				const timeout = Object.assign(new Error("Provider request timed out"), {
@@ -6307,35 +6259,43 @@ describe("Normal Chat Model Run thumbnails a tool asked the model to see", () =>
 				});
 				const fetch = vi
 					.fn<typeof globalThis.fetch>()
+					// The local primary asks for the photos, and its next request fails ...
+					.mockResolvedValueOnce(plainToolCall())
 					.mockRejectedValueOnce(timeout)
-					.mockResolvedValueOnce(streamedToolCall())
-					.mockResolvedValueOnce(streamedAnswer());
+					// ... and the cloud model takes over. On the older path it asks for them
+					// too; the engine never runs a tool a second time and only answers.
+					.mockResolvedValueOnce(
+						onPath === onCompletionEngine ? plainAnswer() : plainToolCall(),
+					)
+					.mockResolvedValueOnce(plainAnswer());
 
-				await collectStreamingEvents({
-					provider: localPrimary,
-					modelId: "model1",
-					runtimeConfig: failoverConfig("provider:provider-1:model-b"),
-					messages: [buildCurrentUserMessage(question, [])],
-					tools: { photos: createPhotosTool(queue, { localOnly: true }) },
-					stepImages: queue,
-					fetch,
-					maxRetries: 0,
-				});
+				await runPlainNormalChatModelRun(
+					onPath({
+						provider: localPrimary,
+						modelId: "model1",
+						runtimeConfig: failoverConfig("provider:provider-1:model-b"),
+						messages: [buildCurrentUserMessage(question, [])],
+						tools: { photos: createPhotosTool(queue, { localOnly: true }) },
+						stepImages: queue,
+						fetch,
+						maxRetries: 0,
+					}),
+				);
 				return fetch;
 			}
 
 			it("sends the cloud model no picture, no bytes and no file name", async () => {
-				const fetch = await streamAndFailOverToTheCloud();
+				const fetch = await failOverToTheCloud();
 
-				expect(fetch).toHaveBeenCalledTimes(3);
-				expect(fetch.mock.calls[0]?.[0]).toBe(
-					"http://192.168.1.96:30000/v1/chat/completions",
-				);
-				for (const call of [1, 2]) {
+				const engine = onPath === onCompletionEngine;
+				expect(fetch).toHaveBeenCalledTimes(engine ? 3 : 4);
+				const cloudRequests = (engine ? [2] : [2, 3]).map((call) => {
 					expect(fetch.mock.calls[call]?.[0]).toBe(
 						"https://cloud.example/v1/chat/completions",
 					);
-					const wire = JSON.stringify(parseRequestBody(fetch, call));
+					return JSON.stringify(parseRequestBody(fetch, call));
+				});
+				for (const wire of cloudRequests) {
 					expect(wire).not.toContain("image_url");
 					expect(wire).not.toContain("base64,");
 					expect(wire).not.toContain("QUFBQQ==");
@@ -6343,8 +6303,8 @@ describe("Normal Chat Model Run thumbnails a tool asked the model to see", () =>
 					expect(wire).not.toContain("beach.jpg");
 					expect(wire).not.toContain("dunes.jpg");
 				}
-				const cloudSecond = parseRequestBody(fetch, 2) as Body;
-				expect(cloudSecond.messages.at(-1)).toEqual({
+				const cloudSecond = parseRequestBody(fetch, engine ? 2 : 3) as Body;
+				expect(cloudSecond.messages.at(engine ? -2 : -1)).toEqual({
 					role: "user",
 					content: [
 						{ type: "text", text: LABEL_WITHOUT_NAMES },
@@ -6352,9 +6312,96 @@ describe("Normal Chat Model Run thumbnails a tool asked the model to see", () =>
 					],
 				});
 			});
+
+			it("still shows the local primary the pictures and the names, before it fails", async () => {
+				const fetch = await failOverToTheCloud();
+
+				expect(fetch.mock.calls[1]?.[0]).toBe(
+					"http://192.168.1.96:30000/v1/chat/completions",
+				);
+				const primarySecond = parseRequestBody(fetch, 1) as Body;
+				expect(primarySecond.messages.at(-1)).toEqual({
+					role: "user",
+					content: [
+						{ type: "text", text: LABEL },
+						{
+							type: "image_url",
+							image_url: { url: "data:image/jpeg;base64,QUFBQQ==" },
+						},
+						{
+							type: "image_url",
+							image_url: { url: "data:image/jpeg;base64,QkJCQg==" },
+						},
+					],
+				});
+			});
+
+			// What a stream hands its fallback is a turn that has run nothing yet: the
+			// primary fails before its first output, and the cloud model is the first to
+			// ask for the photos.
+			describe("in a stream, before its first output", () => {
+				async function streamAndFailOverToTheCloud() {
+					arrangeCloudModelThatSees();
+					const queue = createStepImageQueue();
+					const timeout = Object.assign(
+						new Error("Provider request timed out"),
+						{
+							name: "TimeoutError",
+						},
+					);
+					const fetch = vi
+						.fn<typeof globalThis.fetch>()
+						.mockRejectedValueOnce(timeout)
+						.mockResolvedValueOnce(streamedToolCall())
+						.mockResolvedValueOnce(streamedAnswer());
+
+					await collectStreamingEvents(
+						onPath({
+							provider: localPrimary,
+							modelId: "model1",
+							runtimeConfig: failoverConfig("provider:provider-1:model-b"),
+							messages: [buildCurrentUserMessage(question, [])],
+							tools: { photos: createPhotosTool(queue, { localOnly: true }) },
+							stepImages: queue,
+							fetch,
+							maxRetries: 0,
+						}),
+					);
+					return fetch;
+				}
+
+				it("sends the cloud model no picture, no bytes and no file name", async () => {
+					const fetch = await streamAndFailOverToTheCloud();
+
+					expect(fetch).toHaveBeenCalledTimes(3);
+					expect(fetch.mock.calls[0]?.[0]).toBe(
+						"http://192.168.1.96:30000/v1/chat/completions",
+					);
+					for (const call of [1, 2]) {
+						expect(fetch.mock.calls[call]?.[0]).toBe(
+							"https://cloud.example/v1/chat/completions",
+						);
+						const wire = JSON.stringify(parseRequestBody(fetch, call));
+						expect(wire).not.toContain("image_url");
+						expect(wire).not.toContain("base64,");
+						expect(wire).not.toContain("QUFBQQ==");
+						expect(wire).not.toContain("QkJCQg==");
+						expect(wire).not.toContain("beach.jpg");
+						expect(wire).not.toContain("dunes.jpg");
+					}
+					const cloudSecond = parseRequestBody(fetch, 2) as Body;
+					expect(cloudSecond.messages.at(-1)).toEqual({
+						role: "user",
+						content: [
+							{ type: "text", text: LABEL_WITHOUT_NAMES },
+							{ type: "text", text: STRIPPED_IMAGE_NOTE },
+						],
+					});
+				});
+			});
 		});
-	});
-});
+	},
+);
 
 describe("Normal Chat Model Run asking the user", () => {
 	// The run logs every step it finishes; these tests read the requests instead.
@@ -7218,5 +7265,66 @@ describe("Normal Chat Model Run asking the user", () => {
 			expect(result.text).toBe("Model 2 answer");
 			expectEachAttemptGated(gate, fetch);
 		});
+		it.each([
+			["a streaming run", "streaming"],
+			["a plain run", "plain"],
+		] as const)(
+			"gates every request the completion engine makes, with that attempt's provider (%s)",
+			async (_label, path) => {
+				const fetch = vi
+					.fn<typeof globalThis.fetch>()
+					.mockRejectedValueOnce(timeoutError())
+					.mockResolvedValueOnce(
+						path === "streaming"
+							? answeringStep("Model 2 answer")
+							: createMockChatCompletionResponse({
+									message: { role: "assistant", content: "Model 2 answer" },
+								}),
+					);
+				const gate = createGate();
+				const args = onCompletionEngine({
+					provider: primary,
+					modelId: "model1",
+					runtimeConfig: failoverConfig(),
+					messages: [userTextMessage("Hello")],
+					gateMessagesForAttempt: gate,
+					fetch,
+					maxRetries: 0,
+				});
+
+				if (path === "streaming") {
+					expect(await collectStreamingEvents(args)).toContainEqual({
+						type: "text_delta",
+						text: "Model 2 answer",
+					});
+				} else {
+					expect((await runPlainNormalChatModelRun(args)).text).toBe(
+						"Model 2 answer",
+					);
+				}
+
+				// The engine gates each time it projects a request, so more than once
+				// an attempt: always from the original messages, never a gate's own
+				// output, for the primary first and then only for the fallback.
+				const providers = gate.mock.calls.map((call) => call[1].id);
+				const firstFallback = providers.indexOf("model2");
+				expect(firstFallback).toBeGreaterThan(0);
+				expect(providers).toEqual(
+					providers.map((_, index) =>
+						index < firstFallback ? "model1" : "model2",
+					),
+				);
+				for (const [messages] of gate.mock.calls)
+					expect(messages).toEqual([userTextMessage("Hello")]);
+				expect(fetch).toHaveBeenCalledTimes(2);
+				const wires = [0, 1].map((call) =>
+					JSON.stringify(parseRequestBody(fetch, call)),
+				);
+				expect(wires[0]).toContain("gated for model1");
+				expect(wires[0]).not.toContain("gated for model2");
+				expect(wires[1]).toContain("gated for model2");
+				expect(wires[1]).not.toContain("gated for model1");
+			},
+		);
 	});
 });

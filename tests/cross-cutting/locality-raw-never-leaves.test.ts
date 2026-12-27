@@ -790,7 +790,10 @@ describe("locality — photos look (pixels)", () => {
 	// pictures are followed to the attempt itself: the real photos tool fills the
 	// queue for a person who keeps summarising local and a local model, and the
 	// real model run hands them to the provider of the attempt it is on.
-	describe("the attempt that is sent the pictures", () => {
+	describe.each([
+		["older path", false],
+		["completion engine", true],
+	] as const)("the attempt that is sent the pictures (%s)", (_path, engine) => {
 		const CLOUD_BASE_URL = "https://api.cloud.example/v1";
 		const BOX_BASE_URL = "http://192.168.1.96:30000/v1";
 
@@ -835,7 +838,13 @@ describe("locality — photos look (pixels)", () => {
 		 * the real photos tool runs for a local model and a person who keeps
 		 * summarising local, and the model answers. Returns the requests it made.
 		 */
-		async function runOn(provider: ReturnType<typeof attemptProvider>) {
+		async function runOn(
+			provider: ReturnType<typeof attemptProvider>,
+			// The engine drops a connected account's pictures before the step is
+			// built unless the destination is the box or declares it keeps no data,
+			// so a cloud case declares it to reach the box-only rule.
+			options: { keepsNoData: boolean } = { keepsNoData: true },
+		) {
 			mocks.hasLocalDistillEnabled.mockResolvedValue(true);
 			mocks.isCloudModel.mockResolvedValue(false);
 			mocks.modelIdCanSeeImages.mockResolvedValue(true);
@@ -877,7 +886,13 @@ describe("locality — photos look (pixels)", () => {
 			);
 
 			await runPlainNormalChatModelRun({
-				provider,
+				provider: engine
+					? {
+							...provider,
+							maxModelContext: 32_000,
+							keepsNoData: options.keepsNoData,
+						}
+					: provider,
 				messages: [
 					{ role: "user", content: "Which of these is the sharpest?" },
 				],
@@ -900,6 +915,20 @@ describe("locality — photos look (pixels)", () => {
 				stepImages: queue,
 				fetch: fetchMock as unknown as typeof fetch,
 				maxRetries: 0,
+				// Chat runs on the completion engine, which sends nothing it cannot prove to
+				// fit and so needs an output cap.
+				...(engine
+					? {
+							maxOutputTokens: 1000,
+							completionPolicy: {
+								turnId: "turn",
+								segmentId: "segment",
+								deadlineAt: Date.now() + 300_000,
+								totalTimeoutMs: 300_000,
+								forAttempt: () => ({ classifyExecution: () => "succeeded" }),
+							},
+						}
+					: {}),
 			});
 			return requests;
 		}
@@ -939,6 +968,26 @@ describe("locality — photos look (pixels)", () => {
 				fileNameToken,
 			);
 		});
+
+		it.runIf(engine)(
+			"adds nothing about the pictures for a cloud model with no keeps-no-data declaration",
+			async () => {
+				const requests = await runOn(attemptProvider(CLOUD_BASE_URL, true), {
+					keepsNoData: false,
+				});
+
+				expect(requests).toHaveLength(2);
+				const wire = JSON.stringify(requests);
+				expect(wire).not.toContain("image_url");
+				expect(wire).not.toContain("base64,");
+				expect(wire).not.toContain(thumbnailBase64());
+				// Not even the label: the queued entry never reaches the projection.
+				expect(requests[1]?.messages.at(-1)?.role).toBe("tool");
+				expect(requests[1]?.messages.filter((m) => m.role === "user")).toEqual(
+					requests[0]?.messages.filter((m) => m.role === "user"),
+				);
+			},
+		);
 
 		it("sends the model on the person's own box the pictures, with the names: the control", async () => {
 			const requests = await runOn(attemptProvider(BOX_BASE_URL, true));
