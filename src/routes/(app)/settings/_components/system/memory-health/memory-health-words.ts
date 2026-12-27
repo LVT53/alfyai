@@ -27,6 +27,7 @@ import {
 	type MemoryAccountReason,
 	type MemoryAccountState,
 	type MemoryHealthAction,
+	type MemoryHealthActionResponse,
 	type MemoryHealthReport,
 	type MemoryProblem,
 	type MemoryProblemGroup,
@@ -281,6 +282,41 @@ export function offeredActions(
 		.filter(({ count }) => count > 0);
 }
 
+/**
+ * What an action did. After a Retry also what it could not take up yet: that is
+ * how a retry goes, one after the other, and no failure.
+ */
+export function actionResult(
+	translate: Translate,
+	{
+		action,
+		affected,
+		later,
+	}: Pick<MemoryHealthActionResponse, "action" | "affected" | "later">,
+): string {
+	const words = ACTION_WORDS[action];
+	const said: string[] = [
+		affected > 0
+			? translate(words.done, { count: affected })
+			: translate(
+					later ? "admin.memoryHealth.action.retryWaits" : words.nothing,
+				),
+	];
+	if (later?.byThemselves)
+		said.push(
+			translate("admin.memoryHealth.action.retryFollows", {
+				count: later.byThemselves,
+			}),
+		);
+	if (later?.needRetry)
+		said.push(
+			translate("admin.memoryHealth.action.retryAgain", {
+				count: later.needRetry,
+			}),
+		);
+	return said.join(" ");
+}
+
 // ---------------------------------------------------------------------------
 // The sentence at the top
 // ---------------------------------------------------------------------------
@@ -398,7 +434,10 @@ export function healthHeadline(
 		icon: CircleCheck,
 		title: "admin.memoryHealth.headline.working",
 	} as const;
-	if (overall.failed + overall.setAside > 0)
+	// A paused account's repairs are held, and that is no `repairing`.
+	if (accounts.some((account) => account.state === "repairing"))
+		return { ...working, text: "admin.memoryHealth.headline.repairingText" };
+	if (overall.failed + (overall.repairing ?? 0) + overall.setAside > 0)
 		return { ...working, text: "admin.memoryHealth.headline.leftoversText" };
 	if (overall.waiting > 0)
 		return { ...working, text: "admin.memoryHealth.headline.workingText" };
@@ -421,10 +460,23 @@ export interface GroupedProblems {
 	count: number;
 	since: string | null;
 	nextTryAt: string | null;
-	/** Trying the same thing again cannot end differently by itself. */
-	retryAlone: boolean;
+	title: I18nKey;
+	/** What a failed message needs besides another try. */
+	hint: I18nKey | null;
 	codes: string[];
 	jobIds: string[];
+}
+
+/**
+ * Only of messages: a note, a change or a deletion is offered for Retry when
+ * that finishes what was begun, whatever stopped it the last time.
+ */
+function hintFor({ kind, status, group, retryable }: MemoryProblem) {
+	if (kind !== "chat" || status !== "failed") return null;
+	if (group === "blocked") return "admin.memoryHealth.problems.waitsBehind";
+	return retryable && !MEMORY_PROBLEM_GROUPS[group].retryHelps
+		? "admin.memoryHealth.problems.retryAlone"
+		: null;
 }
 
 /** One line for all that failed in the same way, in the order they first came up. */
@@ -445,10 +497,12 @@ export function groupProblems(
 			count: 0,
 			since: null,
 			nextTryAt: null,
-			retryAlone:
-				status === "failed" &&
-				problem.retryable &&
-				!MEMORY_PROBLEM_GROUPS[group].retryHelps,
+			title:
+				status === "retrying" && problem.code === null
+					? // Taken up again, a job no longer says what stopped it the last time.
+						"admin.memoryHealth.problem.earlierTry"
+					: MEMORY_PROBLEM_GROUPS[group].labelKey,
+			hint: hintFor(problem),
 			codes: [],
 			jobIds: [],
 		};

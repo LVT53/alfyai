@@ -20,22 +20,27 @@ window.PREFS_MEMORY = (function () {
 	/* ---------------------------------------------------------------- the app's words */
 	// in the order of the list, worst first; `attention` counts in the index, in the band and in the first tile
 	const STATES = {
+		needs: { label: "Needs a look", icon: "triangle-alert", tone: "danger", attention: true, explain: "Three messages were left out within a day, so the app stopped repairing by itself. The cause is probably bigger than a single message." },
 		failed: { label: "Something failed", icon: "triangle-alert", tone: "warning", attention: true, explain: "Something could not be learned, changed or deleted. The list below says what." },
-		repairing: { label: "Being repaired", icon: "wrench", tone: "neutral", explain: "Alfy is putting a problem right. There is nothing for you to do." },
-		paused: { label: "Paused", icon: "circle-pause", tone: "neutral", explain: "An administrator paused this account. New messages wait until you resume it. What Alfy already remembers stays in use." },
+		repairing: { label: "Being repaired", icon: "wrench", tone: "neutral", explain: "Something did not work. The app tries it again by itself, and leaves a message out if it keeps failing, so the others can go on. There is nothing for you to do." },
+		paused: { label: "Paused", icon: "circle-pause", tone: "neutral", explain: "An administrator paused this account. New messages and repairs wait until you resume it. What Alfy already remembers stays in use." },
 		waiting: { label: "Waiting", icon: "clock", tone: "neutral", explain: "Messages are waiting their turn. The accounts take turns." },
-		off: { label: "Memory is off", icon: "power", tone: "neutral", explain: "This person switched Memory off, so nothing is learned. Only they can switch it on again." },
+		off: { label: "Memory is off", icon: "power", tone: "neutral", explain: "This person switched Memory off, so nothing is learned. Deletions still go through. Only they can switch it on again." },
 		elsewhere: { label: "Not on Hindsight", icon: "cloud-off", tone: "neutral", explain: "This account does not use Hindsight, so nothing is learned there." },
 		healthy: { label: "Up to date", icon: "circle-check", tone: "success", explain: "Nothing is waiting and nothing has failed." },
 	};
-	const BLOCKED = "One message could not be finished, and the newer ones wait behind it. Nothing new is learned until that is solved.";
 	const HINDSIGHT = {
 		ok: { label: "Working", icon: "circle-check", tone: "success" },
 		unreachable: { label: "Cannot be reached", icon: "unplug", tone: "danger" },
 	};
 	// asked first: Repair, Clear and Pause. What changes, then what does not
 	const ACTIONS = {
-		retry: { label: "Try again", text: (c) => `Tries ${n(c, "failed item", "failed items")} again.`, done: (c) => `${n(c, "item", "items")} will be tried again. This can take a while.` },
+		retry: { label: "Try again", text: (c) => `Tries ${n(c, "failed item", "failed items")} again.`, done: (c, later) => [
+			`${n(c, "item", "items")} will be tried again. This can take a while.`,
+			// how a retry goes: only one sent message of an account may be on its way at a time. No error
+			later && later.follow ? `${later.follow} more ${later.follow === 1 ? "follows by itself after that" : "follow by themselves, one after the other"}.` : "",
+			later && later.again ? `To try ${later.again} more as well, press Try again once more when the others are done.` : "",
+		].filter(Boolean).join(" ") },
 		repair: {
 			label: "Repair…", text: (c) => `Leaves out ${n(c, "message", "messages")} that failed, so the others can go on.`,
 			done: (c) => `The repair of ${n(c, "message", "messages")} has been asked for. It runs by itself.`,
@@ -57,7 +62,7 @@ window.PREFS_MEMORY = (function () {
 			label: "Pause…", text: () => "Stops learning for this account until you resume it.",
 			done: () => "Paused. Nothing new is learned until you resume.",
 			title: (who) => `Pause ${who}'s Memory?`,
-			change: () => "Alfy stops learning from this person's messages until you resume. New messages wait.",
+			change: () => "Alfy stops learning from this person's messages until you resume. New messages wait. What is already running finishes.",
 			keep: "The person's own Memory switch does not change, and Alfy still uses what it already remembers. Deletions still start, but one may have to wait behind a change that is on hold or a message already sent to Hindsight.",
 			button: "Pause",
 		},
@@ -80,12 +85,17 @@ window.PREFS_MEMORY = (function () {
 			const accounts = quiet();
 			accounts.gabor = { state: "paused", since: 5 * HOUR, pausedAt: 5 * HOUR, last: 2 * DAY };
 			accounts.dora = {
-				state: "failed", explain: BLOCKED, since: 3 * HOUR, last: 4 * HOUR, waiting: 35, oldest: 4 * HOUR,
-				retry: 3, repair: 1, clear: 2,
+				state: "needs", since: 3 * HOUR, last: 5 * HOUR, waiting: 35, oldest: 110 * MIN,
+				retry: 3, repair: 1, clear: 2, made: 2 * HOUR,
 				problems: [
-					{ title: "Hindsight did not finish in time", what: "1 message", count: 1, status: "failed", since: 3 * HOUR, code: "native_operation_timeout", ids: ["job-0d41"] },
-					{ title: "Waiting behind something else that failed", what: "2 messages", count: 2, status: "failed", since: 2 * HOUR, alone: true, code: "memory_bank_unpublished_facts", ids: ["job-0d44", "job-0d45"] },
+					{ title: "Hindsight did not finish in time", what: "1 message", count: 1, status: "failed", since: 1 * HOUR, code: "native_operation_timeout", ids: ["job-0d41"] },
+					{ title: "Waiting behind something else that failed", what: "2 messages", count: 2, status: "failed", since: 50 * MIN, behind: true, code: "memory_bank_unpublished_facts", ids: ["job-0d44", "job-0d45"] },
 				],
+			};
+			// four sent messages of one account failed a moment ago: one at a time, by itself
+			accounts.eszter = {
+				state: "repairing", since: 4 * MIN, last: 20 * MIN, repairing: 4, made: 30 * MIN, retry: 1, repair: 1, later: { follow: 2, again: 1 },
+				problems: [{ title: "This could not be learned", what: "4 messages", count: 4, status: "being tried again", since: 30 * MIN, code: "memory_candidate_unaccepted", ids: ["job-0d47", "job-0d48", "job-0d49", "job-0d4a"] }],
 			};
 			return { on: true, hindsight: "ok", accounts };
 		},
@@ -131,7 +141,8 @@ window.PREFS_MEMORY = (function () {
 		if (S.hindsight === "unreachable") return { tone: "warning", icon: "unplug", everybody: true, title: "Memory is not learning: Hindsight cannot be reached", text: "Hindsight is the service that keeps people's memories. Check that it is running. New messages wait until then." };
 		const need = attention();
 		if (need) return { tone: "warning", icon: "triangle-alert", title: `${n(need, "account needs", "accounts need")} attention`, text: "Open an account below to see what is wrong and what you can do." };
-		const failed = accounts().reduce((all, a) => all + failedOf(a), 0);
+		if (accounts().some((a) => a.state === "repairing")) return { tone: "success", icon: "circle-check", title: "Memory is working", text: "Something did not work, and the app is putting it right by itself. There is nothing for you to do." };
+		const failed = sum("repairing") + accounts().reduce((all, a) => all + failedOf(a), 0);
 		if (failed) return { tone: "success", icon: "circle-check", title: "Memory is working", text: "Some things could not be learned yet, but nothing needs your help." };
 		if (sum("waiting")) return { tone: "success", icon: "circle-check", title: "Memory is working", text: "Some messages are waiting to be learned. That is normal." };
 		return { tone: "success", icon: "circle-check", title: "Everybody's Memory is all right", text: "Nothing is waiting and nothing has failed." };
@@ -139,7 +150,7 @@ window.PREFS_MEMORY = (function () {
 
 	/* ---------------------------------------------------------------- the pane */
 	const status = (w) => `<span class="pill pill--${w.tone}">${ic(w.icon, 12, 2)}${w.label}</span>`;
-	const tile = (num, label) => `<div class="stat stat--tile"><span class="stat-num">${num}</span><span class="stat-label">${label}</span></div>`;
+	const tile = (num, label, note = "") => `<div class="stat stat--tile"><span class="stat-num">${num}</span><span class="stat-label">${label}</span>${note ? `<span class="stat-note">${note}</span>` : ""}</div>`;
 	const initials = (name) => name.split(/\s+/).map((w) => w.charAt(0)).join("").slice(0, 2).toUpperCase();
 	const row = (a) => `<div class="list-row list-row--compact list-row--wrap"><button type="button" class="list-main" aria-haspopup="dialog" data-mem="open" data-user="${a.id}"><span class="avatar avatar--md" aria-hidden="true">${initials(a.name)}</span><span class="list-text"><span class="list-title">${a.name}</span><span class="list-meta"><span class="pf-mem-meta">${status(STATES[a.state])}${a.since !== undefined && a.state !== "healthy" ? `<span>${lasting(a.since)}</span>` : ""}<span>${a.last === undefined ? "Nothing learned yet" : `Last learned: ${ago(a.last)}`}</span></span></span></span>${ic("chevron-right", 16, 2, "icon--muted")}</button></div>`;
 	const group = (title, rows) => `<div class="pf-mem-group">${title ? `<div class="section-head"><h4 class="section-title">${title}</h4><span class="section-count">${rows.length}</span></div>` : ""}<div class="list">${rows.map(row).join("")}</div></div>`;
@@ -149,7 +160,7 @@ window.PREFS_MEMORY = (function () {
 		const need = all.filter((a) => STATES[a.state].attention), rest = all.filter((a) => !STATES[a.state].attention);
 		const oldest = Math.max(-1, ...all.map((a) => (a.oldest === undefined ? -1 : a.oldest)));
 		return `<div class="notice notice--band notice--full notice--${h.tone} pf-mem-band" role="status"><span class="notice-icon">${ic(h.icon, 18, 2)}</span><div class="notice-body"><h3 class="notice-title">${h.title}</h3><p class="notice-text">${h.text}</p></div>${h.setting ? `<button type="button" class="btn-secondary btn-sm" data-mem="setting">Open the setting</button>` : ""}</div>
-			<div class="stat-row pf-mem-stats">${tile(need.length, "Need attention")}${tile(sum("waiting"), "Waiting")}${tile(all.reduce((x, a) => x + failedOf(a), 0), "Failed")}${tile(oldest < 0 ? "None" : length(oldest), "Longest wait")}</div>
+			<div class="stat-row pf-mem-stats">${tile(need.length, "Need attention")}${tile(sum("waiting"), "Waiting")}${tile(all.reduce((x, a) => x + failedOf(a), 0), "Failed", sum("repairing") ? `and ${sum("repairing")} being repaired` : "")}${tile(oldest < 0 ? "None" : length(oldest), "Longest wait")}</div>
 			<div class="card"><div class="pf-mem-service"><div class="pf-mem-about"><h3 class="card-title">Hindsight</h3><p class="card-desc">The service that keeps people's memories. Checked ${checked}</p></div><div class="row">${status(HINDSIGHT[S.hindsight])}<button type="button" class="btn-secondary btn-sm" data-mem="recheck">${ic("refresh-cw", 12, 2)}<span>Re-check</span></button></div></div></div>
 			<div class="card"><h3 class="card-title pf-mem-title">Accounts</h3>${need.length ? group("Need attention", need) : ""}${rest.length ? group(need.length ? "Everyone else" : "", rest) : ""}</div>`;
 	}
@@ -183,9 +194,10 @@ window.PREFS_MEMORY = (function () {
 			${result ? `<div class="notice notice--success pf-mem-result" role="status" tabindex="-1" data-mem-result>${ic("check", 14, 2, "notice-icon")}<div class="notice-body"><p class="notice-text">${result}</p></div></div>` : ""}
 			<p class="pf-mem-explain">${a.explain || STATES[a.state].explain}</p>
 			${h.everybody ? `<div class="notice notice--warning">${ic("info", 14, 2, "notice-icon")}<div class="notice-body"><p class="notice-text">${h.title}</p></div></div>` : ""}
-			<dl class="pf-mem-facts">${a.since !== undefined && a.state !== "healthy" ? when("Since", a.since) : ""}${a.last === undefined ? `<div><dt>Last learned</dt><dd>Nothing learned yet</dd></div>` : when("Last learned", a.last)}${a.waiting ? `<div><dt>Waiting</dt><dd>${a.waiting}</dd></div>` : ""}${a.oldest === undefined ? "" : when("Waiting since", a.oldest)}${elsewhere ? "" : when("Last looked at", looked)}${a.pausedAt === undefined ? "" : when("Paused since", a.pausedAt)}</dl>
-			${problems.length ? `<section class="pf-mem-part"><div class="section-head"><h3 class="section-title">Problems</h3><span class="section-count">${problems.reduce((x, q) => x + q.count, 0)}</span></div><ul class="pf-mem-list">${problems.map((q) => `<li><span class="pf-mem-problem">${q.title}</span><span class="pf-mem-small">${q.what} · ${q.status} · ${lasting(q.since)}</span>${q.nextTry === undefined ? "" : `<span class="pf-mem-small">The app tries again by itself: ${moment(q.nextTry)}</span>`}${q.alone ? `<span class="pf-mem-small">Trying again will not solve this on its own.</span>` : ""}</li>`).join("")}</ul></section>` : ""}
+			<dl class="pf-mem-facts">${a.since !== undefined && a.state !== "healthy" ? when("Since", a.since) : ""}${a.last === undefined ? `<div><dt>Last learned</dt><dd>Nothing learned yet</dd></div>` : when("Last learned", a.last)}${a.waiting ? `<div><dt>Waiting</dt><dd>${a.waiting}</dd></div>` : ""}${a.oldest === undefined ? "" : when("Waiting since", a.oldest)}${a.repairing ? `<div><dt>Puts itself right</dt><dd>${a.repairing}</dd></div>` : ""}${elsewhere ? "" : when("Last looked at", looked)}${a.pausedAt === undefined ? "" : when("Paused since", a.pausedAt)}</dl>
+			${problems.length ? `<section class="pf-mem-part"><div class="section-head"><h3 class="section-title">Problems</h3><span class="section-count">${problems.reduce((x, q) => x + q.count, 0)}</span></div><ul class="pf-mem-list">${problems.map((q) => `<li><span class="pf-mem-problem">${q.title}</span><span class="pf-mem-small">${q.what} · ${q.status} · ${lasting(q.since)}</span>${q.nextTry === undefined ? "" : `<span class="pf-mem-small">The app tries again by itself: ${moment(q.nextTry)}</span>`}${q.behind && q.status === "failed" ? `<span class="pf-mem-small">It goes on once that is solved.</span>` : ""}</li>`).join("")}</ul></section>` : ""}
 			${offered.length ? `<section class="pf-mem-part"><ul class="pf-mem-list">${offered.map((k) => `<li class="pf-mem-action"><span class="pf-mem-small" id="${p}-mem-${k}">${ACTIONS[k].text(a[k])}</span><button type="button" class="btn-secondary btn-sm" data-mem="do" data-action="${k}" aria-describedby="${p}-mem-${k}">${ACTIONS[k].label}</button></li>`).join("")}</ul></section>` : ""}
+			${STATES[a.state].attention && !offered.some((k) => k !== "pause") ? `<p class="pf-mem-part pf-mem-small">${a.waiting || a.repairing ? "There is no button for this right now. Look again once what is waiting has been done." : "No button on this page can solve this yet."}</p>` : ""}
 			${elsewhere ? "" : `<section class="pf-mem-part"><button type="button" class="btn-ghost btn-sm" aria-expanded="false" aria-controls="${p}-mem-tech">${ic("chevron-right", 14, 2, "link-chevron")}<span>Technical details</span></button><div class="pf-mem-tech" id="${p}-mem-tech" hidden>${problems.map((q) => `<p>${q.code}<br><span class="muted">${q.ids.join("<br>")}</span></p>`).join("")}<p>Worker: <span class="muted">app-1</span><br>Release: <span class="muted">5c41972</span></p></div></section>`}`;
 	}
 
@@ -221,16 +233,30 @@ window.PREFS_MEMORY = (function () {
 		roots().forEach(render);
 	}
 
-	// what the app does, in one step: here nothing has to be waited for
+	// what the app does, in one step: here nothing has to be waited for. An account that needs a look keeps that state for the
+	// day, whatever is pressed; a pause holds repairs too
 	function run(action, a) {
 		const facts = S.accounts[a.id];
+		const settle = (state, since) => {
+			if (facts.state === "needs") return;
+			Object.assign(facts, facts.pausedAt === undefined ? { state, since } : { before: { state, since } });
+		};
 		if (action === "retry") {
-			S.accounts[a.id] = { ...facts, state: facts.pausedAt === undefined ? "waiting" : "paused", since: facts.pausedAt === undefined ? facts.oldest : facts.pausedAt, explain: undefined, waiting: (facts.waiting || 0) + facts.retry, problems: [], retry: 0, repair: 0 };
-		} else if (action === "repair") Object.assign(facts, { state: "repairing", since: 0, explain: undefined, repair: 0 });
-		else if (action === "clear") facts.clear = 0;
+			const left = facts.later ? facts.later.follow + facts.later.again : 0;
+			Object.assign(facts, {
+				waiting: (facts.waiting || 0) + facts.retry, oldest: Math.max(facts.oldest || 0, facts.made), retry: 0, repair: 0, repairing: left, later: undefined,
+				problems: left ? [{ ...facts.problems[0], what: n(left, "message", "messages"), count: left, ids: facts.problems[0].ids.slice(-left) }] : [],
+			});
+			settle(left ? "repairing" : "waiting", left ? facts.since : facts.oldest);
+		} else if (action === "repair") {
+			const all = facts.problems.reduce((x, q) => x + q.count, 0);
+			Object.assign(facts, { waiting: (facts.waiting || 0) + 1, oldest: facts.oldest || 0, repairing: all, repair: 0, retry: Math.max(1, facts.retry - 1), later: facts.later ? { follow: facts.later.follow - 1, again: facts.later.again + 1 } : { follow: 0, again: 1 }, problems: facts.problems.map((q) => ({ ...q, status: "being tried again", since: facts.made })) });
+			settle("repairing", 0);
+		} else if (action === "clear") facts.clear = 0;
 		else if (action === "pause") {
 			facts.pausedAt = 0;
-			if (!["failed", "repairing"].includes(facts.state)) Object.assign(facts, { before: { state: facts.state, since: facts.since }, state: "paused", since: 0 });
+			// Memory switched off by the person says more than a pause that holds nothing
+			if (facts.state !== "needs" && facts.state !== "off") Object.assign(facts, { before: { state: facts.state, since: facts.since }, state: "paused", since: 0 });
 		} else {
 			delete facts.pausedAt;
 			if (facts.state === "paused") Object.assign(facts, facts.before || { state: "healthy", since: undefined });
@@ -266,7 +292,7 @@ window.PREFS_MEMORY = (function () {
 				return;
 			}
 			if (name === "yes") window.kitClose(`${p}-mem-ask`);
-			const said = words.done(a[action]);
+			const said = words.done(a[action], a.later);
 			run(action, a);
 			roots().forEach(render);
 			fillAccount(root, said);
