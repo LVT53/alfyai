@@ -1,0 +1,766 @@
+import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { bootEngine, type EngineHarness } from "../jobs/testing/harness";
+import { withDatedNativeFacts } from "./curation.test-support";
+
+/**
+ * What publication does with a memory the person edited once Hindsight merges,
+ * regroups or stops showing its evidence. The fake Hindsight holds exactly the
+ * facts and observations a test gives it, so each test says what Hindsight did.
+ */
+let h: EngineHarness;
+beforeEach(async () => {
+	h = await bootEngine("memory-edits");
+});
+afterEach(() => {
+	vi.useRealTimers();
+	vi.restoreAllMocks();
+	h.cleanup();
+});
+
+type Observation = { id: string; text: string; facts: string[] };
+type Payload = {
+	new_assertion?: { text: string };
+	older_assertion?: { text: string };
+	displayed_observations: Array<{ text: string }>;
+	previous_displayed_observations: Array<{ text: string }>;
+};
+
+const EDITED_AT = new Date("2026-12-20T10:00:00Z");
+const LATE = new Date("2026-12-10T10:00:00Z");
+const NEWER = new Date("2026-12-22T10:00:00Z");
+const valid = { valid: true, issues: [] };
+const refused = { valid: false, issues: ["refused"] };
+
+/** An account whose person corrected their kayak to purple, beside another chat's fact. */
+async function setup() {
+	const { db } = await import("$lib/server/db");
+	const s = await import("$lib/server/db/schema");
+	const rev = await import("./revisions");
+	const pub = await import("./publication");
+	const jobs = await import("./delivery-job");
+	const contracts = await import("./contracts");
+	const clientModule = await import("./hindsight-client");
+	const config = await import("$lib/server/config-store");
+	const curation = await import("./curation");
+	vi.spyOn(config, "getConfig").mockReturnValue({
+		...config.getConfig(),
+		hindsightWorkerEnabled: true,
+		hindsightConcurrency: 1,
+	});
+	const bank = rev.ensureMemoryBank(h.userId, { kind: "personal" });
+	db.update(s.memoryAccounts).set({ authority: "hindsight" }).run();
+
+	const hindsight = {
+		facts: new Map<string, { text: string; document: string; at: string }>(),
+		observations: [] as Observation[],
+		/** What a chat's text becomes once retained. */
+		learns: new Map<string, () => void>(),
+	};
+	const archived = new Map<
+		string,
+		{ text: string; document: string; at: string }
+	>();
+	const items = () => [
+		...[...hindsight.facts].map(([id, fact]) => ({
+			id,
+			text: fact.text,
+			fact_type: "world",
+			document_id: fact.document,
+			mentioned_at: fact.at,
+			consolidated_at: "2026-12-22T00:00:00Z",
+		})),
+		...hindsight.observations.map(({ id, text, facts }) => ({
+			id,
+			text,
+			fact_type: "observation",
+			source_memory_ids: facts,
+		})),
+	];
+	const fetcher = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+		const path = String(url);
+		let data: unknown = {};
+		if (path.endsWith("/config"))
+			data = { config: contracts.nativeBankConfig("personal") };
+		else if (path.endsWith("/memories") && init?.method === "POST") {
+			const body = JSON.parse(String(init.body));
+			const [item] = body.items;
+			const learn = hindsight.learns.get(item.document_id);
+			if (learn) learn();
+			else {
+				// A correction the person typed on the Memory page.
+				const { after } = JSON.parse(item.content);
+				const id = `corrected-${hindsight.facts.size}`;
+				hindsight.facts.set(id, {
+					text: after,
+					document: item.document_id,
+					at: item.timestamp,
+				});
+				hindsight.observations.push({
+					id: `o-${id}`,
+					text: after,
+					facts: [id],
+				});
+			}
+			data = { operation_id: body.operation_id };
+		} else if (path.endsWith("/consolidate"))
+			data = { operation_id: "consolidation" };
+		else if (path.includes("/operations?")) data = { operations: [] };
+		else if (path.includes("/operations/")) data = { status: "completed" };
+		else if (path.includes("/documents/") && init?.method === "DELETE") {
+			const document = decodeURIComponent(path.split("/documents/")[1]);
+			const gone = new Set(
+				[...hindsight.facts]
+					.filter(([, fact]) => fact.document === document)
+					.map(([id]) => id),
+			);
+			for (const id of gone) hindsight.facts.delete(id);
+			hindsight.observations = hindsight.observations.filter(
+				(row) => !row.facts.some((id) => gone.has(id)),
+			);
+			hindsight.learns.get(document)?.();
+		} else if (path.includes("/memories/") && init?.method === "PATCH") {
+			const id = path.split("/").at(-1) ?? "";
+			const patch = JSON.parse(String(init.body));
+			const fact = hindsight.facts.get(id) ?? archived.get(id);
+			if (patch.state === "invalidated" && fact) {
+				archived.set(id, fact);
+				hindsight.facts.delete(id);
+				hindsight.observations = hindsight.observations.filter(
+					(row) => !row.facts.includes(id),
+				);
+			} else if (patch.state === "valid" && fact) {
+				// Hindsight does not have to observe a fact it gets back.
+				archived.delete(id);
+				hindsight.facts.set(id, fact);
+			} else if (fact) fact.text = patch.text;
+		} else if (/\/memories\/[^/?]+$/.test(path) && archived.size) {
+			const id = path.split("/").at(-1) ?? "";
+			const fact = archived.get(id);
+			data = {
+				id,
+				text: fact?.text,
+				document_id: fact?.document,
+				state: "invalidated",
+				type: "world",
+			};
+		} else if (path.includes("/memories/list")) {
+			const rows = items();
+			data = { items: rows, total: rows.length, offset: 0 };
+		}
+		return new Response(JSON.stringify(data));
+	});
+	vi.spyOn(clientModule, "configuredNativeBinding").mockReturnValue({
+		baseUrl: "http://synthetic",
+		credentialHash: "key-hash",
+	});
+	vi.spyOn(clientModule, "nativeMemoryClient").mockImplementation(
+		() =>
+			new clientModule.HindsightClient({
+				baseUrl: "http://synthetic",
+				apiKey: "key",
+				bankId: bank.id,
+				fetcher,
+			}),
+	);
+	const model = vi.fn(
+		async (_prompt: string, _payload: unknown): Promise<unknown> => {
+			throw Error("unexpected model call");
+		},
+	);
+	vi.spyOn(curation, "createCurationModel").mockReturnValue(
+		withDatedNativeFacts(model),
+	);
+
+	const publish = (sourceIds: string[] = []) =>
+		db.transaction((tx) =>
+			pub.publishNativeSnapshot(tx, {
+				userId: h.userId,
+				bankId: bank.id,
+				epoch: 0,
+				expectedRevision: tx.select().from(s.memoryBanks).get()?.revision ?? -1,
+				memories: items(),
+				sourceIds,
+			}),
+		);
+	/** A chat Hindsight already learned and the page shows. */
+	const learned = (
+		id: string,
+		text: string,
+		at: Date,
+		eventId = `event-${id}`,
+	) => {
+		const source = rev.recordMemorySource({
+			userId: h.userId,
+			bankId: bank.id,
+			epoch: 0,
+			eventId,
+			lineageId: eventId.startsWith("manual:") ? eventId.slice(7) : id,
+			text,
+			context: "User statement",
+			assertedAt: at,
+		});
+		hindsight.facts.set(id, {
+			text,
+			document: source.id,
+			at: at.toISOString(),
+		});
+		db.update(s.memorySourceRevisions)
+			.set({
+				state: "staged",
+				nativeSubmitted: true,
+				nativeAcknowledged: true,
+				acknowledgedFactsJson: JSON.stringify([{ id, text }]),
+			})
+			.where(eq(s.memorySourceRevisions.id, source.id))
+			.run();
+		return source;
+	};
+	const actionId = randomUUID();
+	const gardenAt = new Date("2026-11-01");
+	db.insert(s.conversations)
+		.values({ id: "garden-chat", userId: h.userId, title: "Garden" })
+		.run();
+	db.insert(s.messages)
+		.values({
+			id: "garden-message",
+			conversationId: "garden-chat",
+			role: "user",
+			content: "Has a garden",
+			createdAt: gardenAt,
+		})
+		.run();
+	const garden = learned("garden", "Has a garden", gardenAt);
+	db.update(s.memorySourceRevisions)
+		.set({ conversationId: "garden-chat", messageId: "garden-message" })
+		.where(eq(s.memorySourceRevisions.id, garden.id))
+		.run();
+	const edit = learned(
+		"purple",
+		"The kayak is purple",
+		EDITED_AT,
+		`manual:${actionId}`,
+	);
+	hindsight.observations = [
+		{ id: "o-garden", text: "Has a garden", facts: ["garden"] },
+		{ id: "o-kayak", text: "The kayak is purple", facts: ["purple"] },
+	];
+	const generation = publish([garden.id, edit.id]);
+	db.insert(s.memoryActions)
+		.values({
+			id: actionId,
+			userId: h.userId,
+			bankId: bank.id,
+			epoch: 0,
+			kind: "edit",
+			requestId: randomUUID(),
+			requestHash: "hash",
+			rowId: "o-old",
+			resultRowId: "o-kayak",
+			text: "The kayak is purple",
+			exclusionAcknowledged: true,
+			createdAt: EDITED_AT,
+			intentJson: JSON.stringify({
+				request: {
+					kind: "edit",
+					ref: {
+						scope: { kind: "personal" },
+						generation: "before",
+						rowId: "o-old",
+					},
+					text: "The kayak is purple",
+					requestId: actionId,
+				},
+				before: "The kayak is green",
+				sourceIds: [],
+				facts: [],
+				plan: { forget: [], replace: ["The kayak is purple"], preserve: [] },
+				proposal: [],
+				nativeFacts: [{ id: "purple", text: "The kayak is purple" }],
+				addedSourceId: edit.id,
+				outcome: "accepted",
+				resultGeneration: generation,
+				resultSupport: pub.memorySupportFingerprint([
+					{ id: "purple", text: "The kayak is purple" },
+				]),
+				resultPresentation: pub.memoryPresentationFingerprint(
+					"The kayak is purple",
+					"The kayak is purple",
+				),
+			}),
+		} as typeof s.memoryActions.$inferInsert)
+		.run();
+
+	/**
+	 * The person says something: its chat is delivered, and Hindsight then
+	 * holds the fact `id` and whatever `then` makes of the observations
+	 * (default: one of its own).
+	 */
+	const say = async (id: string, text: string, at: Date, then?: () => void) => {
+		const source = rev.recordMemorySource({
+			userId: h.userId,
+			bankId: bank.id,
+			epoch: 0,
+			eventId: `event-${id}`,
+			lineageId: id,
+			text,
+			context: "User statement",
+			assertedAt: at,
+		});
+		hindsight.learns.set(source.id, () => {
+			hindsight.facts.set(id, {
+				text,
+				document: source.id,
+				at: at.toISOString(),
+			});
+			if (then) then();
+			else hindsight.observations.push({ id: `o-${id}`, text, facts: [id] });
+		});
+		const { row } = await jobs.enqueueMemoryDelivery({
+			userId: h.userId,
+			bankId: bank.id,
+			epoch: 0,
+			kind: "source",
+			sourceId: source.id,
+			requestId: `request-${id}`,
+		});
+		await drain();
+		return { source, job: () => job(row.id) };
+	};
+	const job = (id: string) =>
+		db
+			.select()
+			.from(s.memoryDeliveryJobs)
+			.where(eq(s.memoryDeliveryJobs.id, id))
+			.get();
+	/** Runs every job until each succeeded or used up its tries. */
+	const drain = async () => {
+		for (let round = 0; round < 6; round++) {
+			db.update(s.memoryDeliveryJobs)
+				.set({ runAfter: null })
+				.where(eq(s.memoryDeliveryJobs.status, "queued"))
+				.run();
+			await h.engine.drain(jobs.memoryDeliveryJob);
+		}
+	};
+	/** The person deletes a chat; `then` is what Hindsight makes of what is left. */
+	const forget = async (sourceId: string, then?: () => void) => {
+		rev.revokeMemorySources(h.userId, [sourceId]);
+		if (then) hindsight.learns.set(sourceId, then);
+		else hindsight.learns.delete(sourceId);
+		const { row } = await jobs.enqueueMemoryDelivery({
+			userId: h.userId,
+			bankId: bank.id,
+			epoch: 0,
+			kind: "source_cleanup",
+			sourceId,
+			requestId: `cleanup-${sourceId}`,
+		});
+		await drain();
+		return () => job(row.id);
+	};
+	const shown = () =>
+		pub
+			.readPublishedMemory(h.userId, bank.id)
+			.map((row) => row.text)
+			.sort();
+	const act = async (
+		input:
+			| { kind: "remove"; rowId: string }
+			| { kind: "edit"; rowId: string; text: string },
+	) => {
+		const actions = await import("./curation-actions");
+		const generation = db.select().from(s.memoryBanks).get()?.generation;
+		const { id } = await actions.submitMemoryAction(h.userId, {
+			...(input.kind === "edit"
+				? { kind: "edit" as const, text: input.text }
+				: { kind: "remove" as const }),
+			ref: {
+				scope: { kind: "personal" },
+				generation: generation ?? "",
+				rowId: input.rowId,
+			},
+			requestId: randomUUID(),
+		});
+		await drain();
+		return actions.getMemoryOperation(h.userId, { id });
+	};
+	const threeUnrelatedChats = async () => {
+		for (const [id, text] of [
+			["maps", "Collects maps"],
+			["tea", "Drinks green tea"],
+			["chess", "Plays chess"],
+		]) {
+			const said = await say(id, text, NEWER);
+			expect(said.job()).toMatchObject({
+				status: "succeeded",
+				errorCode: null,
+			});
+			expect(shown()).toContain(text);
+		}
+	};
+	const answer = (judge: (payload: Payload, prompt: string) => unknown) =>
+		model.mockImplementation(async (prompt, payload) =>
+			judge(payload as Payload, prompt),
+		);
+	return {
+		db,
+		s,
+		pub,
+		bank,
+		hindsight,
+		model,
+		answer,
+		learned,
+		publish,
+		say,
+		forget,
+		shown,
+		threeUnrelatedChats,
+		act,
+		garden,
+		edit,
+	};
+}
+
+/** Whether every previous entry's words are still somewhere in what is shown. */
+const keepsEverything = ({
+	displayed_observations,
+	previous_displayed_observations,
+}: Payload) =>
+	previous_displayed_observations.every((previous) =>
+		displayed_observations.some((row) => row.text.includes(previous.text)),
+	)
+		? valid
+		: refused;
+
+describe("a memory the person edited, once Hindsight changed what shows it", () => {
+	it("lets a deletion regroup it with other accepted facts, and goes on learning", async () => {
+		const f = await setup();
+		const chat = f.learned("oar", "Owns an oar", new Date("2026-11-02"));
+		f.hindsight.observations.push({
+			id: "o-oar",
+			text: "Owns an oar",
+			facts: ["oar"],
+		});
+		f.publish([chat.id]);
+		await f.forget(chat.id, () => {
+			f.hindsight.observations = [
+				{
+					id: "o-both",
+					text: "Has a garden and a purple kayak",
+					facts: ["garden", "purple"],
+				},
+			];
+		});
+		await f.threeUnrelatedChats();
+		expect(f.shown()).toEqual([
+			"Collects maps",
+			"Drinks green tea",
+			"Has a garden and a purple kayak",
+			"Plays chess",
+		]);
+		expect(f.model).not.toHaveBeenCalled();
+	});
+
+	it("keeps showing it when Hindsight rewords it over the same evidence", async () => {
+		const f = await setup();
+		f.hindsight.observations[1] = {
+			id: "o-rebuilt",
+			text: "The kayak is green",
+			facts: ["purple"],
+		};
+		await f.threeUnrelatedChats();
+		expect(f.shown()).toContain("The kayak is purple");
+		expect(f.shown()).not.toContain("The kayak is green");
+		expect(f.model).not.toHaveBeenCalled();
+	});
+
+	it("keeps showing it when a deletion leaves it without an observation, and a cleanup and later chats publish", async () => {
+		const f = await setup();
+		f.answer(keepsEverything);
+		const oar = f.learned("oar", "Owns an oar", new Date("2026-11-02"));
+		const shed = f.learned("shed", "Owns a shed", new Date("2026-11-03"));
+		f.hindsight.observations.push({
+			id: "o-oar",
+			text: "Owns an oar",
+			facts: ["oar"],
+		});
+		f.publish([oar.id]);
+		f.hindsight.observations.push({
+			id: "o-shed",
+			text: "Owns a shed and has a garden",
+			facts: ["shed", "garden"],
+		});
+		f.hindsight.observations.splice(0, 1);
+		f.publish([shed.id]);
+		// The first deletion takes the kayak's only observation with it.
+		await f.forget(oar.id, () => {
+			f.hindsight.observations = f.hindsight.observations.filter(
+				({ id }) => id !== "o-kayak",
+			);
+		});
+		// The second uncovers the garden again, which its cleanup publishes.
+		const cleanup = await f.forget(shed.id, () => {
+			f.hindsight.observations.push({
+				id: "o-garden",
+				text: "Has a garden",
+				facts: ["garden"],
+			});
+		});
+		expect(cleanup()).toMatchObject({
+			status: "succeeded",
+			errorCode: null,
+		});
+		expect(f.shown()).toEqual(["Has a garden", "The kayak is purple"]);
+		await f.threeUnrelatedChats();
+		expect(f.shown()).toEqual([
+			"Collects maps",
+			"Drinks green tea",
+			"Has a garden",
+			"Plays chess",
+			"The kayak is purple",
+		]);
+	});
+
+	it("gives way to a newer chat that replaced it, once the check agrees", async () => {
+		const f = await setup();
+		f.answer(() => valid);
+		const said = await f.say("blue", "The kayak is blue now", NEWER, () => {
+			f.hindsight.observations = [
+				f.hindsight.observations[0],
+				{ id: "o-blue", text: "The kayak is blue", facts: ["blue"] },
+			];
+		});
+		expect(said.job()).toMatchObject({
+			status: "succeeded",
+			errorCode: null,
+		});
+		expect(f.shown()).toEqual(["Has a garden", "The kayak is blue"]);
+		await f.threeUnrelatedChats();
+		expect(f.shown()).not.toContain("The kayak is purple");
+	});
+
+	it("learns a late chat that merged into it, once the check finds the edit still current", async () => {
+		const f = await setup();
+		f.answer((payload) => {
+			expect(payload.new_assertion).toBeUndefined();
+			expect(payload.older_assertion).toMatchObject({
+				text: "The kayak is green",
+			});
+			return keepsEverything(payload);
+		});
+		const said = await f.say("green", "The kayak is green", LATE, () => {
+			f.hindsight.observations[1] = {
+				id: "o-kayak",
+				text: "The kayak is purple; it was green before",
+				facts: ["purple", "green"],
+			};
+		});
+		expect(said.job()).toMatchObject({
+			status: "succeeded",
+			errorCode: null,
+		});
+		expect(f.model).toHaveBeenCalledTimes(1);
+		expect(f.shown()).toEqual([
+			"Has a garden",
+			"The kayak is purple; it was green before",
+		]);
+	});
+
+	it("counts a chat as late by when the person edited, not by the date of the facts the edit left", async () => {
+		const f = await setup();
+		// An edit that only takes something out keeps its facts' own dates.
+		f.db
+			.update(f.s.memoryActions)
+			.set({ createdAt: new Date("2026-12-24T10:00:00Z") })
+			.run();
+		f.answer((payload) => {
+			expect(payload.new_assertion).toBeUndefined();
+			return keepsEverything(payload);
+		});
+		const said = await f.say("green", "The kayak is green", NEWER, () => {
+			f.hindsight.observations[1] = {
+				id: "o-kayak",
+				text: "The kayak is green",
+				facts: ["purple", "green"],
+			};
+		});
+		expect(said.job()?.errorCode).toBe("memory_dependency_check_rejected");
+		expect(f.shown()).toContain("The kayak is purple");
+	});
+
+	it("refuses a late chat that contradicts it, and keeps showing it while others learn", async () => {
+		const f = await setup();
+		f.answer(keepsEverything);
+		const said = await f.say("green", "The kayak is green", LATE, () => {
+			f.hindsight.observations[1] = {
+				id: "o-kayak",
+				text: "The kayak is green",
+				facts: ["purple", "green"],
+			};
+		});
+		expect(said.job()).toMatchObject({
+			status: "failed",
+			errorCode: "memory_dependency_check_rejected",
+		});
+		expect(f.shown()).toEqual(["Has a garden", "The kayak is purple"]);
+		await f.threeUnrelatedChats();
+		expect(f.shown()).toContain("The kayak is purple");
+		expect(f.shown()).not.toContain("The kayak is green");
+	});
+
+	it("still protects it from a second late chat after a first one joined it", async () => {
+		const f = await setup();
+		f.answer(keepsEverything);
+		const both = "The kayak is purple; it was green before";
+		await f.say("green", "The kayak is green", LATE, () => {
+			f.hindsight.observations[1] = {
+				id: "o-kayak",
+				text: both,
+				facts: ["purple", "green"],
+			};
+		});
+		expect(f.shown()).toContain(both);
+		const second = await f.say("red", "The kayak is red", LATE, () => {
+			f.hindsight.observations[1] = {
+				id: "o-kayak",
+				text: "The kayak is red",
+				facts: ["purple", "green", "red"],
+			};
+		});
+		expect(second.job()).toMatchObject({
+			status: "failed",
+			errorCode: "memory_dependency_check_rejected",
+		});
+		await f.threeUnrelatedChats();
+		expect(f.shown()).toContain(both);
+		expect(f.shown()).not.toContain("The kayak is red");
+	});
+
+	it("refuses a new chat that contradicts it without support, and only that chat", async () => {
+		const f = await setup();
+		f.answer((payload) => {
+			if (payload.new_assertion?.text === "Paddles in green water")
+				expect(payload.older_assertion).toBeUndefined();
+			return keepsEverything(payload);
+		});
+		const said = await f.say("water", "Paddles in green water", NEWER, () => {
+			f.hindsight.observations[1] = {
+				id: "o-kayak",
+				text: "The kayak is green",
+				facts: ["purple", "water"],
+			};
+		});
+		expect(said.job()).toMatchObject({
+			status: "failed",
+			errorCode: "memory_dependency_check_rejected",
+		});
+		await f.threeUnrelatedChats();
+		expect(f.shown()).toContain("The kayak is purple");
+		expect(f.shown()).not.toContain("The kayak is green");
+	});
+
+	it("never refuses a chat for an edit its own facts do not touch", async () => {
+		const f = await setup();
+		f.answer(() => refused);
+		f.hindsight.observations.splice(1, 1);
+		await f.threeUnrelatedChats();
+		// Refused with the missing edit, then nothing of its own left to check.
+		expect(f.model).toHaveBeenCalledTimes(3);
+		expect(f.shown()).toContain("The kayak is purple");
+	});
+
+	it("does not refuse the removal of another memory because Hindsight stopped citing it", async () => {
+		const f = await setup();
+		f.hindsight.observations.splice(1, 1);
+		const removing: Array<{ id: string; text: string }> = [];
+		f.model.mockImplementation(async (_prompt, input) => {
+			const payload = input as Partial<Payload> & { edit_plan?: unknown };
+			const [target] = removing;
+			if (payload.displayed_observations) {
+				const shown = payload.displayed_observations.map(({ text }) => text);
+				return (payload.previous_displayed_observations ?? []).every(
+					({ text }) => text === target.text || shown.includes(text),
+				)
+					? valid
+					: refused;
+			}
+			if (!payload.edit_plan)
+				return { forget: [target.text], replace: [], preserve: [] };
+			return "proposed_facts" in payload
+				? valid
+				: { facts: [{ id: target.id, text: "" }] };
+		});
+		removing.unshift({ id: "garden", text: "Has a garden" });
+		expect(await f.act({ kind: "remove", rowId: "o-garden" })).toMatchObject({
+			status: "applied",
+		});
+		expect(f.shown()).toEqual(["The kayak is purple"]);
+		// Removing the edit itself, shown without an observation, works too.
+		removing.unshift({ id: "purple", text: "The kayak is purple" });
+		expect(await f.act({ kind: "remove", rowId: "o-kayak" })).toMatchObject({
+			status: "applied",
+		});
+		expect(f.shown()).toEqual([]);
+	});
+
+	it.each([true, false])(
+		"can be edited again while Hindsight does not cite it (accepted: %s)",
+		async (accepted) => {
+			const f = await setup();
+			f.hindsight.observations.splice(1, 1);
+			f.model.mockImplementation(async (_prompt, input) => {
+				const payload = input as Partial<Payload> & {
+					edit_plan?: { replace: string[] };
+				};
+				if (!payload.edit_plan)
+					return { forget: [], replace: ["orange"], preserve: [] };
+				if (!("proposed_facts" in payload))
+					return { facts: [{ id: "purple", text: "" }] };
+				if (!payload.displayed_observations) return valid;
+				return payload.edit_plan.replace.length
+					? accepted
+						? valid
+						: refused
+					: keepsEverything(payload as Payload);
+			});
+			const operation = await f.act({
+				kind: "edit",
+				rowId: "o-kayak",
+				text: "The kayak is orange",
+			});
+			expect(operation).toMatchObject({
+				status: accepted ? "applied" : "failed",
+				cleanupPending: false,
+			});
+			expect(f.shown()).toEqual([
+				"Has a garden",
+				accepted ? "The kayak is orange" : "The kayak is purple",
+			]);
+			f.answer(keepsEverything);
+			await f.threeUnrelatedChats();
+			expect(f.shown()).toContain(
+				accepted ? "The kayak is orange" : "The kayak is purple",
+			);
+		},
+	);
+
+	it("never shows it again from a fact the person removed", async () => {
+		const f = await setup();
+		f.hindsight.observations.splice(1, 1);
+		f.db
+			.insert(f.s.memoryRevocations)
+			.values({
+				id: randomUUID(),
+				userId: h.userId,
+				bankId: f.bank.id,
+				epoch: 0,
+				nativeFactId: "purple",
+			})
+			.run();
+		await f.threeUnrelatedChats();
+		expect(f.shown()).not.toContain("The kayak is purple");
+	});
+});

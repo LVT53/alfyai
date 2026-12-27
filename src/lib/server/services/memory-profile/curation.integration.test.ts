@@ -5415,7 +5415,10 @@ it.each([
 			);
 			expect(recalled.map((row) => row.text)).toContain("blue kayak");
 		} else {
-			expect(operation.status).not.toBe("applied");
+			// Hindsight rewording the edit over its own evidence is not the
+			// unrelated note's doing: the note applies and the edit's words stay.
+			if (extraSupport) expect(operation.status).not.toBe("applied");
+			else expect(operation.status).toBe("applied");
 			expect(recalled.map((row) => row.text)).not.toContain("green kayak");
 		}
 	},

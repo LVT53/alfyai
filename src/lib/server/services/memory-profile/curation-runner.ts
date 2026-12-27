@@ -48,11 +48,15 @@ import {
 } from "./hindsight-client";
 import { parseJsonRecord } from "./internal-json";
 import {
+	type AcceptedEditRow,
 	admittedNativeFacts,
 	assertCurationPublication,
+	type CuratedChange,
+	curatedChangeProof,
 	curatedObservationChanges,
 	excludedNativeEvidence,
 	manualPublicationReceipts,
+	type NewAssertionReview,
 	prepareNativeSnapshot,
 	publishedEditResult,
 	publishedRowsForGeneration,
@@ -60,6 +64,7 @@ import {
 	readAcknowledgedFacts,
 	readPublishedMemory,
 	republishRenumberedNativeObservations,
+	withAcceptedEdits,
 	withoutExcludedEvidence,
 } from "./publication";
 import {
@@ -163,23 +168,29 @@ async function checkCandidate(
 	>,
 	model: CurationModel,
 ) {
-	// The checker judges exactly what publication would show: an item a
-	// refused Remove or a held source left out is not part of the candidate.
-	const { bank, memories } = db.transaction((tx) => {
-		const bank = actionFence(tx, ctx);
-		return {
-			bank,
-			memories: withoutExcludedEvidence(
-				candidate.memories,
-				excludedNativeEvidence(tx, bank, ctx.row.actionId ?? undefined),
-			),
-		};
-	});
 	const replays = candidate.replays ?? [];
 	const sourceIds = new Set([
 		...candidate.sourceIds,
 		...replays.flatMap((r) => r.sources),
 	]);
+	// The checker judges exactly what publication would show: an item a
+	// refused Remove or a held source left out is not part of the candidate,
+	// and another edited memory Hindsight stopped citing still is.
+	const { bank, memories, prepared } = db.transaction((tx) => {
+		const bank = actionFence(tx, ctx);
+		return {
+			bank,
+			...withAcceptedEdits(tx, bank, candidate.memories, {
+				excluded: excludedNativeEvidence(
+					tx,
+					bank,
+					ctx.row.actionId ?? undefined,
+				),
+				// Putting an edit back changes nothing: what was shown stays so.
+				changedSourceIds: edit.restorePrevious ? undefined : sourceIds,
+			}),
+		};
+	});
 	const originalFacts = [
 		...new Map(
 			[...replays.flatMap((r) => r.originals), ...candidate.originalFacts].map(
@@ -212,7 +223,6 @@ async function checkCandidate(
 			.filter((m) => m.fact_type !== "observation")
 			.map((m) => [m.id, m.text]),
 	);
-	const prepared = prepareNativeSnapshot(memories);
 	const changedRows = new Set<string>();
 	const observations = memories.flatMap((row) => {
 		if (row.fact_type !== "observation") return [];
@@ -2080,59 +2090,63 @@ function liveRemovalFamily(
 	return [...family].sort();
 }
 
-/** Only send a changed, known curated family when the incoming assertion actually backs its candidate. */
+/**
+ * Checks what one arriving chat or note would change of the memories the
+ * person edited, before anything is written. Only observations holding one of
+ * its own facts are checked, so it is refused for nothing else:
+ *
+ * - one that is newer than the edits it touches may change them, if its own
+ *   words support that;
+ * - one said before an edit it touches may add to it, never overrule it;
+ * - an edit Hindsight no longer cites may have been replaced by a newer
+ *   arrival. When the check does not find that, the edit is kept as it is and
+ *   the arrival is judged on what it touches alone.
+ */
 export async function verifyNewAssertionCuration(
 	ctx: Context,
 	sourceId: string,
 	memories: NativeMemory[],
 	prepared: Map<string, string>,
 	modelOverride?: CurationModel,
-) {
-	const { changes, source, bank } = db.transaction((tx) => {
+): Promise<
+	(NewAssertionReview & { assertCurrent: (tx: Tx) => void }) | undefined
+> {
+	const { arriving, uncited, lost, source, bank } = db.transaction((tx) => {
 		const bank = actionFence(tx, ctx);
+		const view = withAcceptedEdits(tx, bank, memories, { prepared });
 		return {
 			bank,
-			changes: curatedObservationChanges(
-				tx,
-				bank,
-				memories,
-				prepared,
-				sourceId,
-			),
+			arriving: curatedObservationChanges(tx, bank, view, new Set([sourceId])),
+			uncited: view.uncited,
+			lost: view.lost,
 			source: sourcesFor(bank.id, [sourceId])[0],
 		};
 	});
-	if (!changes.length) return undefined;
 	const assertedAt = source?.explicitEditAt ?? source?.assertedAt;
+	const newerThan = ({ editedAt }: AcceptedEditRow) =>
+		!!assertedAt && assertedAt.getTime() > editedAt;
+	const late = arriving.filter((change) => change.late);
+	const current = arriving.filter((change) => !change.late);
+	const touching = current.filter(({ previous }) => previous.length);
+	// Only something this arrival says can have replaced an edit.
+	const replaced = current.length ? uncited.filter(newerThan) : [];
+	if (!late.length && !touching.length && !replaced.length && !lost.length)
+		return undefined;
 	if (
 		!source ||
 		!assertedAt ||
-		changes.some(
-			({ facts, previous }) =>
-				!facts.some((fact) => fact.document_id === source.id) ||
-				previous.some(({ row }) => assertedAt <= row.updatedAt),
-		)
+		// An edit's facts are gone from Hindsight or changed there: only a newer
+		// arrival that replaced them explains it.
+		(lost.length && !(current.length && lost.every(newerThan)))
 	)
 		throw new NativeMemoryError("memory_candidate_curation_drift", true);
-	const previous = [...new Set(changes.flatMap((change) => change.previous))];
-	const facts = new Map(
-		changes
-			.flatMap((change) => change.facts)
-			.map(({ id, text, document_id }) => [
-				id,
-				{ id, text, sourceId: document_id },
-			]),
-	);
-	const comparedIds = new Set([
-		...previous.flatMap(({ facts }) => facts.map(({ id }) => id)),
-		...facts.keys(),
-	]);
 	const verifiedSources = new Set([sourceId]);
+	const compared = new Set<string>();
 	const assertCurrent = (tx: Tx) => {
-		const current = actionFence(tx, ctx);
-		const live = sourcesFor(current.id, [sourceId])[0];
+		const active = actionFence(tx, ctx);
+		const live = sourcesFor(active.id, [sourceId])[0];
 		if (
-			current.revision !== bank.revision ||
+			active.revision !== bank.revision ||
 			!live ||
 			live.userId !== ctx.row.userId ||
 			live.epoch !== ctx.row.epoch ||
@@ -2145,49 +2159,97 @@ export async function verifyNewAssertionCuration(
 				: live.eventId !== `manual:${ctx.row.actionId}`)
 		)
 			throw new NativeMemoryError("memory_candidate_curation_drift", true);
-		assertComparisonSourcesCurrent(
-			tx,
-			ctx,
-			current,
-			comparedIds,
-			verifiedSources,
-		);
+		assertComparisonSourcesCurrent(tx, ctx, active, compared, verifiedSources);
 	};
 	const model = guardedModel(ctx, modelOverride, assertCurrent);
-	await checkMemoryEdit(
-		{
-			before: "",
-			after: "",
-			intent: { forget: [], replace: [], preserve: [] },
-			newAssertion: {
-				sourceId,
-				text: source.text,
-				assertedAt: assertedAt.toISOString(),
+	const proofs = new Set<string>();
+	const check = async (changes: CuratedChange[], older = false) => {
+		if (!changes.length) return;
+		const previous = [
+			...new Map(
+				changes
+					.flatMap((change) => change.previous)
+					.map((edit) => [edit.row.id, edit]),
+			).values(),
+		];
+		const facts = new Map(
+			changes
+				.flatMap((change) => change.facts)
+				.map(({ id, text, document_id }) => [
+					id,
+					{ id, text, sourceId: document_id },
+				]),
+		);
+		for (const { facts } of previous)
+			for (const { id } of facts) compared.add(id);
+		for (const id of facts.keys()) compared.add(id);
+		const assertion = {
+			sourceId,
+			text: source.text,
+			assertedAt: assertedAt.toISOString(),
+		};
+		await checkMemoryEdit(
+			{
+				before: "",
+				after: "",
+				intent: { forget: [], replace: [], preserve: [] },
+				...(older
+					? { olderAssertion: assertion }
+					: { newAssertion: assertion }),
+				originalFacts: [
+					...new Map(
+						previous
+							.flatMap(({ facts }) => facts)
+							.map(({ id, text }) => [id, { id, text }]),
+					).values(),
+				],
+				proposedFacts: [...facts.values()],
+				observations: changes.map(({ observation, text }) => ({
+					id: observation.id,
+					text,
+					sourceFactIds: observation.source_memory_ids,
+				})),
+				previousObservations: previous.map(({ row, facts, editedAt }) => ({
+					id: row.nativeId,
+					text: row.text,
+					sourceFactIds: facts.map(({ id }) => id),
+					...(older ? { savedAt: new Date(editedAt).toISOString() } : {}),
+				})),
 			},
-			originalFacts: [
-				...new Map(
-					previous
-						.flatMap(({ facts }) => facts)
-						.map(({ id, text }) => [id, { id, text }]),
-				).values(),
-			],
-			proposedFacts: [...facts.values()],
-			observations: changes.map(({ observation, text }) => ({
-				id: observation.id,
-				text,
-				sourceFactIds: observation.source_memory_ids,
-			})),
-			previousObservations: previous.map(({ row, facts }) => ({
-				id: row.nativeId,
-				text: row.text,
-				sourceFactIds: facts.map(({ id }) => id),
-			})),
-		},
-		model,
-	);
+			model,
+		);
+	};
+	await check(late, true);
+	let superseded: AcceptedEditRow[] = [];
+	const absent = [...lost, ...replaced];
+	if (absent.length) {
+		try {
+			await check(
+				current.map((change) => ({
+					...change,
+					previous: [...change.previous, ...absent],
+				})),
+			);
+			superseded = absent;
+		} catch (error) {
+			// The arrival did not replace them. What Hindsight still holds stays
+			// shown, and only what the arrival touches can refuse it.
+			if (
+				lost.length ||
+				!(error instanceof NativeMemoryError) ||
+				(error.code !== "memory_dependency_check_rejected" &&
+					error.code !== "memory_edit_too_large")
+			)
+				throw error;
+		}
+	}
+	if (!superseded.length) await check(touching);
+	for (const change of [...late, ...touching])
+		proofs.add(curatedChangeProof(bank.generation, change));
 	return {
 		sourceId,
-		proofs: new Set(changes.map(({ proof }) => proof)),
+		proofs,
+		superseded: new Set(superseded.map(({ row }) => row.id)),
 		assertCurrent,
 	};
 }

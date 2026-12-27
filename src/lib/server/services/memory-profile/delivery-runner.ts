@@ -1352,7 +1352,7 @@ export async function runMemoryDelivery(
 			replayed.checks.some((check) => !check.meaningCheck) ||
 			repair.replays.length > 0;
 		const verifiedCuratedDiff =
-			verifiedCuratedChanges || unchanged || nothingLearned
+			verifiedCuratedChanges || nothingLearned
 				? undefined
 				: await verifyNewAssertionCuration(ctx, source.id, memories, prepared);
 		step = "publish";
