@@ -12,6 +12,7 @@ import * as art from "./artifact-tours-helpers";
 import { seedConversationWithContext } from "./context-ring-helpers";
 import { e2eBaseUrl, e2eSlot } from "./e2e-env";
 import * as helpers from "./helpers";
+import { plantMemoryAccount, removeMemoryAccounts } from "./memory-helpers";
 import { cells, checkState } from "./visual-battery/check";
 import { seedDemoWorkspace } from "./visual-battery/demo-workspace";
 import { attachBattery } from "./visual-battery/probes.mjs";
@@ -337,6 +338,7 @@ for (const { width, height, language, theme } of cells) {
 						"limits",
 						"skills",
 						"advanced",
+						"memory",
 						"diagnostics",
 						"users",
 						"campaigns",
@@ -361,7 +363,26 @@ for (const { width, height, language, theme } of cells) {
 								await expect(
 									id("mineru-status-card").getByRole("button"),
 								).toBeEnabled();
+							if (name === "memory") await ready(id("memory-accounts"));
 						});
+					}
+					// An account in trouble and its dialog, away again before the next state.
+					const troubled = plantMemoryAccount(
+						language === "hu" ? "Olvasó Próba" : "Trial Reader",
+						["learned", "blocking", "waiting", "withdrawn"],
+					);
+					try {
+						await snap("admin-memory-account", async () => {
+							await goto("/admin#memory");
+							await click(
+								page.locator(
+									`[data-testid="memory-account-row"][data-user-id="${troubled.userId}"] button`,
+								),
+							);
+							await ready(id("memory-problems"));
+						});
+					} finally {
+						removeMemoryAccounts([troubled.userId]);
 					}
 					await snap("admin-provider-editor", async () => {
 						await goto("/admin");
