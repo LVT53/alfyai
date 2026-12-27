@@ -3679,13 +3679,13 @@ describe("Streaming Normal Chat Model Run", () => {
 				},
 				{
 					type: "tool_call",
-					callId: "call_compat_0",
+					callId: expect.stringMatching(/^call_compat_/),
 					toolName: "produce_file",
 					input: { title: "MiMo report" },
 				},
 				{
 					type: "tool_result",
-					callId: "call_compat_0",
+					callId: expect.stringMatching(/^call_compat_/),
 					toolName: "produce_file",
 					output: {
 						jobId: "job-xiaomi-mimo",
@@ -3738,13 +3738,13 @@ describe("Streaming Normal Chat Model Run", () => {
 			expectedEvents: [
 				{
 					type: "tool_call",
-					callId: "call_compat_0",
+					callId: expect.stringMatching(/^call_compat_/),
 					toolName: "memory_context",
 					input: {},
 				},
 				{
 					type: "tool_result",
-					callId: "call_compat_0",
+					callId: expect.stringMatching(/^call_compat_/),
 					toolName: "memory_context",
 					output: {
 						memories: [],
@@ -3792,6 +3792,10 @@ describe("Streaming Normal Chat Model Run", () => {
 
 			expect(events).toHaveLength(expected.length);
 			expect(events).toMatchObject(expected);
+			// A call and its result carry the same id.
+			expect(
+				new Set(events.flatMap((e) => ("callId" in e ? [e.callId] : []))).size,
+			).toBeLessThanOrEqual(1);
 			expect(events.map((event) => event.type)).toEqual(
 				expected.map((event) => event.type),
 			);
@@ -3821,16 +3825,18 @@ describe("Streaming Normal Chat Model Run", () => {
 			maxRetries: 0,
 		});
 
+		const callId = (events[0] as { callId: string }).callId;
+		expect(callId).toMatch(/^call_compat_./);
 		expect(events).toMatchObject([
 			{
 				type: "tool_call",
-				callId: "call_compat_0",
+				callId,
 				toolName: "memory_context",
 				input: {},
 			},
 			{
 				type: "tool_error",
-				callId: "call_compat_0",
+				callId,
 				toolName: "memory_context",
 				error: "memory unavailable",
 			},
@@ -3878,20 +3884,24 @@ describe("Streaming Normal Chat Model Run", () => {
 			type: "reasoning_delta",
 			text: "Need a file-producing tool. ",
 		});
+		const callId = (
+			events.find((event) => event.type === "tool_call") as { callId: string }
+		).callId;
+		expect(callId).toMatch(/^call_compat_./);
 		expect(events).toContainEqual({
 			type: "tool_call",
-			callId: "call_compat_0",
+			callId,
 			toolName: "produce_file",
 			input: { title: "MiMo report" },
 		});
 		expect(events).toContainEqual({
 			type: "tool_result",
-			callId: "call_compat_0",
+			callId,
 			toolName: "produce_file",
 			output: {
 				jobId: "job-mimo",
 				title: "MiMo report",
-				toolCallId: "call_compat_0",
+				toolCallId: callId,
 			},
 		});
 		expect(events).toContainEqual({
@@ -3900,9 +3910,14 @@ describe("Streaming Normal Chat Model Run", () => {
 		});
 		expect(toolExecute).toHaveBeenCalledWith(
 			{ title: "MiMo report" },
-			expect.objectContaining({ toolCallId: "call_compat_0" }),
+			expect.objectContaining({ toolCallId: callId }),
 		);
 		expect(fetch).toHaveBeenCalledTimes(2);
+		expect(
+			JSON.parse(String(fetch.mock.calls[1][1]?.body)).messages,
+		).toContainEqual(
+			expect.objectContaining({ role: "tool", tool_call_id: callId }),
+		);
 	});
 
 	it("does not request streaming usage when usage reporting is unsupported", async () => {
