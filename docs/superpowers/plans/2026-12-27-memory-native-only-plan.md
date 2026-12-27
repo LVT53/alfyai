@@ -496,3 +496,4 @@ A fresh agent that had not written any of this read the plan against the deploye
 | P0 | Its database holds 19 tenant schemas from earlier tests | Left alone; staging gets new ones |
 | P0 | The server's root disk is 91 % full (20 GB free) | Check before each deploy and backup |
 | T2, overruled value | Two holes, both with the way-out author: the comparison looks only at the version just before, and an action that relearns an older message asks nobody | Same fix, both paths |
+| T2, wide runs 10000-13999 | 4000 fresh histories under the new display rule: nothing taken away came back and nothing wanted was lost by the rule. 7 failures from one bug, fixed (609f65ff7); 4 Removes or Edits that never finish: 10734, 10557, 12618, 13808 | The four must pass on the joined code |
