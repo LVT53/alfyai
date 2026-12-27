@@ -232,6 +232,9 @@ describe("an account's lane", () => {
 		const since = () => laneRow(f, h.userId)?.updatedAt.getTime() ?? 0;
 		const now = () => Math.floor(Date.now() / 1000) * 1000;
 		const made = since();
+		// Rows keep whole seconds, and a tick writes a few milliseconds before `now`
+		// is read: both must fall into the same second, so the clock is put mid-second.
+		vi.setSystemTime(Math.ceil(Date.now() / 1000) * 1000 + 500);
 		for (let n = 0; n < 8; n++) await tick();
 		expect(since()).toBe(made);
 
