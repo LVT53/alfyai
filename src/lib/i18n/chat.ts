@@ -91,6 +91,11 @@ const chatDict = {
 		"chat.degradedBanner.tool.document_extraction": "reading documents",
 		"chat.degradedBanner.tool.other": "another tool",
 		"chat.degradedBanner.tool.research_web": "web research",
+		"chat.memoryBand.title":
+			"Memory needs attention for {count} {count, plural, one {account} other {accounts}}",
+		"chat.memoryBand.description":
+			"Something could not be learned, changed or deleted.",
+		"chat.memoryBand.link": "Open Memory",
 		"chat.edit": "Edit",
 		// The turn's gate is asked before an edit deletes anything; when that
 		// check cannot be made the edit stays as it was (page `handleEdit`).
@@ -1409,6 +1414,10 @@ const chatDict = {
 		"chat.degradedBanner.tool.document_extraction": "dokumentumok olvasása",
 		"chat.degradedBanner.tool.other": "egyéb eszköz",
 		"chat.degradedBanner.tool.research_web": "webes kutatás",
+		"chat.memoryBand.title": "{count} fiók memóriája figyelmet igényel",
+		"chat.memoryBand.description":
+			"Valamit nem sikerült megjegyezni, módosítani vagy törölni.",
+		"chat.memoryBand.link": "Memória megnyitása",
 		"chat.edit": "Szerkesztés",
 		"chat.editCheckFailed":
 			"Nem sikerült ellenőrizni a szerkesztést. Nem változott semmi, próbáld újra.",
