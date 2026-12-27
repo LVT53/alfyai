@@ -6,17 +6,7 @@ type StreamNormalizerState = {
 	sawFinish?: boolean;
 	sawToolCall?: boolean;
 	sawFailure?: boolean;
-	toolCalls: Map<string, ToolCallStreamState>;
 };
-
-type ToolCallStreamState = {
-	id: string;
-	name?: string;
-	emitted: boolean;
-	pendingArguments: string;
-};
-
-const OMIT_SERVER_SENT_EVENT = Symbol("omit-server-sent-event");
 
 export function createOpenAICompatibleStreamNormalizingFetch(
 	baseFetch: typeof fetch = fetch,
@@ -32,7 +22,6 @@ export function createOpenAICompatibleStreamNormalizingFetch(
 
 		const state: StreamNormalizerState = {
 			toolCallIds: new Map(),
-			toolCalls: new Map(),
 		};
 		const normalizedBody = normalizeOpenAICompatibleEventStream(
 			response.body,
@@ -231,9 +220,6 @@ function normalizeServerSentEvent(
 		state,
 		createSyntheticId,
 	);
-	if (normalized === OMIT_SERVER_SENT_EVENT) {
-		return "";
-	}
 	if (normalized === parsed) return rawEvent;
 
 	lines[dataLineIndex] = `data: ${JSON.stringify(normalized)}`;
@@ -245,19 +231,18 @@ function normalizeChatCompletionChunk(
 	state: StreamNormalizerState,
 	createSyntheticId: SyntheticToolCallIdFactory,
 ): unknown {
-	const normalizedToolCalls = normalizeChatCompletionChunkToolCalls(
-		value,
-		state,
-		createSyntheticId,
-	);
-	if (normalizedToolCalls === OMIT_SERVER_SENT_EVENT) {
-		return OMIT_SERVER_SENT_EVENT;
-	}
 	return normalizeChatCompletionUsage(
-		normalizeChatCompletionChunkChoiceUsage(normalizedToolCalls),
+		normalizeChatCompletionChunkChoiceUsage(
+			normalizeChatCompletionChunkToolCalls(value, state, createSyntheticId),
+		),
 	);
 }
 
+/**
+ * The SDK correlates and buffers a call's deltas itself. It rejects an id that is
+ * not a string and a delta without `function`, and a blank name that comes before
+ * the real one makes it lose the arguments sent with it.
+ */
 function normalizeChatCompletionChunkToolCalls(
 	value: unknown,
 	state: StreamNormalizerState,
@@ -266,96 +251,51 @@ function normalizeChatCompletionChunkToolCalls(
 	if (!isRecord(value) || !Array.isArray(value.choices)) return value;
 
 	let changed = false;
-	const choices = value.choices.flatMap((choice, choicePosition) => {
-		if (!isRecord(choice) || !isRecord(choice.delta)) return [choice];
+	const choices = value.choices.map((choice, choicePosition) => {
+		if (!isRecord(choice) || !isRecord(choice.delta)) return choice;
 		const toolCalls = choice.delta.tool_calls;
-		if (!Array.isArray(toolCalls)) return [choice];
+		if (!Array.isArray(toolCalls)) return choice;
 
 		const choiceIndex = idPart(choice.index, choicePosition);
 		let choiceChanged = false;
-		const normalizedToolCalls = toolCalls.flatMap(
-			(toolCall, toolCallPosition) => {
-				if (!isRecord(toolCall)) return [toolCall];
-				const toolCallIndex = idPart(toolCall.index, toolCallPosition);
-				const stateKey = `${choiceIndex}:${toolCallIndex}`;
-				const syntheticId = normalizeToolCallId(
-					toolCall,
-					state,
-					stateKey,
-					createSyntheticId,
-				);
-				const toolCallState = getToolCallState(state, stateKey, syntheticId);
-				const functionDelta = isRecord(toolCall.function)
-					? toolCall.function
-					: undefined;
-				const name =
-					typeof functionDelta?.name === "string" &&
-					functionDelta.name.length > 0
-						? functionDelta.name
-						: undefined;
-				const argumentsDelta =
-					typeof functionDelta?.arguments === "string"
-						? functionDelta.arguments
-						: undefined;
+		const normalizedToolCalls = toolCalls.map((toolCall, toolCallPosition) => {
+			if (!isRecord(toolCall)) return toolCall;
+			const id = normalizeToolCallId(
+				toolCall,
+				state,
+				`${choiceIndex}:${idPart(toolCall.index, toolCallPosition)}`,
+				createSyntheticId,
+			);
+			const functionDelta = toolCall.function ?? {};
+			const blankName =
+				isRecord(functionDelta) &&
+				typeof functionDelta.name === "string" &&
+				functionDelta.name.trim() === "";
+			if (
+				id === toolCall.id &&
+				functionDelta === toolCall.function &&
+				!blankName
+			) {
+				return toolCall;
+			}
 
-				if (name) toolCallState.name = name;
-				if (!toolCallState.name) {
-					if (argumentsDelta != null) {
-						toolCallState.pendingArguments += argumentsDelta;
-					}
-					changed = true;
-					choiceChanged = true;
-					return [];
-				}
+			choiceChanged = true;
+			return {
+				...toolCall,
+				id,
+				function: blankName ? { ...functionDelta, name: null } : functionDelta,
+			};
+		});
 
-				if (!toolCallState.emitted) {
-					const argumentsText =
-						toolCallState.pendingArguments + (argumentsDelta ?? "");
-					toolCallState.pendingArguments = "";
-					toolCallState.emitted = true;
-					changed = true;
-					choiceChanged = true;
-					return [
-						{
-							...toolCall,
-							id: toolCallState.id,
-							function: {
-								...functionDelta,
-								name: toolCallState.name,
-								arguments: argumentsText,
-							},
-						},
-					];
-				}
-
-				if (toolCall.id === toolCallState.id) return [toolCall];
-				changed = true;
-				choiceChanged = true;
-				return [{ ...toolCall, id: toolCallState.id }];
-			},
-		);
-
-		if (!choiceChanged) return [choice];
-		if (
-			normalizedToolCalls.length === 0 &&
-			Object.keys(choice.delta).length === 1
-		) {
-			return [];
-		}
-		return [
-			{
-				...choice,
-				delta: {
-					...choice.delta,
-					tool_calls: normalizedToolCalls,
-				},
-			},
-		];
+		if (!choiceChanged) return choice;
+		changed = true;
+		return {
+			...choice,
+			delta: { ...choice.delta, tool_calls: normalizedToolCalls },
+		};
 	});
 
-	if (!changed) return value;
-	if (choices.length === 0) return OMIT_SERVER_SENT_EVENT;
-	return { ...value, choices };
+	return changed ? { ...value, choices } : value;
 }
 
 function normalizeChatCompletionChunkChoiceUsage(value: unknown): unknown {
@@ -432,26 +372,6 @@ function normalizeToolCallId(
 		state.toolCallIds.set(stateKey, syntheticId);
 	}
 	return syntheticId;
-}
-
-function getToolCallState(
-	state: StreamNormalizerState,
-	stateKey: string,
-	id: string,
-): ToolCallStreamState {
-	const existing = state.toolCalls.get(stateKey);
-	if (existing) {
-		existing.id = id;
-		return existing;
-	}
-
-	const created: ToolCallStreamState = {
-		id,
-		emitted: false,
-		pendingArguments: "",
-	};
-	state.toolCalls.set(stateKey, created);
-	return created;
 }
 
 function formatSyntheticServerSentEvents(

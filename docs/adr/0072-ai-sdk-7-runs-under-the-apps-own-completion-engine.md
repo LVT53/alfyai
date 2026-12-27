@@ -50,4 +50,4 @@ The app ran on `ai` 6.0.193. There is no 8.x, so 7.1 is the newest line, and mov
 - Several calls made in one message all start when the message ends.
 - Rolling back is redeploying the previous release: there is no database migration, and pause snapshots resume both ways.
 - A new SDK release is a deliberate change: all four pins together, with `tests/integration/ai-sdk-boundary*.test.ts` showing what differs.
-- The provider workarounds that v7 may make unnecessary (parts of the stream normalizer, the MiMo reasoning replay) stay until each removal has its own evidence.
+- The provider workarounds that v7 may make unnecessary stay until each removal has its own evidence. The stream normalizer no longer holds back a call until its name arrives, nor adds `{}` to a call without arguments: the SDK does both. It still replaces an id that is not a string, gives `call_compat_N` to a call without an id, fills in a missing `function` and drops a blank name. Given up: a call with no `index` whose arguments come before its name now fails the attempt, and so does a call that never gets a name. The MiMo reasoning replay is still there.
