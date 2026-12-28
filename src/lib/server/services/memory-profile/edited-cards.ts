@@ -26,7 +26,7 @@
 // An Edit ends once and for good: by the person's next Edit of the entry, by
 // their Remove of it, or when newer chats replaced all of it.
 
-import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import {
 	memoryActions,
 	memoryBanks,
@@ -736,11 +736,13 @@ export function editFacts(intent: ActionIntentRecord): {
  * The facts a standing Edit of the bank has for its own, by their recorded ids,
  * and not taken away since. What is left out because an observation joined it
  * with something the person took away never takes these along: no observation
- * that holds one is shown, only the person's words.
+ * that holds one is shown, only the person's words. `pendingId` is the Edit
+ * being judged and published now, which is to stand as well.
  */
 export function factsOfStandingEdits(
 	tx: Tx,
 	bank: Pick<Bank, "id" | "userId" | "epoch">,
+	pendingId?: string,
 ): ReadonlySet<string> {
 	const own = new Set(
 		tx
@@ -752,7 +754,10 @@ export function factsOfStandingEdits(
 					eq(memoryActions.bankId, bank.id),
 					eq(memoryActions.epoch, bank.epoch),
 					eq(memoryActions.kind, "edit"),
-					sql`json_extract(${memoryActions.intentJson}, '$.outcome') = 'accepted'`,
+					or(
+						sql`json_extract(${memoryActions.intentJson}, '$.outcome') = 'accepted'`,
+						pendingId ? eq(memoryActions.id, pendingId) : undefined,
+					),
 					sql`json_extract(${memoryActions.intentJson}, '$.ended') is null`,
 				),
 			)
