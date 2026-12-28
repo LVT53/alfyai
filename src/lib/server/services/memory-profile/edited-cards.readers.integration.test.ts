@@ -306,3 +306,56 @@ it("reads a message's edited memory in the person's words, also after the messag
 	);
 	expect(thatSay(read, "green boat")).toEqual(["details"]);
 });
+
+it("asks about a changed message without what an Edit said of a deleted chat", async () => {
+	const { f, write } = await editedMemoryChat(h);
+	await write("harp", "Owns a harp");
+	await f.drain();
+	await f.say("boat", "The boat is zebrine", LATE, () => {
+		f.hindsight.observations = f.hindsight.observations.filter(
+			({ id }) => id !== "o-harp",
+		);
+		f.hindsight.observations.push({
+			id: "o-both",
+			text: "Owns a harp. The boat is zebrine",
+			facts: ["harp", "boat"],
+		});
+	});
+	const text = "Owns a harp. The boat is zebrine. Plays a drum";
+	const payloads: Array<Record<string, unknown>> = [];
+	f.model.mockImplementation(async (_prompt, input) => {
+		const payload = input as Record<string, unknown>;
+		payloads.push(payload);
+		if ("still_remembered" in payload)
+			return { repeated_fact_ids: [], unclear: false };
+		if (!("edit_plan" in payload))
+			return {
+				forget: [],
+				replace: [payload.user_saved_after === text ? "drum" : "lute"],
+				preserve: [],
+				fully_said: ((payload.entry_facts ?? []) as Array<{ id: string }>).map(
+					({ id }) => id,
+				),
+				not_said: [],
+			};
+		if ("proposed_facts" in payload || "displayed_observations" in payload)
+			return valid;
+		return { facts: payload.facts };
+	});
+	f.hindsight.takes = () => "Plays a drum";
+	expect(await f.act({ kind: "edit", rowId: "o-both", text })).toMatchObject({
+		status: "applied",
+	});
+	expect(f.shown()).toContain(text);
+	const boat = [...f.hindsight.facts.values()].find(({ text }) =>
+		text.includes("zebrine"),
+	);
+	await f.forget(boat?.document ?? "");
+	expect(f.shown().join()).not.toContain("zebrine");
+	payloads.length = 0;
+	await write("lute", "Owns a harp. Owns a lute", "harp");
+	await f.drain();
+	expect(payloads.some((payload) => "still_remembered" in payload)).toBe(true);
+	expect(JSON.stringify(payloads)).not.toContain("zebrine");
+	expect(JSON.stringify(payloads)).toContain("Plays a drum");
+});

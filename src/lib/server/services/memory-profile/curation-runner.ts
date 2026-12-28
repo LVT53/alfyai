@@ -66,6 +66,7 @@ import {
 	type ShownRow,
 	shownRows,
 	withReplaced,
+	wordsOfEdits,
 } from "./edited-cards";
 import { RESEND_STANDS_ALONE, recordRefusedSourceEdit } from "./edited-resend";
 import {
@@ -3185,10 +3186,14 @@ export async function leaveOutTakenAway(
 					!takenHashes.has(memoryTextHash(fact.text)),
 			)
 			.map(factWords),
-		...changes.flatMap(({ action, intent }) =>
-			action.kind === "edit" && !intent.ended && action.text
-				? [action.text]
-				: [],
+		...db.transaction((tx) =>
+			wordsOfEdits(
+				tx,
+				source.bankId,
+				changes.filter(
+					({ action, intent }) => action.kind === "edit" && !intent.ended,
+				),
+			),
 		),
 	];
 	const known = new Set(kept);

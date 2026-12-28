@@ -29,7 +29,7 @@
 import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import {
 	memoryActions,
-	type memoryBanks,
+	memoryBanks,
 	type memoryPublishedRows,
 	memoryRevocations,
 	memorySourceRevisions,
@@ -1211,6 +1211,40 @@ export function endEditsOf(
 	for (const card of editedCards(tx, bank, accepted))
 		if (!card.ended && restsOn(card, factIds))
 			recordOnEdit(tx, card.action.id, { ended: "remove" });
+}
+
+/**
+ * What these Edits still say, for a question to the judge. The text a person
+ * saved can repeat a chat they deleted since, which is told no one: then it is
+ * the words of the Edit's own facts that stand, as on the page. So it is for an
+ * Edit without a card too (`entryFactIds`), since nobody can tell.
+ */
+export function wordsOfEdits(
+	tx: Tx,
+	bankId: string,
+	edits: Array<{ action: Action; intent: ActionIntentRecord }>,
+): string[] {
+	const bank = tx
+		.select()
+		.from(memoryBanks)
+		.where(eq(memoryBanks.id, bankId))
+		.get();
+	if (!bank || !edits.length) return [];
+	const accepted = acceptedFacts(tx, bank, new Map(), new Set());
+	const cards = new Map(
+		editedCards(tx, bank, accepted).map((card) => [card.action.id, card]),
+	);
+	return edits.flatMap(({ action, intent }) => {
+		const card = cards.get(action.id);
+		if (card) return card.words ? [card.words] : [];
+		const before = new Map(intent.facts.map(({ id, text }) => [id, text]));
+		return [...(intent.nativeFacts ?? []), ...(intent.proposal ?? [])].flatMap(
+			({ id, text }) => {
+				const fact = accepted.get(id);
+				return fact && before.get(id) !== text ? [factWords(fact)] : [];
+			},
+		);
+	});
 }
 
 /**
