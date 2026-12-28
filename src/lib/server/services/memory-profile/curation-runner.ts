@@ -13,7 +13,11 @@ import {
 	users,
 } from "$lib/server/db/schema";
 import type { JobRunContext, Tx } from "../jobs/types";
-import { type AcknowledgedFact, factWords } from "./accepted-facts";
+import {
+	type AcknowledgedFact,
+	entryOfAction,
+	factWords,
+} from "./accepted-facts";
 import {
 	acceptedView,
 	type EditVerdicts,
@@ -1694,7 +1698,7 @@ async function executeMemoryAction(
 			const held = new Set((await client.list()).map(({ id }) => id));
 			intent = {
 				...intent,
-				entryFactIds: intent.entryFactIds ?? entryBeforeUpgrade(action),
+				entryFactIds: entryOfAction(db, action, intent),
 				lostFactIds: intent.facts
 					.filter(({ id }) => !held.has(id))
 					.map(({ id }) => id),
@@ -2202,19 +2206,6 @@ async function executeMemoryAction(
 				.run();
 		},
 	});
-}
-
-/** The entry an action submitted by the live release was made on, which recorded only its row. */
-function entryBeforeUpgrade(action: typeof memoryActions.$inferSelect) {
-	const row = publishedRowsForGeneration(
-		db,
-		action.bankId,
-		action.epoch,
-		action.generation ?? "",
-	).find(({ nativeId }) => nativeId === action.rowId);
-	return row
-		? readAcknowledgedFacts(row.sourceFingerprintsJson).map(({ id }) => id)
-		: undefined;
 }
 
 /** The plan of an Edit, and what the saved text says of what the entry held. */
