@@ -218,91 +218,103 @@ it.each([false, true])(
 	},
 );
 
-it.each([
-	{
-		relation: "preserved_or_generalized",
-		prior: ["original"],
-		accepted: false,
-	},
-	{ relation: "mixed", prior: ["original"], accepted: false },
-	{ relation: "new", prior: [], accepted: true },
-])(
-	"requires proven new assertions before accepting their new date ($relation)",
-	async ({ relation, prior, accepted }) => {
-		const original = {
-			id: "original",
-			text: "A felhasználó távcsöve alumíniumból készült.",
-			assertion_at: "2026-08-05T12:00:00.000Z",
-			native_mentioned_at: "2026-08-05T12:00:00+00:00",
-		};
-		const fresh = {
-			id: "fresh",
-			text: accepted
-				? "A felhasználónak van egy új fényképezőgépe."
-				: "A felhasználónak van egy távcsöve.",
-			assertion_at: "2026-08-07T12:00:00.000Z",
-			native_mentioned_at: "2026-08-07T12:00:00+00:00",
-		};
-		const proposal = {
-			facts: [{ id: "original", text: accepted ? original.text : "" }],
-		};
-		const model = vi
-			.fn<CurationModel>()
-			.mockResolvedValueOnce(proposal)
-			.mockResolvedValueOnce({
-				valid: true,
-				issues: [],
-				date_correspondence: [{ id: "fresh", relation, prior_fact_ids: prior }],
-			});
-		const result = applyMemoryEdit(
-			{
-				before: original.text,
-				after: accepted
-					? "Alumíniumból készült a távcsövem, és van egy új fényképezőgépem."
-					: "Van egy távcsövem.",
-				intent: { forget: [], replace: ["new detail"], preserve: [] },
-				facts: [original],
-				newFacts: [fresh],
-				verifyNewAssertionTiming: true,
-			},
-			model,
-		);
-		if (accepted) await expect(result).resolves.toEqual(proposal.facts);
-		else await expect(result).rejects.toThrow("memory_edit_rejected");
-		expect(model.mock.calls.at(1)?.[1]).toMatchObject({
-			original_facts: [original],
-			new_facts: [fresh],
-			proposed_facts: [{ ...original, text: proposal.facts[0].text }, fresh],
-		});
-		expect(model).toHaveBeenCalledTimes(2);
-	},
-);
-
-it("refuses a timing verdict for an ID outside the current staged facts", async () => {
+it("does not hold against a saved entry that it repeats what was known", async () => {
+	const original = {
+		id: "original",
+		text: "The user drinks coffee without sugar.",
+	};
+	const fresh = {
+		id: "fresh",
+		text: "The user drinks coffee with a little sugar.",
+	};
 	const model = vi
 		.fn<CurationModel>()
-		.mockResolvedValueOnce({ facts: [] })
-		.mockResolvedValueOnce({
-			valid: true,
-			issues: [],
-			date_correspondence: [
-				{ id: "different-fact", relation: "new", prior_fact_ids: [] },
-			],
-		});
+		.mockResolvedValueOnce({ facts: [{ id: "original", text: "" }] })
+		.mockResolvedValueOnce({ valid: true, issues: [] });
 	await expect(
 		applyMemoryEdit(
 			{
-				before: "",
-				after: "I own a canoe.",
-				intent: { forget: [], replace: ["I own a canoe"], preserve: [] },
-				facts: [],
-				newFacts: [{ id: "current", text: "I own a canoe." }],
-				verifyNewAssertionTiming: true,
+				before: original.text,
+				after: fresh.text,
+				intent: { forget: [], replace: ["without sugar"], preserve: [] },
+				facts: [original],
+				newFacts: [fresh],
+				savedByPerson: true,
 			},
 			model,
 		),
-	).rejects.toThrow("memory_edit_invalid");
+	).resolves.toEqual([{ id: "original", text: "" }]);
+	const [prompt, payload, schema] = model.mock.calls[1];
+	expect(prompt).not.toMatch(/Reject a pre-existing claim|date_correspondence/);
+	expect(prompt).toContain("no proposed fact may still state a detail");
+	expect(payload).toMatchObject({
+		original_facts: [original],
+		new_facts: [fresh],
+		proposed_facts: [{ id: "original", text: "" }, fresh],
+	});
+	expect(JSON.stringify(schema)).not.toContain("date_correspondence");
 });
+
+it.each([true, false])(
+	"tries a person's Edit twice more with what was found, a chat's change once (person: %s)",
+	async (savedByPerson) => {
+		const model = vi.fn<CurationModel>(async (_prompt, input) =>
+			"proposed_facts" in (input as object)
+				? { valid: false, issues: [{ id: "a", problem: "still says striped" }] }
+				: { facts: [{ id: "a", text: "striped umbrella" }] },
+		);
+		await expect(
+			applyMemoryEdit(
+				{
+					before: "striped umbrella",
+					after: "umbrella",
+					intent: { forget: ["striped"], replace: [], preserve: [] },
+					facts: [{ id: "a", text: "striped umbrella" }],
+					savedByPerson,
+				},
+				model,
+			),
+		).rejects.toThrow("memory_edit_rejected");
+		expect(model).toHaveBeenCalledTimes(savedByPerson ? 6 : 4);
+		expect(model.mock.calls.at(-2)?.[1]).toMatchObject({
+			repair_issues: [{ id: "a", problem: "still says striped" }],
+		});
+	},
+);
+
+it.each([true, false])(
+	"lets no old fact of a message take back what the person took away (taken from: %s)",
+	async (isTakenFrom) => {
+		const boat = { id: "boat", text: "User owns a wooden boat and a mast." };
+		const model = vi
+			.fn<CurationModel>()
+			.mockResolvedValueOnce({
+				facts: [{ id: "boat", text: "User owns a wooden boat and a drum." }],
+			})
+			.mockResolvedValueOnce({ valid: true, issues: [] });
+		const text = isTakenFrom
+			? boat.text
+			: "User owns a wooden boat and a drum.";
+		await expect(
+			applyMemoryEdit(
+				{
+					before: "I own a wooden boat with a mast, and a drum.",
+					after: "I own a drum, and a wooden boat with a mast.",
+					intent: { forget: [], replace: [], preserve: ["owns a drum"] },
+					facts: [boat],
+					newFacts: [],
+					message: { isTakenFrom },
+				},
+				model,
+			),
+		).resolves.toEqual([{ id: "boat", text }]);
+		// The review sees what is written, and no plan to keep the drum.
+		expect(model.mock.calls[1][1]).toMatchObject({
+			proposed_facts: [{ id: "boat", text }],
+			edit_plan: { preserve: isTakenFrom ? [] : ["owns a drum"] },
+		});
+	},
+);
 
 it("final dependency verification is check-only and rejects resurrected details without another repair", async () => {
 	const { checkMemoryEdit } = await import("./curation");

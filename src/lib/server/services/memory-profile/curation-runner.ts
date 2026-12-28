@@ -44,6 +44,7 @@ import {
 	type EditedFact,
 	planEntryEdit,
 	planMemoryEdit,
+	planMessageEdit,
 	repeatsTakenAway,
 	replacedSavedFacts,
 } from "./curation";
@@ -221,6 +222,7 @@ async function checkCandidate(
 		| "intent"
 		| "orderedEdits"
 		| "latestChatSourceId"
+		| "message"
 		| "sourceAssertions"
 		| "withdrawnSourceIds"
 		| "removalOnly"
@@ -1441,7 +1443,8 @@ function earlierOmissionFacts(
 	}));
 }
 
-function removeSharedSupportObservations(
+/** The page's other entries that rest on nothing but facts of the one a change is about. */
+function sharedSupportEntries(
 	tx: Tx,
 	action: typeof memoryActions.$inferSelect,
 	intent: ActionIntentRecord,
@@ -1466,7 +1469,7 @@ function removeSharedSupportObservations(
 		.from(memoryBanks)
 		.where(eq(memoryBanks.id, action.bankId))
 		.get();
-	// The entries as the person saw them, those of this Remove's facts too.
+	// The entries as the person saw them, those of these facts too.
 	const rows = bank
 		? shownRows(tx, bank, action.generation ?? "", {
 				withdrawn: intent.facts,
@@ -1581,8 +1584,8 @@ async function executeMemoryAction(
 			throw new NativeMemoryError("memory_edit_source_withdrawn", false);
 	};
 	const readSharedSupport = (tx: Tx) =>
-		action.kind === "remove" && !intent.proposal
-			? removeSharedSupportObservations(tx, action, intent)
+		action.kind !== "add" && !intent.proposal
+			? sharedSupportEntries(tx, action, intent)
 			: [];
 	const { bank, sharedSupportObservations } = db.transaction((tx) => {
 		checkSources(tx);
@@ -1599,7 +1602,6 @@ async function executeMemoryAction(
 	const model = guardedModel(ctx, modelOverride, (tx) => {
 		checkSources(tx);
 		if (
-			action.kind === "remove" &&
 			!intent.proposal &&
 			JSON.stringify(readSharedSupport(tx)) !==
 				JSON.stringify(sharedSupportObservations)
@@ -1706,7 +1708,12 @@ async function executeMemoryAction(
 			};
 			const planned =
 				action.kind === "edit"
-					? await planStatedEdit(intent, action.text ?? "", model)
+					? await planStatedEdit(
+							intent,
+							action.text ?? "",
+							model,
+							sharedSupportObservations,
+						)
 					: {
 							plan: await planMemoryEdit(
 								statedBefore(intent),
@@ -1864,9 +1871,7 @@ async function executeMemoryAction(
 				return {
 					id: f.id,
 					text: f.text,
-					...(newFacts?.length || earlierFacts.length
-						? timing(f.sourceId, live)
-						: {}),
+					...(earlierFacts.length ? timing(f.sourceId, live) : {}),
 				};
 			});
 			// What a Remove's native write may rebuild: every fact sharing a live
@@ -1890,10 +1895,10 @@ async function executeMemoryAction(
 								intent: requirePlan(intent),
 								facts,
 								removalOnly: intent.removalOnly,
-								newFacts,
+								newFacts: newFacts?.map(({ id, text }) => ({ id, text })),
 								earlierPreservedFacts: earlierFacts,
 								sharedSupportObservations,
-								verifyNewAssertionTiming: action.kind === "edit",
+								savedByPerson: action.kind === "edit",
 							},
 							model,
 						),
@@ -2214,6 +2219,7 @@ async function planStatedEdit(
 	intent: ActionIntentRecord,
 	text: string,
 	model: CurationModel,
+	otherEntries: EditedFact[],
 ): Promise<
 	Required<Pick<ActionIntentRecord, "plan">> &
 		Pick<ActionIntentRecord, "statedFacts">
@@ -2230,6 +2236,7 @@ async function planStatedEdit(
 		text,
 		entry,
 		model,
+		otherEntries,
 	);
 	// One whose very words stand there needs no answer.
 	const parts = new Set(
@@ -3365,6 +3372,7 @@ function rebuiltEditFacts(
 	if (!gone.length && !covered.some((fact) => fact.sourceId === replaces))
 		return {};
 	const isStatement = intent.addedSourceId === replaces;
+	const shared = gone.some((fact) => fact.shared) && { shared: true as const };
 	const again = isStatement
 		? added
 		: gone.some(({ id, text }) => before.get(id) !== text)
@@ -3385,7 +3393,7 @@ function rebuiltEditFacts(
 			...(again.length
 				? [
 						...own.filter((fact) => !gone.includes(fact)),
-						...again.map(({ id, text }) => ({ id, text, sourceId })),
+						...again.map(({ id, text }) => ({ id, text, sourceId, ...shared })),
 					]
 				: own),
 			...replaced,
@@ -3541,6 +3549,9 @@ export async function replaySourceCuration(
 							newFacts: verifyCorrectionDates ? undefined : newFacts,
 							removalOnly: intent.removalOnly,
 							verifyCorrectionDates,
+							...(action.kind === "source_edit" && {
+								message: { isTakenFrom: false },
+							}),
 						},
 						model,
 					));
@@ -3982,7 +3993,7 @@ export async function prepareSourceCuration(
 	if (!intent.plan) {
 		intent = {
 			...intent,
-			plan: await planMemoryEdit(predecessor.text, source.text, model),
+			plan: await planMessageEdit(predecessor.text, source.text, model),
 		};
 		await saveIntent(ctx, action.id, intent);
 	}
@@ -4001,17 +4012,20 @@ export async function prepareSourceCuration(
 		intent = {
 			...intent,
 			nativeFacts: newFacts,
-			proposal: await applyMemoryEdit(
-				{
-					before: predecessor.text,
-					after: source.text,
-					intent: requirePlan(intent),
-					facts,
-					newFacts,
-					protectedFacts,
-				},
-				model,
-			),
+			proposal: saysAllOf(source.text, predecessor.text, intent, newFacts)
+				? facts
+				: await applyMemoryEdit(
+						{
+							before: predecessor.text,
+							after: source.text,
+							intent: requirePlan(intent),
+							facts,
+							newFacts,
+							protectedFacts,
+							message: { isTakenFrom: wasTakenFrom(source) },
+						},
+						model,
+					),
 		};
 		await saveIntent(ctx, action.id, intent);
 	}
@@ -4084,6 +4098,42 @@ export async function prepareSourceCuration(
 					.run();
 		},
 	};
+}
+
+/**
+ * Whether a changed message can have changed no fact: it has every word of the
+ * one before in their order, Hindsight learned nothing new of it, and the plan names no change.
+ */
+function saysAllOf(
+	now: string,
+	before: string,
+	intent: ActionIntentRecord,
+	newFacts: EditedFact[],
+) {
+	const { forget, replace } = requirePlan(intent);
+	if (newFacts.length || forget.length || replace.length) return false;
+	const wordsOf = (text: string) =>
+		text
+			.normalize()
+			.toLowerCase()
+			.split(/[^\p{L}\p{N}]+/u)
+			.filter(Boolean);
+	const said = wordsOf(before);
+	let kept = 0;
+	for (const word of wordsOf(now)) if (word === said[kept]) kept++;
+	return kept === said.length;
+}
+
+/** Whether the person changed on the page what an earlier version of a message had said. */
+function wasTakenFrom(source: Source) {
+	return db.transaction(
+		(tx) =>
+			pageChangesOn(
+				tx,
+				{ id: source.bankId, epoch: source.epoch },
+				new Set([...memorySourcePredecessors(tx, source)].map(({ id }) => id)),
+			).length > 0,
+	);
 }
 
 /** What a question names an earlier Edit by (`askedWords`). */
@@ -4319,7 +4369,11 @@ export async function checkSourceDependencyCuration(
 		const plan =
 			recovered?.plan ??
 			saved.plan ??
-			(await planMemoryEdit(saved.before, prior.text ?? "", model));
+			(await (prior.kind === "source_edit" ? planMessageEdit : planMemoryEdit)(
+				saved.before,
+				prior.text ?? "",
+				model,
+			));
 		if (!saved.plan) await saveIntent(ctx, prior.id, { ...saved, plan });
 		const manualIds = [
 			...saved.sourceIds,
@@ -4417,6 +4471,7 @@ export async function checkSourceDependencyCuration(
 			after: source.text,
 			intent: requirePlan(intent),
 			latestChatSourceId: hasVerifiedCorrection ? source.id : undefined,
+			message: { isTakenFrom: wasTakenFrom(source) },
 		},
 		model,
 	);
