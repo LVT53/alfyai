@@ -124,6 +124,31 @@ it("operation lookup cannot expose another user's request", async () => {
 	);
 });
 
+/**
+ * Asked of every message learned again, outside the answers a test gives in
+ * turn: a fact repeats something taken away if an earlier wording of the message
+ * says it word for word and nothing still remembered does.
+ */
+function repeatsByItsWords(input: unknown) {
+	const { still_remembered, earlier_messages, proposed_facts } = input as {
+		still_remembered?: string[];
+		earlier_messages: string[];
+		proposed_facts: Array<{ id: string; text: string }>;
+	};
+	if (!still_remembered) return;
+	const says = (texts: string[], fact: string) =>
+		texts.some((text) => text.toLowerCase().includes(fact.toLowerCase()));
+	return {
+		repeated_fact_ids: proposed_facts
+			.filter(
+				({ text }) =>
+					says(earlier_messages, text) && !says(still_remembered, text),
+			)
+			.map(({ id }) => id),
+		unclear: false,
+	};
+}
+
 async function nativeFixture(
 	f: Awaited<ReturnType<typeof setup>>,
 	modelResults: unknown[],
@@ -141,8 +166,10 @@ async function nativeFixture(
 		if (!modelResults.length) throw Error("unexpected model call");
 		return modelResults.shift();
 	});
+	const judge = withDatedNativeFacts(model);
 	vi.spyOn(curation, "createCurationModel").mockReturnValue(
-		withDatedNativeFacts(model),
+		async (prompt, input, ...rest) =>
+			repeatsByItsWords(input) ?? judge(prompt, input, ...rest),
 	);
 	let facts = [
 		{
@@ -2597,8 +2624,9 @@ it.each([
 			.get();
 		const rows = readPublishedMemory(h.userId, f.bank.id);
 		if (repeated) {
-			expect(result?.errorCode).toBe("memory_dependency_check_rejected");
-			expect(rows.map((row) => row.text)).not.toContain("green kayak");
+			// The removed detail is left out, and the rest of the message learned.
+			expect(result?.status).toBe("succeeded");
+			expect(rows.map((row) => row.text)).toEqual(["sister bicycle"]);
 		} else {
 			expect(result?.status).toBe("succeeded");
 			expect(rows.map((row) => row.text).sort()).toEqual([

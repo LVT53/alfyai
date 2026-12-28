@@ -52,6 +52,7 @@ const CODES: Readonly<Record<MemoryProblemGroup, readonly string[]>> = {
 		"memory_no_facts",
 		"memory_no_observations",
 		"memory_operation_identity_missing",
+		"memory_relearned_fact_unasked",
 		"memory_unchanged_source_fact_missing",
 		"memory_unchanged_source_owner_mismatch",
 		"memory_unchanged_source_unverified",

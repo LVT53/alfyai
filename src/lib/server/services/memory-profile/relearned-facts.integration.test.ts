@@ -1,0 +1,244 @@
+import { eq } from "drizzle-orm";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { bootEngine, type EngineHarness } from "../jobs/testing/harness";
+import { type SteadyAccount, steadyAccount } from "./testing/steady-account";
+
+/** What may be accepted of a message that is learned again (`relearned-facts.ts`). */
+let h: EngineHarness;
+beforeEach(async () => {
+	h = await bootEngine("memory-relearned-facts");
+	vi.useFakeTimers({ toFake: ["Date"], now: Date.now() });
+});
+afterEach(() => {
+	vi.useRealTimers();
+	vi.doUnmock("./relearned-facts");
+	vi.restoreAllMocks();
+	h.cleanup();
+});
+
+const versionsOf = (c: SteadyAccount, messageId: string) =>
+	c.f.db
+		.select()
+		.from(c.f.s.memorySourceRevisions)
+		.where(eq(c.f.s.memorySourceRevisions.messageId, messageId))
+		.all();
+const inHindsight = (c: SteadyAccount) =>
+	[...c.f.hindsight.facts.values()].flatMap(({ text }) => c.valuesIn(text));
+it("does not go by an older version once the person removed all the newest said", async () => {
+	const c = await steadyAccount(h);
+	await c.send("first", ["mug", "bell"]);
+	await c.send("second", ["vase"]);
+	const native = c.f.fetcher.getMockImplementation();
+	// Hindsight words it anew the first time it is learned again.
+	let reworded = false;
+	c.f.fetcher.mockImplementation(async (url, init) => {
+		const response = (await native?.(url, init)) ?? new Response("{}");
+		if (
+			!reworded &&
+			init?.method === "POST" &&
+			String(url).endsWith("/memories")
+		)
+			for (const [id, fact] of c.f.hindsight.facts) {
+				if (fact.text !== "Owns a vase" || fact.document === secondId) continue;
+				reworded = true;
+				fact.text = "There is a vase among their things";
+				for (const row of c.f.hindsight.observations)
+					if (row.facts.includes(id)) row.text = fact.text;
+			}
+		return response;
+	});
+	const secondId = versionsOf(c, "second")[0].id;
+	await c.change("remove", "mug");
+	await c.wait();
+	expect(reworded).toBe(true);
+	expect(c.page()).toEqual(["bell", "vase"]);
+	await c.change("remove", "vase");
+	await c.wait();
+	expect(c.page()).toEqual(["bell"]);
+	const versions = versionsOf(c, "second").length;
+	await c.change("remove", "bell");
+	await c.wait();
+	expect(versionsOf(c, "second").length).toBeGreaterThan(versions);
+	expect(c.page()).toEqual([]);
+	expect(inHindsight(c)).not.toContain("vase");
+});
+
+describe("a message a page change rests on reaches acceptance", () => {
+	/** "lamp" was removed from the message, and a new version of it waits to be accepted. */
+	async function staged() {
+		const { memoryTextHash } = await import("./revisions");
+		const c = await steadyAccount(h);
+		await c.send("first", ["mug", "vase"]);
+		await c.send("second", ["lamp", "drum"]);
+		await c.change("remove", "lamp");
+		const [said] = versionsOf(c, "second");
+		const { recordMemorySource } = await import("./revisions");
+		const again = recordMemorySource({
+			userId: said.userId,
+			bankId: said.bankId,
+			epoch: said.epoch,
+			eventId: "message:second:again",
+			lineageId: said.lineageId,
+			text: said.text,
+			context: said.context,
+			assertedAt: said.assertedAt,
+			conversationId: said.conversationId,
+			messageId: said.messageId,
+			predecessorSourceId: said.id,
+		});
+		const facts = [
+			{ id: "again-1", text: "Owns a drum" },
+			{ id: "again-2", text: "There is a lamp among their things" },
+		];
+		const stage = (letIn?: unknown) =>
+			c.f.db
+				.update(c.f.s.memorySourceRevisions)
+				.set({
+					state: "staged",
+					nativeSubmitted: true,
+					nativeAcknowledged: true,
+					acknowledgedFactsJson: JSON.stringify(facts),
+					context: JSON.stringify({ relearnedFactsLetIn: letIn }),
+				})
+				.where(eq(c.f.s.memorySourceRevisions.id, again.id))
+				.run();
+		stage();
+		const publication = await import("./publication");
+		const accept = (how: "published" | "kept") => {
+			const bank = c.f.db.select().from(c.f.s.memoryBanks).get();
+			const input = {
+				userId: h.userId,
+				bankId: c.f.bank.id,
+				epoch: bank?.epoch ?? 0,
+				expectedRevision: bank?.revision ?? -1,
+				sourceIds: [again.id],
+			};
+			c.f.db.transaction((tx) => {
+				if (how === "kept") publication.keepPublishedGeneration(tx, input);
+				else
+					publication.publishNativeSnapshot(tx, {
+						...input,
+						memories: [
+							...[...c.f.hindsight.facts].map(([id, { text, document }]) => ({
+								id,
+								text,
+								fact_type: "world",
+								consolidated_at: "2026-12-22T00:00:00Z",
+								document_id: document,
+							})),
+							...facts.map((fact) => ({
+								...fact,
+								fact_type: "world",
+								consolidated_at: "2026-12-22T00:00:00Z",
+								document_id: again.id,
+							})),
+						],
+					});
+			});
+		};
+		const change = c.f.db
+			.select()
+			.from(c.f.s.memoryActions)
+			.all()
+			.find(({ kind }) => kind === "remove");
+		return { c, accept, stage, facts, change, again, memoryTextHash };
+	}
+
+	it.each(["published", "kept"] as const)(
+		"%s without having been asked about: refused",
+		async (how) => {
+			const { c, accept, again } = await staged();
+			expect(() => accept(how)).toThrow("memory_relearned_fact_unasked");
+			expect(
+				versionsOf(c, "second").find(({ id }) => id === again.id)?.state,
+			).toBe("staged");
+			expect(c.page()).toEqual(["drum", "mug", "vase"]);
+		},
+	);
+
+	it("with another fact than those let in, or asked before the change: refused", async () => {
+		const { accept, stage, facts, change, memoryTextHash } = await staged();
+		const letIn = facts.map(({ id, text }) => [id, memoryTextHash(text)]);
+		const asked = { changes: [change?.id], facts: letIn };
+		stage({ ...asked, facts: letIn.slice(0, 1) });
+		expect(() => accept("kept")).toThrow("memory_relearned_fact_unasked");
+		stage({ ...asked, facts: [letIn[0], ["again-2", "other words"]] });
+		expect(() => accept("kept")).toThrow("memory_relearned_fact_unasked");
+		stage({ ...asked, changes: [] });
+		expect(() => accept("kept")).toThrow("memory_relearned_fact_unasked");
+		stage(asked);
+		expect(() => accept("kept")).not.toThrow();
+	});
+});
+
+describe.each(["ask", "accepted_words_only"] as const)(
+	"in words nobody accepted before, by the rule %s",
+	(rule) => {
+		/** "lamp" removed from the second message, and Hindsight words anew what it learns again. */
+		const reworded = async () => {
+			vi.doMock("./relearned-facts", async (original) => ({
+				...(await original<typeof import("./relearned-facts")>()),
+				RELEARNED_FACTS: rule,
+			}));
+			const c = await steadyAccount(h);
+			await c.send("first", ["mug", "bell"]);
+			await c.send("second", ["lamp", "vase"]);
+			await c.change("remove", "lamp");
+			const asked: string[][] = [];
+			const judge = c.f.model.getMockImplementation();
+			c.f.model.mockImplementation(async (prompt, payload) => {
+				const { still_remembered, proposed_facts } = payload as {
+					still_remembered?: string[];
+					proposed_facts?: Array<{ text: string }>;
+				};
+				if (still_remembered)
+					asked.push((proposed_facts ?? []).map(({ text }) => text));
+				return judge?.(prompt, payload);
+			});
+			const native = c.f.fetcher.getMockImplementation();
+			c.f.fetcher.mockImplementation(async (url, init) => {
+				const before = new Set(c.f.hindsight.facts.keys());
+				const response = (await native?.(url, init)) ?? new Response("{}");
+				if (init?.method !== "POST" || !String(url).endsWith("/memories"))
+					return response;
+				for (const [id, fact] of c.f.hindsight.facts) {
+					if (before.has(id)) continue;
+					const was = fact.text;
+					fact.text = was.replace(
+						/Owns a (\w+)/g,
+						"There is a $1 among their things",
+					);
+					for (const row of c.f.hindsight.observations)
+						if (row.facts.includes(id)) row.text = fact.text;
+				}
+				return response;
+			});
+			return { c, asked };
+		};
+
+		it("what an unchanged message says", async () => {
+			const { c, asked } = await reworded();
+			await c.change("remove", "mug");
+			await c.wait();
+			expect(inHindsight(c)).not.toContain("lamp");
+			if (rule === "ask") {
+				expect(asked.flat().join()).toContain("vase");
+				expect(c.page()).toEqual(["bell", "vase"]);
+			} else {
+				expect(asked).toEqual([]);
+				expect(c.page()).toEqual(["bell"]);
+				await c.send("later", ["vase"]);
+				expect(c.page()).toEqual(["bell", "vase"]);
+			}
+		});
+
+		it("what is new in a message the person changed", async () => {
+			const { c, asked } = await reworded();
+			await c.send("second-now", ["lamp", "vase", "drum"], "second");
+			await c.wait();
+			expect(asked.flat().join()).toContain("drum");
+			expect(inHindsight(c)).not.toContain("lamp");
+			expect(c.page()).toEqual(["bell", "drum", "mug", "vase"]);
+		});
+	},
+);

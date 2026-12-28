@@ -56,6 +56,7 @@ import { recordNativeFactLabels } from "./fact-labels";
 import { NativeMemoryError } from "./hindsight-client";
 import { parseJsonRecord } from "./internal-json";
 import { splitNativeNotes } from "./presentation";
+import { assertRelearnedFactsAsked } from "./relearned-facts";
 import {
 	assertMemoryBankAccess,
 	assertMemoryBankFence,
@@ -1037,6 +1038,9 @@ export function publishNativeSnapshot(
 	if (bank.revision !== input.expectedRevision)
 		throw new Error("memory_publication_stale");
 	assertCurationPublication(tx, bank.id, bank.epoch, input);
+	// Before what this publication itself finds: an Edit that a chat arriving now
+	// contradicts holds its facts back as it is shown (`recordEditVerdicts`).
+	assertRelearnedFactsAsked(tx, bank, input.sourceIds ?? []);
 	// A refused item is left out for good instead of holding the bank, and a
 	// memory the person edited stays shown whatever Hindsight did around it.
 	const excluded = unpublishableEvidence(tx, bank, input.ownActionId);
@@ -1431,6 +1435,7 @@ export function keepPublishedGeneration(
 		throw new Error("memory_publication_stale");
 	if (!bank.generation) throw new Error("memory_generation_missing");
 	assertCurationPublication(tx, bank.id, bank.epoch);
+	assertRelearnedFactsAsked(tx, bank, input.sourceIds);
 	tx.update(memorySourceRevisions)
 		.set({ state: "accepted", acceptedGeneration: bank.generation })
 		.where(

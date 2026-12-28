@@ -763,7 +763,10 @@ function assertAuthoredMigrationSourceCurrent(
 export const RETAIN_RESUBMITTED_FROM = "nativeRetainResubmittedFrom";
 export const RETAIN_ENDED = "nativeRetainEnded";
 export const RETAIN_RESENT_FROM = "nativeRetainResentFrom";
+/** Which facts of this revision were let in (`relearned-facts.ts`): of its own only. */
+export const RELEARNED_FACTS_LET_IN = "relearnedFactsLetIn";
 const RETAIN_BOOKKEEPING_KEYS: readonly string[] = [
+	RELEARNED_FACTS_LET_IN,
 	RETAIN_RESUBMITTED_FROM,
 	RETAIN_ENDED,
 	RETAIN_RESENT_FROM,
