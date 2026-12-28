@@ -137,6 +137,8 @@ export const REASON_WORDS: Readonly<Record<MemoryAccountReason, I18nKey>> = {
 	running_too_long: "admin.memoryHealth.reason.runningTooLong",
 	waiting_too_long: "admin.memoryHealth.reason.waitingTooLong",
 	deletion_waiting: "admin.memoryHealth.reason.deletionWaiting",
+	edit_waiting: "admin.memoryHealth.reason.editWaiting",
+	edit_held: "admin.memoryHealth.reason.editHeld",
 	paused_too_long: "admin.memoryHealth.reason.pausedTooLong",
 	many_set_aside: "admin.memoryHealth.reason.manySetAside",
 	blocked: "admin.memoryHealth.reason.blocked",

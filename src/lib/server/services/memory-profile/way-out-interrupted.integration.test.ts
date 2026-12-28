@@ -446,6 +446,118 @@ describe.each([
 	);
 });
 
+/** What Administration says of the account, tick by tick, each state once. */
+async function administrationSays(c: SteadyAccount, hours: number) {
+	const { coordinateBankRepairs } = await import("./bank-repair-steps");
+	const { retryDeletions } = await import("./deletion-retry");
+	const { memoryDeliveryJob, enqueueMemoryMutation } = await import(
+		"./delivery-job"
+	);
+	const { readMemoryAccountHealth } = await import("./admin-health");
+	const { touchLanes } = await import("./worker-lanes");
+	const queue = { kind: memoryDeliveryJob, enqueue: enqueueMemoryMutation };
+	const from = Date.now();
+	const said: { at: number; is: string; attention?: boolean }[] = [];
+	const say = () => {
+		const found = readMemoryAccountHealth(h.userId)?.account;
+		const is = [found?.state, found?.reason].filter(Boolean).join(" ");
+		if (said.at(-1)?.is !== is)
+			said.push({
+				at: (Date.now() - from) / 60_000,
+				is,
+				attention: found?.needsAttention,
+			});
+	};
+	say();
+	while (Date.now() < from + hours * 3_600_000) {
+		// The worker's own pace where something is to change, longer steps between.
+		const minute = (Date.now() - from) / 60_000;
+		const close = minute < 10 || (minute >= 115 && minute < 125);
+		vi.setSystemTime(Date.now() + (close ? 30_000 : 300_000));
+		touchLanes("memory:probe");
+		await retryDeletions(queue);
+		await coordinateBankRepairs(queue);
+		await c.f.drain();
+		say();
+	}
+	return said;
+}
+
+describe.each(KINDS)("%s in Administration", (...which) => {
+	const isEdit = which[1] === "edit";
+	// The first tick after them.
+	const twoHours = 120.5;
+
+	it("is being repaired until it ends, and nobody is asked to look", async () => {
+		const { c, change, wanted } = await stuck(which, () => {});
+		await change();
+		const said = await administrationSays(c, 0.5);
+		expect(said.map(({ is }) => is)).toEqual(["repairing", "healthy"]);
+		expect(said.some(({ attention }) => attention)).toBe(false);
+		expect(said[1].at).toBeLessThanOrEqual(5);
+		await endsWith(c, wanted());
+	});
+
+	it("is late after two hours of Hindsight being away", async () => {
+		const { NativeMemoryError } = await import("./contracts");
+		const { c, own, change, wanted } = await stuck(which, () => {});
+		own.stopped = false;
+		let away = 0;
+		const native = c.f.fetcher.getMockImplementation();
+		c.f.fetcher.mockImplementation(async (url, init) => {
+			if (++away > 6) throw new NativeMemoryError("native_unavailable", true);
+			return native?.(url, init) ?? new Response("{}");
+		});
+		await change();
+		expect(await administrationSays(c, 3)).toEqual([
+			{ at: 0, is: "repairing", attention: false },
+			{
+				at: twoHours,
+				is: isEdit ? "stuck edit_waiting" : "stuck deletion_waiting",
+				attention: true,
+			},
+		]);
+		away = Number.NEGATIVE_INFINITY;
+		await c.wait();
+		expect(c.jobs()).toEqual([]);
+		const ends = wanted(isEdit ? ["cup"] : undefined).sort();
+		expect(inHindsight(c)).toEqual(ends);
+		// Not `page()`, which knows nothing of "cup".
+		expect(
+			c.f
+				.shown()
+				.flatMap(c.valuesIn)
+				.filter((value) => VALUES.includes(value))
+				.sort(),
+		).toEqual(ends);
+	});
+
+	it("says so when Hindsight keeps a document it is told to delete", async () => {
+		const { NativeMemoryError } = await import("./contracts");
+		let keeps = true;
+		const { c, change, wanted } = await stuck(which, (_call, path) => {
+			if (keeps && path.includes("/documents/"))
+				throw new NativeMemoryError("native_unavailable", false);
+		});
+		await change();
+		const said = await administrationSays(c, 3);
+		// What the person took back is still there: that is said at once.
+		expect(said).toEqual([
+			{ at: 0, is: "repairing", attention: false },
+			isEdit
+				? { at: twoHours, is: "stuck edit_held", attention: true }
+				: {
+						at: 3,
+						is: "needs_look deletion_failed",
+						attention: true,
+					},
+		]);
+		keeps = false;
+		await c.wait();
+		await endsWith(c, wanted());
+	});
+});
+
 describe("Memory switched off for an Edit that sent its text and was never planned", () => {
 	it.each(Array.from({ length: 12 }, (_, n) => n + 1))(
 		"takes that text out of Hindsight and ends the Edit, stopped at step %i",

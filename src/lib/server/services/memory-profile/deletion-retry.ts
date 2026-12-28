@@ -123,13 +123,16 @@ const HALF_DONE_EDITS = and(
 	eq(memoryActions.kind, "edit"),
 	or(
 		eq(memoryActions.cleanupPending, true),
-		sql`json_extract(${memoryActions.intentJson}, '$.outcome') IS NULL`,
-		sql`json_extract(${memoryActions.intentJson}, '$.rollbackPending') = 1`,
+		// One damaged row must not hide everybody's.
+		sql`CASE WHEN json_valid(${memoryActions.intentJson}) THEN
+			json_extract(${memoryActions.intentJson}, '$.outcome') IS NULL
+			OR json_extract(${memoryActions.intentJson}, '$.rollbackPending') = 1 END`,
 	),
 );
 
-/** What is being ended another way (`action-way-out.ts`). */
-const ON_ITS_WAY_OUT = sql`coalesce(json_type(${memoryActions.intentJson}, '$.wayOut'), '') = 'object'`;
+/** A Remove that is being ended another way (`action-way-out.ts`). */
+const REMOVE_ON_ITS_WAY_OUT = sql`(${memoryActions.kind} = 'remove' AND CASE WHEN json_valid(${memoryActions.intentJson})
+	THEN coalesce(json_type(${memoryActions.intentJson}, '$.wayOut'), '') = 'object' ELSE 0 END)`;
 
 /** The same of a deletion, whose debt stands on the deleted message's own row. */
 const DELETION_ON_ITS_WAY_OUT = sql`(
@@ -224,22 +227,30 @@ function stillToDelete(
 }
 
 /**
- * The failed deletions that go on by themselves, due or not, and the Edits that
- * are being ended another way: for Administration. Not one whose document
- * Hindsight answers for and does not delete: it is tried again too, but that
- * will not end it, so somebody has to look.
+ * The failed deletions and half-done Edits that go on by themselves, due or not:
+ * for Administration. Not a deletion whose document Hindsight answers for and
+ * does not delete: it is tried again too, but that will not end it, and what the
+ * person took back is still there, so somebody has to look at once. An Edit in
+ * that place took nothing back, and is only late (`lateEdit`).
  */
 export function deletionsGoingOn(tx: Tx): string[] {
 	return failedJobs(
 		tx,
 		and(
-			or(DELETIONS, and(HALF_DONE_EDITS, ON_ITS_WAY_OUT)),
+			or(DELETIONS, HALF_DONE_EDITS),
 			not(
-				sql`((${ON_ITS_WAY_OUT} OR ${DELETION_ON_ITS_WAY_OUT}) AND coalesce(${memoryDeliveryJobs.errorCode}, '') = ${WILL_NOT_LEAVE})`,
+				sql`((${REMOVE_ON_ITS_WAY_OUT} OR ${DELETION_ON_ITS_WAY_OUT}) AND coalesce(${memoryDeliveryJobs.errorCode}, '') = ${WILL_NOT_LEAVE})`,
 			),
 		),
 	)
-		.filter(({ id }) => stillToDelete(tx, id, Number.POSITIVE_INFINITY).applies)
+		.filter(({ id }) => {
+			try {
+				return stillToDelete(tx, id, Number.POSITIVE_INFINITY).applies;
+			} catch {
+				// Nobody can read it: it shows as failed, and the others go on.
+				return false;
+			}
+		})
 		.map(({ id }) => id);
 }
 

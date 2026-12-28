@@ -361,6 +361,19 @@ const unanswered = (more: JobSpec): JobSpec =>
 		...more,
 	});
 /** A deletion that ended on Hindsight a minute ago. */
+/** What an ended Edit says when Hindsight does not delete a document. */
+const KEPT = "memory_cleanup_incomplete";
+/** An Edit that ended with part of it written: it holds its bank. */
+const halfDoneEdit = (job: Partial<JobSpec> = {}): JobSpec => ({
+	kind: "action",
+	status: "failed",
+	cleanupPending: false,
+	code: "native_unavailable",
+	ended: MIN,
+	intent: { proposal: [] },
+	...job,
+});
+
 const undone = (more: JobSpec): JobSpec => ({
 	kind: "source_cleanup",
 	source: "revoked",
@@ -517,12 +530,8 @@ const CASES: Case[] = [
 		{ state: "needs_look", reason: "blocked_for_good", since: HOUR },
 	],
 	[
-		"a failed edit whose replacements are still in Hindsight",
-		{
-			jobs: [
-				{ kind: "action", status: "failed", holds: "replacement", ended: HOUR },
-			],
-		},
+		"an edit whose row is damaged",
+		{ jobs: [halfDoneEdit({ code: "memory_action_corrupt", ended: HOUR })] },
 		{ state: "needs_look", reason: "blocked_for_good", since: HOUR },
 	],
 	[
@@ -623,6 +632,61 @@ const CASES: Case[] = [
 		"the same, with Memory switched off and the lane paused",
 		{ off: HOUR, paused: 3 * HOUR, jobs: [undone({ made: 3 * HOUR })] },
 		{ state: "stuck", reason: "deletion_waiting", since: 3 * HOUR },
+	],
+	// An Edit is ended by the app itself, as a Remove is.
+	[
+		"a failed edit whose replacements are still in Hindsight",
+		{
+			jobs: [
+				{ kind: "action", status: "failed", holds: "replacement", ended: HOUR },
+			],
+		},
+		{ state: "repairing", since: HOUR },
+	],
+	[
+		"an edit that ended half done, whatever it ended with",
+		{ jobs: [halfDoneEdit({ code: "some new words", made: HOUR })] },
+		{ state: "repairing", since: MIN },
+	],
+	[
+		"the same, and Hindsight keeps a document",
+		{ jobs: [halfDoneEdit({ code: KEPT, made: HOUR })] },
+		{ state: "repairing", since: MIN },
+	],
+	[
+		"an edit half done since three hours, with Hindsight away",
+		{ jobs: [halfDoneEdit({ made: 3 * HOUR })] },
+		{ state: "stuck", reason: "edit_waiting", since: 3 * HOUR },
+	],
+	[
+		"the same, and Hindsight keeps a document",
+		{ jobs: [halfDoneEdit({ code: KEPT, made: 3 * HOUR })] },
+		{ state: "stuck", reason: "edit_held", since: 3 * HOUR },
+	],
+	[
+		"the same, while it has its next try",
+		{
+			jobs: [
+				halfDoneEdit({
+					status: "running",
+					claimed: 60,
+					code: undefined,
+					made: 3 * HOUR,
+					outages: 4,
+				}),
+			],
+		},
+		{ state: "stuck", reason: "edit_waiting", since: 3 * HOUR },
+	],
+	[
+		"the same with the lane paused, which holds an edit",
+		{ paused: 2 * HOUR, jobs: [halfDoneEdit({ made: 3 * HOUR })] },
+		{ state: "paused", since: 2 * HOUR },
+	],
+	[
+		"the same with Memory switched off",
+		{ off: HOUR, jobs: [halfDoneEdit({ made: 3 * HOUR })] },
+		{ state: "off", since: HOUR },
 	],
 	[
 		"a deleted chat that could not be taken out: it goes on by itself",
@@ -1843,6 +1907,32 @@ describe("what the actions do", () => {
 			reason: "bank_closed",
 			since: null,
 		});
+	});
+});
+
+describe("an Edit nobody can read", () => {
+	it("is left to a person, and hides nobody else's", async () => {
+		account(h.userId, { jobs: [halfDoneEdit({ made: 3 * HOUR })] });
+		h.fixture.sqlite
+			.prepare("UPDATE memory_actions SET intent_json = '{'")
+			.run();
+		account("somebody", { jobs: [halfDoneEdit()] });
+		account("another", {
+			jobs: [
+				{
+					kind: "action",
+					action: "remove",
+					status: "failed",
+					cleanupPending: true,
+				},
+			],
+		});
+		expect(await shown(h.userId)).toMatchObject({
+			state: "needs_look",
+			reason: "blocked_for_good",
+		});
+		expect(await shown("somebody")).toMatchObject({ state: "repairing" });
+		expect(await shown("another")).toMatchObject({ state: "repairing" });
 	});
 });
 
