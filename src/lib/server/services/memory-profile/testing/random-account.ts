@@ -55,7 +55,12 @@ export type Answer =
 	/** One fact of an Edit beside a newer message. */
 	| { about: "newer"; saved: string; said: string; replaces: boolean }
 	| { about: "older"; saved: string; factTexts: string[]; corrected: string[] }
-	| { about: "taken away"; leftOut: string[] };
+	/** What each fact left out says, and what of it was taken away. */
+	| {
+			about: "taken away";
+			isVague: boolean;
+			leftOut: Array<{ said: string[]; taken: string[] }>;
+	  };
 
 export async function randomAccount(
 	h: Parameters<typeof editedMemoryChat>[0],
@@ -187,6 +192,8 @@ export async function randomAccount(
 	};
 
 	let taught = 0;
+	/** How many times Hindsight was taught each value. */
+	const lessons = new Map<string, number>();
 	/** What a document teaches: a fact a value, or two values in one. */
 	const teach = (item: {
 		document_id: string;
@@ -205,6 +212,8 @@ export async function randomAccount(
 				0,
 				values.length > 1 && chance(0.3) ? 2 : 1,
 			);
+			for (const value of together)
+				lessons.set(value, (lessons.get(value) ?? 0) + 1);
 			hindsight.facts.set(`fact-${++taught}`, {
 				text: together.map(learnedAs).join("; "),
 				document: item.document_id,
@@ -251,6 +260,8 @@ export async function randomAccount(
 	const unsaidBeside = new Set<string>();
 	/** What an observation held at some time with something a refused change was about. */
 	const besideRefused = new Set<string>();
+	/** What the judge would not say whether an Edit's text says it. */
+	const unclear = new Set<string>();
 	const all = (rows?: Array<{ text: string }>) =>
 		new Set((rows ?? []).flatMap(({ text }) => valuesIn(text)));
 	const without = (from: Iterable<string>, taken: ReadonlySet<string>) =>
@@ -272,6 +283,12 @@ export async function randomAccount(
 	const textOf = (said: Payload["newer_message"]) =>
 		typeof said === "string" ? said : (said?.text ?? "");
 
+	/** What stood together with something of a text whose change is refused. */
+	const goesWith = (before: ReadonlySet<string>) => {
+		for (const held of [before, ...together])
+			if ([...held].some((value) => before.has(value)))
+				for (const value of held) besideRefused.add(value);
+	};
 	const question = (payload: Payload): unknown => {
 		const vague = chance(judge.vague);
 		if (payload.still_remembered) {
@@ -287,10 +304,15 @@ export async function randomAccount(
 			);
 			answers.push({
 				about: "taken away",
-				leftOut: (vague ? facts : repeated).flatMap(({ text }) =>
-					valuesIn(text),
-				),
+				isVague: vague,
+				leftOut: (vague ? facts : repeated).map(({ text }) => ({
+					said: valuesIn(text),
+					taken: valuesIn(text).filter((value) => taken.has(value)),
+				})),
 			});
+			// Unclear is no for all of them, so the change can be refused.
+			if (vague)
+				goesWith(new Set((payload.earlier_messages ?? []).flatMap(valuesIn)));
 			return {
 				repeated_fact_ids: repeated.map(({ id }) => id),
 				unclear: vague,
@@ -371,9 +393,7 @@ export async function randomAccount(
 					proposed.has(value),
 				));
 		if (holds && !judge.refuses) return { valid: true, issues: [] };
-		for (const held of [before, ...together])
-			if ([...held].some((value) => before.has(value)))
-				for (const value of held) besideRefused.add(value);
+		goesWith(before);
 		return { valid: false, issues: ["refused"] };
 	};
 	f.model.mockImplementation(async (_prompt, input) => {
@@ -390,8 +410,12 @@ export async function randomAccount(
 			for (const { id, text } of payload.entry_facts ?? []) {
 				const isSaid = valuesIn(text).every((value) => after.has(value));
 				const [clear, contrary] = isSaid ? [said, unsaid] : [unsaid, said];
-				if (!chance(judge.vague)) clear.push(id);
-				else if (chance(0.5)) {
+				if (!chance(judge.vague)) {
+					clear.push(id);
+					continue;
+				}
+				for (const value of valuesIn(text)) unclear.add(value);
+				if (chance(0.5)) {
 					clear.push(id);
 					contrary.push(id);
 				}
@@ -454,7 +478,32 @@ export async function randomAccount(
 		judge,
 		settle,
 		besideRefused,
+		unclear,
 		unsaidBeside,
+		lessons: (value: string) => lessons.get(value) ?? 0,
+		/** Once, before the action's write number `count` reaches Hindsight. */
+		whileActing: (count: number, then: () => Promise<unknown>) => {
+			const reaching = f.fetcher.getMockImplementation();
+			let left = count;
+			f.fetcher.mockImplementation(async (url, init) => {
+				const isActing =
+					["POST", "PATCH", "DELETE"].includes(init?.method ?? "") &&
+					!String(url).endsWith("/recall") &&
+					f.db
+						.select()
+						.from(f.s.memoryDeliveryJobs)
+						.all()
+						.some(
+							({ status, kind }) => status === "running" && kind === "action",
+						);
+				if (isActing && --left === 0) await then();
+				return (await reaching?.(url, init)) ?? new Response("{}");
+			});
+			return () => {
+				if (reaching) f.fetcher.mockImplementation(reaching);
+				return left <= 0;
+			};
+		},
 		/** From here on, what a refusal takes along is told anew. */
 		watchRefusals: () => {
 			besideRefused.clear();
