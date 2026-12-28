@@ -542,7 +542,8 @@ describe("a message the person changes after they corrected what it said", () =>
 		said: string[],
 		replaces?: string,
 	) => {
-		vi.setSystemTime(Date.now() + 3_600_000);
+		// The account dates its messages ten hours back: this one is after the Edit.
+		vi.setSystemTime(Date.now() + 11 * 3_600_000);
 		c.payloads.length = 0;
 		await c.send(id, said, replaces);
 		return told(c);
@@ -589,7 +590,7 @@ describe("a message the person changes after they corrected what it said", () =>
 			);
 			const asked = await sendsLater(c, "one-2", ["mug", "lamp"], "one");
 			vi.doUnmock("./relearned-facts");
-			expect(asked.join()).not.toContain("mug");
+			expect(asked).toEqual(["Owns a lamp"]);
 			expect(vase(c)).toHaveLength(1);
 			expect(c.page()).not.toContain("mug");
 		},
@@ -603,7 +604,7 @@ describe("a message the person changes after they corrected what it said", () =>
 		c.refuseResult.on = false;
 		c.payloads.length = 0;
 		await c.wait();
-		expect(told(c).join()).not.toContain("mug");
+		expect(told(c)).toEqual(["Owns a lamp"]);
 		expect(vase(c)).toHaveLength(1);
 		expect(c.page()).toEqual(["drum", "lamp", "vase"]);
 	});

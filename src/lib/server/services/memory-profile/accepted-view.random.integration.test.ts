@@ -1077,10 +1077,10 @@ async function history(seed: number) {
 	};
 	/**
 	 * Every message has those before it as its context, and is learned again
-	 * when what it was learned with is taken away: in half the histories from
-	 * the first, in the others from when the clock moved on.
+	 * when what it was learned with is taken away: in half the histories at once,
+	 * in the others from when the clock moved on.
 	 */
-	const inThePast = chance(0.5);
+	const isKnownAtOnce = chance(0.5);
 	/** The conversation's last message: what it says, and its id. */
 	let message: {
 		id: string;
@@ -1104,7 +1104,7 @@ async function history(seed: number) {
 		}
 		person.say([...kept], name);
 		await c.write(id, textOf(said), replaces);
-		if (inThePast) saidAgo(c, id, 600 - count);
+		if (isKnownAtOnce) saidAgo(c, id, 0);
 		message = { id, name, said };
 	};
 	const steps: Record<string, () => Promise<void>> = {
