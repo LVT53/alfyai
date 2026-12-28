@@ -3536,10 +3536,16 @@ async function takeBack(ctx: Context, client: HindsightClient, id: string) {
  * added, retained anew, or what the replay made of the facts it had reworded in
  * that chat. Where the replay had nothing to reword, the card finds its facts
  * itself (`editedCards`).
+ *
+ * Hindsight can now tell in one fact what it had told in two, the corrected one
+ * and one the page showed besides. What was `remembered` of the chat and no
+ * other fact tells now has to stay there, so such a fact is `shared` from then
+ * on. One that still has a word only the old value had is not.
  */
 function rebuiltEditFacts(
 	intent: ActionIntentRecord,
 	replaces: string,
+	remembered: ReadonlyArray<{ id: string; text: string }>,
 	sourceId: string,
 	live: ReadonlyArray<{ id: string; text: string; sourceId: string }>,
 	replayed: EditedFact[],
@@ -3551,7 +3557,7 @@ function rebuiltEditFacts(
 	if (!gone.length && !covered.some((fact) => fact.sourceId === replaces))
 		return {};
 	const isStatement = intent.addedSourceId === replaces;
-	const shared = gone.some((fact) => fact.shared) && { shared: true as const };
+	const wasShared = gone.some((fact) => fact.shared);
 	const again = isStatement
 		? added
 		: gone.some(({ id, text }) => before.get(id) !== text)
@@ -3566,13 +3572,48 @@ function rebuiltEditFacts(
 						),
 				)
 			: [];
+	const onCard = [...own, ...covered.filter(({ said }) => said === "yes")];
+	const beside = remembered.filter(
+		({ id }) => !onCard.some((fact) => fact.id === id),
+	);
+	const isUntold = beside.some(
+		(old) =>
+			!replayed.some(
+				(fact) =>
+					!again.includes(fact) &&
+					live.some(
+						({ id, sourceId: from }) => id === fact.id && from === sourceId,
+					) &&
+					tellsAll(fact.text, old.text),
+			),
+	);
+	const stands = standsIn(
+		[
+			intent.request.kind === "remove" ? "" : intent.request.text,
+			...[...own, ...beside].map(({ text }) => text),
+		].join("\n"),
+	);
+	const taken = intent.facts
+		.filter(({ id, text }) =>
+			own.some((fact) => fact.id === id && fact.text !== text),
+		)
+		.concat({ id: "", text: intent.before, sourceId: "" })
+		.flatMap(({ text }) => tellingWords(text))
+		.filter((word) => !stands(word));
+	const isShared = (text: string) =>
+		wasShared || (!isStatement && isUntold && !taken.some(standsIn(text)));
 	return {
 		...(isStatement && again.length && { nativeFacts: again }),
 		rebuiltFacts: [
 			...(again.length
 				? [
 						...own.filter((fact) => !gone.includes(fact)),
-						...again.map(({ id, text }) => ({ id, text, sourceId, ...shared })),
+						...again.map(({ id, text }) => ({
+							id,
+							text,
+							sourceId,
+							...(isShared(text) && { shared: true as const }),
+						})),
 					]
 				: own),
 			...replaced,
@@ -3840,6 +3881,9 @@ export async function replaySourceCuration(
 				...rebuiltEditFacts(
 					entry.intent,
 					options.replacesSourceId,
+					sourcesFor(source.bankId, [options.replacesSourceId]).flatMap((old) =>
+						readAcknowledgedFacts(old.acknowledgedFactsJson),
+					),
 					source.id,
 					originals,
 					proposal,

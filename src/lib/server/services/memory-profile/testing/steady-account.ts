@@ -45,7 +45,10 @@ export async function steadyAccount(h: EngineHarness) {
 		.set({ startedAt: new Date(Date.now() - 86_400_000) })
 		.run();
 	let minutes = 600;
-	/** The person sends a message; the ones before it are its context. */
+	/**
+	 * The person sends a message, of the things they own or of whole sentences;
+	 * the ones before it are its context.
+	 */
 	const write = async (
 		id: string,
 		said: string[],
@@ -54,7 +57,9 @@ export async function steadyAccount(h: EngineHarness) {
 	) => {
 		await c.write(
 			id,
-			said.map((value) => `Owns a ${value}`).join(". "),
+			said
+				.map((value) => (value.includes(" ") ? value : `Owns a ${value}`))
+				.join(". "),
 			replaces,
 			chat,
 		);
