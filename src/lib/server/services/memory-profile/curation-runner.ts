@@ -13,7 +13,11 @@ import {
 	users,
 } from "$lib/server/db/schema";
 import type { JobRunContext, Tx } from "../jobs/types";
-import { type AcknowledgedFact, factWords } from "./accepted-facts";
+import {
+	type AcknowledgedFact,
+	entryOfAction,
+	factWords,
+} from "./accepted-facts";
 import {
 	acceptedView,
 	type EditVerdicts,
@@ -1694,7 +1698,7 @@ async function executeMemoryAction(
 			const held = new Set((await client.list()).map(({ id }) => id));
 			intent = {
 				...intent,
-				entryFactIds: intent.entryFactIds ?? entryBeforeUpgrade(action),
+				entryFactIds: entryOfAction(db, action, intent),
 				lostFactIds: intent.facts
 					.filter(({ id }) => !held.has(id))
 					.map(({ id }) => id),
@@ -2204,19 +2208,6 @@ async function executeMemoryAction(
 	});
 }
 
-/** The entry an action submitted by the live release was made on, which recorded only its row. */
-function entryBeforeUpgrade(action: typeof memoryActions.$inferSelect) {
-	const row = publishedRowsForGeneration(
-		db,
-		action.bankId,
-		action.epoch,
-		action.generation ?? "",
-	).find(({ nativeId }) => nativeId === action.rowId);
-	return row
-		? readAcknowledgedFacts(row.sourceFingerprintsJson).map(({ id }) => id)
-		: undefined;
-}
-
 /** The plan of an Edit, and what the saved text says of what the entry held. */
 async function planStatedEdit(
 	intent: ActionIntentRecord,
@@ -2558,6 +2549,25 @@ function recordedActionSources(intent: ActionIntentRecord) {
 		...intent.facts.map((fact) => fact.sourceId),
 		...(intent.addedSourceId ? [intent.addedSourceId] : []),
 	]);
+}
+
+/**
+ * The sources a change rests on, without a version of this message the person
+ * sent again unchanged and changed afterwards. That one was never sent to
+ * Hindsight: all that was learned of its words is the version's before it.
+ */
+function withoutCopies(tx: Tx, intent: ActionIntentRecord, message: Source) {
+	const recorded = recordedActionSources(intent);
+	for (const version of memorySourcePredecessors(tx, message)) {
+		const [before] = memorySourcePredecessors(tx, version);
+		if (
+			version.state === "revoked" &&
+			!version.nativeSubmitted &&
+			before?.textHash === version.textHash
+		)
+			recorded.delete(version.id);
+	}
+	return recorded;
 }
 
 function assertReplaySources(
@@ -3382,7 +3392,9 @@ export async function replaySourceCuration(
 	for (const entry of actions) {
 		const { action } = entry;
 		let { intent } = entry;
-		const recordedIds = recordedActionSources(intent);
+		const recordedIds = db.transaction((tx) =>
+			withoutCopies(tx, intent, source),
+		);
 		const assertProvenance = (tx: Tx) => {
 			const bank = actionFence(tx, ctx);
 			const current = assertMemorySourceCurrent(

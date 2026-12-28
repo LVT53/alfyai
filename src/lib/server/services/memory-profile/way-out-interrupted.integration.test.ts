@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { bootEngine, type EngineHarness } from "../jobs/testing/harness";
 import {
@@ -356,6 +357,94 @@ describe.each(KINDS)(
 		);
 	},
 );
+
+/**
+ * The release before this one recorded every fact of the messages an entry
+ * rests on, and not which of them the entry was. "mug" is one of two things its
+ * message says.
+ */
+describe.each([
+	["a Remove", "remove", 1],
+	["an Edit", "edit", 8],
+] as const)("%s of the release before, never planned", (...which) => {
+	it.each([
+		["with the page it was asked on", {}],
+		["once that page is gone", { page: true }],
+		[
+			"once the record of what it took is gone too",
+			{ page: true, taken: true },
+		],
+		[
+			"once another repair has learned its message without it",
+			{ page: true, carried: true },
+		],
+		[
+			"once nothing says which entry it was",
+			{ page: true, taken: true, family: true },
+		],
+	])(
+		"never takes more than its own entry, %s",
+		async (_name, gone: {
+			page?: boolean;
+			taken?: boolean;
+			family?: boolean;
+			carried?: boolean;
+		}) => {
+			const { c, own, change, wanted } = await stuck(which, () => {});
+			await change();
+			const { action, intent } = intentOf(c);
+			const {
+				entryFactIds,
+				plan: _,
+				...asLeft
+			} = intent as typeof intent & {
+				entryFactIds?: string[];
+				familyFactIds?: string[];
+				facts: { id: string }[];
+				plan?: unknown;
+			};
+			expect(entryFactIds).toHaveLength(1);
+			expect(asLeft.facts).toHaveLength(2);
+			expect(asLeft.proposal).toBeUndefined();
+			if (gone.family) delete asLeft.familyFactIds;
+			if (gone.carried)
+				asLeft.facts = asLeft.facts.filter(
+					({ id }) => !entryFactIds?.includes(id),
+				);
+			const { memoryActions, memoryRevocations } = c.f.s;
+			c.f.db
+				.update(memoryActions)
+				.set({
+					intentJson: JSON.stringify(asLeft),
+					...(gone.page && { generation: "no-longer-kept" }),
+				})
+				.where(eq(memoryActions.id, action?.id ?? ""))
+				.run();
+			if (gone.taken)
+				c.f.db
+					.delete(memoryRevocations)
+					.where(eq(memoryRevocations.actionId, action?.id ?? ""))
+					.run();
+			await c.wait();
+			await c.wait();
+			if (gone.family && which[1] === "remove") {
+				// Nobody guesses: nothing is deleted, and somebody has to look.
+				const { readMemoryAccountHealth } = await import("./admin-health");
+				expect(own.out).toBe(0);
+				expect(inHindsight(c)).toEqual([...wanted(), "mug"].sort());
+				expect(intentOf(c).action?.cleanupPending).toBe(true);
+				expect(intentOf(c).intent.wayOut).toBeUndefined();
+				expect(readMemoryAccountHealth(h.userId)?.account).toMatchObject({
+					state: "needs_look",
+					reason: "deletion_failed",
+				});
+				return;
+			}
+			expect(own.out).toBeGreaterThan(0);
+			await endsWith(c, wanted());
+		},
+	);
+});
 
 describe("Memory switched off for an Edit that sent its text and was never planned", () => {
 	it.each(Array.from({ length: 12 }, (_, n) => n + 1))(

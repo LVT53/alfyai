@@ -47,7 +47,7 @@ import {
 	users,
 } from "$lib/server/db/schema";
 import type { JobRunContext, Tx } from "../jobs/types";
-import { readAcknowledgedFacts } from "./accepted-facts";
+import { entryOfAction, readAcknowledgedFacts } from "./accepted-facts";
 import { NativeMemoryError } from "./contracts";
 import { type ActionIntentRecord, parseActionIntent } from "./curation-intent";
 import { deliveryRetryStateOf, type RepairTries } from "./delivery-policy";
@@ -193,9 +193,7 @@ function touched(tx: Tx, ctx: Context, of: Unfinished) {
 
 /** What a Remove takes out of each fact, and an Edit had changed of it. */
 function factsAfter(action: Action, intent: ActionIntentRecord) {
-	const entry = new Set(
-		intent.entryFactIds ?? intent.facts.map(({ id }) => id),
-	);
+	const entry = intent.entryFactIds && new Set(intent.entryFactIds);
 	const proposed = new Map(
 		(intent.proposal ?? []).map(({ id, text }) => [id, text]),
 	);
@@ -203,7 +201,8 @@ function factsAfter(action: Action, intent: ActionIntentRecord) {
 		// Never planned: nobody said which part of a fact the entry was.
 		const now = intent.proposal
 			? (proposed.get(fact.id) ?? fact.text)
-			: entry.has(fact.id)
+			: // An Edit nobody knows the entry of puts back all it had read.
+				(entry?.has(fact.id) ?? action.kind === "edit")
 				? ""
 				: fact.text;
 		return now === fact.text
@@ -276,7 +275,17 @@ export async function endStuckAction(
 	const stuck = db.transaction(read);
 	if (!stuck || !takesWayOut(ctx, stuck.intent.wayOut)) return false;
 	const { action } = stuck;
+	// Before anything is deleted, and for whoever reads it later: which of the
+	// facts it recorded the entry was, where the release before did not say.
+	const entryFactIds = db.transaction((tx) =>
+		entryOfAction(tx, action, stuck.intent),
+	);
+	stuck.intent.entryFactIds = entryFactIds;
 	const isRemove = action.kind === "remove";
+	// Nothing says what to take away, so nobody guesses: it stays off the page,
+	// is not taken up again by itself, and Administration asks for a look.
+	if (isRemove && !entryFactIds && !stuck.intent.proposal)
+		throw new NativeMemoryError("memory_action_corrupt", false);
 	// A note is the person's own words and has no message to learn it from
 	// again: only what this action changes of it is changed, or put back.
 	const taken = isRemove ? new Set() : takenByOthers(action, stuck.intent);
@@ -303,6 +312,7 @@ export async function endStuckAction(
 			const { intent } = readNow(tx);
 			const begun: ActionIntentRecord = {
 				...intent,
+				entryFactIds,
 				wayOut,
 				// From here on an Edit is refused and being undone, and whatever knows
 				// that of any other knows it of this one: Memory off and on again,
