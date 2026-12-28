@@ -1171,9 +1171,20 @@ async function history(seed: number) {
 			if (how === "remove" || (how === "take one away" && values.length < 2)) {
 				log.push(`remove ${row.text}${judge.down ? ", down" : ""}`);
 				c.watchRefusals();
+				// A fact that says more than an edited memory has a line beside it, and
+				// goes on saying what they both said.
+				const isCard = person.edits.some(
+					({ state, text }) => state === "applied" && text === row.text,
+				);
+				const others = rows()
+					.filter(({ id }) => isCard && id !== row.id)
+					.map(({ text }) => valuesIn(text))
+					.filter((said) => said.some((value) => !values.includes(value)));
+				const isLeft = (value: string) =>
+					onItsOwn(value) || others.some((said) => said.includes(value));
 				const [left, taken] = [
-					values.filter(onItsOwn),
-					values.filter((value) => !onItsOwn(value)),
+					values.filter(isLeft),
+					values.filter((value) => !isLeft(value)),
 				];
 				if (await act({ kind: "remove", rowId: row.id }))
 					person.remove(taken, [...unsaid, ...left]);

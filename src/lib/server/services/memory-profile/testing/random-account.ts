@@ -151,6 +151,17 @@ export async function randomAccount(
 		);
 		return { id: `seen-${++made}`, facts, text };
 	};
+	/** What Hindsight makes of one fact: an entry, or one for each thing it says. */
+	const observeOne = (id: string) => {
+		const parts = factText(id).split("; ");
+		if (parts.length < 2 || chance(0.5)) return [observe([id])];
+		return parts.map((text) => {
+			const all = new Set(valuesIn(factText(id)));
+			versions.set(text, [...(versions.get(text) ?? []), all]);
+			behind.set(text, new Set([...(behind.get(text) ?? []), ...all]));
+			return { id: `seen-${++made}`, facts: [id], text };
+		});
+	};
 	const shownNow = () =>
 		new Set(
 			hindsight.observations.flatMap(({ facts }) =>
@@ -175,7 +186,11 @@ export async function randomAccount(
 			const joined = steady || !kept.length || chance(0.5) ? null : pick(kept);
 			// Joined into one, or cited by another besides.
 			if (joined && chance(0.8)) kept.splice(kept.indexOf(joined), 1);
-			kept.push(observe([...new Set([...(joined?.facts ?? []), id])]));
+			kept.push(
+				...(joined
+					? [observe([...new Set([...joined.facts, id])])]
+					: observeOne(id)),
+			);
 		}
 		hindsight.observations = kept;
 		note();
@@ -256,6 +271,7 @@ export async function randomAccount(
 	/**
 	 * Changes, by what they were to say, that the judge refuses since Hindsight no
 	 * longer says something else the page showed: that would be lost with them.
+	 * Not so for what a fact says that the Edit itself changed.
 	 */
 	const unsaidBeside = new Set<string>();
 	/** What an observation held at some time with something a refused change was about. */
@@ -378,7 +394,18 @@ export async function randomAccount(
 						!displayed.has(value) && !gone.has(value) && proposed.has(value),
 				)
 			: [];
-		if (lost.length && !lost.some((value) => before.has(value)))
+		const originals = new Map(
+			payload.original_facts?.map(({ id, text }) => [id, text]),
+		);
+		const changed = all(
+			payload.proposed_facts?.filter(
+				({ id, text }) => originals.has(id) && originals.get(id) !== text,
+			),
+		);
+		if (
+			lost.length &&
+			!lost.some((value) => before.has(value) || changed.has(value))
+		)
 			unsaidBeside.add(payload.user_saved_after ?? "");
 		const holds =
 			!lost.length &&
@@ -451,6 +478,14 @@ export async function randomAccount(
 					: {}),
 			};
 		}
+		// Now and then it overlooks something at first, and mends it once told.
+		if (!payload.repair_issues && chance(0.15))
+			return {
+				facts: payload.facts.map(({ id, text }) => ({
+					id,
+					text: chance(0.5) ? text : text.split("; ").slice(1).join("; "),
+				})),
+			};
 		// Each fact without what the person took away; one that says nothing else goes.
 		return {
 			facts: payload.facts.map(({ id, text }) => ({
