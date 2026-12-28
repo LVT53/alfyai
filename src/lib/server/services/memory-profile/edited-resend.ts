@@ -159,7 +159,8 @@ function acceptedSibling(tx: Tx, source: Source, superseded: string[]) {
 /**
  * Records that a changed message was refused for good as an edit of its earlier
  * version, with what stays out for it (`excludeRefusedSourceEdit`): the facts
- * its edit took away, and every fact shown together with one of them. Returns
+ * its edit took away, and every fact shown together with one of them, of which
+ * those another chat said still get their own line (`saidElsewhere`). Returns
  * what the refused edit changed and took away, or null when there is nothing to
  * record: it was accepted, never written, or refused before this rule.
  */
