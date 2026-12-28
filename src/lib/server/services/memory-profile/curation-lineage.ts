@@ -1,4 +1,5 @@
 import { and, eq, inArray, or, sql } from "drizzle-orm";
+import type { DatabaseInstance } from "$lib/server/db";
 import {
 	memoryActions,
 	memoryBanks,
@@ -19,6 +20,52 @@ export function isEditResendWithdrawal(
 	source: Pick<typeof memorySourceRevisions.$inferSelect, "context">,
 ): boolean {
 	return parseJsonRecord(source.context).editResendWithdrawal === true;
+}
+
+/** On a message the person changed while it stood in the chat. Nothing clears it. */
+export const CHANGED_IN_CHAT = "changedInChat";
+
+/**
+ * Whether a message sent in the place of this one is the person's to be learned.
+ * Usually this version is withdrawn by that very change. It may also have been
+ * withdrawn before (its chat was moved and came back, a repair gave up its
+ * draft), or be cleaned up already, because the reply took so long. Then it
+ * counts if the person changed it where it stood, and nobody has yet: a message
+ * that was deleted, or changed already in another tab, has no second successor.
+ */
+export function mayBeReplaced(
+	database: Pick<DatabaseInstance, "select">,
+	source: Source,
+): boolean {
+	if (source.state !== "revoked") return false;
+	if (isEditResendWithdrawal(source)) return true;
+	if (parseJsonRecord(source.context)[CHANGED_IN_CHAT] !== true) return false;
+	const family = database
+		.select({
+			id: memorySourceRevisions.id,
+			messageId: memorySourceRevisions.messageId,
+			predecessorSourceId: memorySourceRevisions.predecessorSourceId,
+		})
+		.from(memorySourceRevisions)
+		.where(
+			and(
+				eq(memorySourceRevisions.userId, source.userId),
+				eq(memorySourceRevisions.bankId, source.bankId),
+				eq(memorySourceRevisions.lineageId, source.lineageId),
+			),
+		)
+		.all();
+	const versions = new Set(
+		family
+			.filter(({ messageId }) => messageId === source.messageId)
+			.map(({ id }) => id),
+	);
+	return !family.some(
+		({ messageId, predecessorSourceId }) =>
+			messageId !== source.messageId &&
+			!!predecessorSourceId &&
+			versions.has(predecessorSourceId),
+	);
 }
 
 /** Walk only recorded predecessors inside one admitted chat lineage. */

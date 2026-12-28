@@ -4107,12 +4107,12 @@ it.each([
 		});
 		f.db.delete(f.s.messages).where(eq(f.s.messages.id, "before")).run();
 		if (mode === "ordinary withdrawal before resend") {
-			await expect(persist("after", "before")).rejects.toThrow(
-				"missing recorded source",
-			);
+			// Withdrawn before by something else, but changed where it stood in the
+			// chat: learned like a message said for the first time.
+			await persist("after", "before");
 			await h.engine.drain(job.memoryDeliveryJob);
 			expect(nativeDeletes).toContain(previous.id);
-			expect(retains).toEqual([]);
+			expect(retains.map(({ content }) => content)).toEqual([assertion]);
 			return;
 		}
 		if (mode === "wrong-generation")
@@ -4138,11 +4138,14 @@ it.each([
 				.run();
 		if (mode === "deferred cleanup before successor") {
 			await h.engine.drain(job.memoryDeliveryJob);
+			// The reply took longer than the cleanup waits.
 			expect(nativeDeletes).toContain(previous.id);
-			await expect(persist("after", "before")).rejects.toThrow(
+			await persist("after", "before");
+			await h.engine.drain(job.memoryDeliveryJob);
+			expect(retains.map(({ content }) => content)).toEqual([assertion]);
+			await expect(persist("late", "before")).rejects.toThrow(
 				"missing recorded source",
 			);
-			expect(retains).toEqual([]);
 			return;
 		}
 		driftAfterWithdrawal =
