@@ -217,6 +217,7 @@ function oracle({
 			// Theirs again, whoever had said it before.
 			deleted.delete(value);
 			alsoDeleted.delete(value);
+			vanished.delete(value);
 		}
 	};
 	const isSaidTwice = (value: string) => (saying.get(value)?.size ?? 0) > 1;
@@ -352,6 +353,9 @@ function oracle({
 		inOneWithReplaced,
 		halves,
 		isSaidTwice,
+		/** Whether a chat or a note says it, and not only messages of the conversation. */
+		isSaidElsewhere: (value: string) =>
+			[...(saying.get(value) ?? [])].some((by) => !by.startsWith("message-")),
 		say: (values: string[], by: string) => {
 			says(values, by);
 			for (const value of values) if (!gone.has(value)) wanted.add(value);
@@ -368,7 +372,8 @@ function oracle({
 		/** The app lost a message and has not withdrawn it yet. */
 		vanish: (values: string[]) => {
 			for (const value of values) {
-				vanished.add(value);
+				// Another chat that says it too goes on saying it.
+				if (!isSaidTwice(value)) vanished.add(value);
 				unsure.add(value);
 			}
 		},
@@ -576,7 +581,11 @@ function oracle({
 										OF_A_CHAT.has(name) &&
 										["corrected", "replaced"].includes(gone.get(value) ?? "")
 									) &&
-									!(OF_THE_MESSAGE.has(name) && gone.get(value) === "replaced"),
+									!(
+										OF_THE_MESSAGE.has(name) && gone.get(value) === "replaced"
+									) &&
+									// Asked again whether the entry still says it, until that is clear.
+									!(name === "entry_facts" && unclear.has(value)),
 							)
 							.map((value) => `${name}: ${value} was ${gone.get(value)}`),
 					);
@@ -1255,10 +1264,13 @@ async function history(seed: number) {
 			.flat();
 	};
 	/**
-	 * What stood in one entry with a changed text stays out with it when the change
-	 * is refused: its wording could still say what is gone.
+	 * What messages of the conversation said that stood in one entry with a changed
+	 * text stays out with it when the change is refused, until they are learned
+	 * again: their words could still say what is gone. What another chat or a note
+	 * said goes on in its own words.
 	 */
-	const goesAlong = (values: string[]) => {
+	const goesAlong = (held: string[]) => {
+		const values = held.filter((value) => !person.isSaidElsewhere(value));
 		person.doubt(values);
 		for (const value of values) wentAlong.add(value);
 	};
