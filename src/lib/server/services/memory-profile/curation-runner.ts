@@ -4415,8 +4415,7 @@ export async function checkSourceDependencyCuration(
  * - Before any native write, every fact sharing a live Hindsight observation
  *   with a taken fact joins the family: Hindsight rebuilds such a card over
  *   the facts left, and its words can still carry what was taken, so none of
- *   it is published. What another chat said of them goes on in the words it was
- *   accepted with (`saidElsewhere`, excluded-evidence.ts).
+ *   it is published (limit D).
  * - Hindsight then invalidates each taken fact still live under its chat.
  *
  * The first of these is `recordRefusedSourceEdit` (`edited-resend.ts`).

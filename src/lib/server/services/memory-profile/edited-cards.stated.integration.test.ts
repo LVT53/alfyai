@@ -413,6 +413,20 @@ describe("the answer about an entry's facts", () => {
 		expect(c.page()).toEqual(["Has a shed. It is big.", garden.other]);
 	});
 
+	it("leaves what it says is not there its line when only the wording changed", async () => {
+		// Unclear about the shed, clear about the cat, which the entry never said.
+		const card = "There is a shed";
+		const c = await edited({ ...garden, card, adds: "" }, (facts) => ({
+			fully_said: [],
+			not_said: facts
+				.filter(({ text }) => text === garden.other)
+				.map(({ id }) => id),
+		}));
+		expect(c.page()).toEqual([garden.other, card]);
+		await c.splitUp();
+		expect(c.page()).toEqual([garden.other, card]);
+	});
+
 	it("is asked for again when nothing of it was kept", async () => {
 		const f = await editedMemory(h);
 		f.hindsight.takes = () => "The garden is big";
