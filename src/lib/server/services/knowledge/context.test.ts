@@ -147,7 +147,8 @@ vi.mock("../memory-behavior-log", () => ({
 	countRecentMemoryBehaviorEventsBySubject: vi.fn(async () => new Map()),
 }));
 
-vi.mock("../memory-profile/revisions", () => ({
+vi.mock("../memory-profile/revisions", async (importOriginal) => ({
+	...(await importOriginal<typeof import("../memory-profile/revisions")>()),
 	hasNativeMemoryScopeBoundary: () => false,
 }));
 
