@@ -217,6 +217,7 @@ function oracle({
 			// Theirs again, whoever had said it before.
 			deleted.delete(value);
 			alsoDeleted.delete(value);
+			vanished.delete(value);
 		}
 	};
 	const isSaidTwice = (value: string) => (saying.get(value)?.size ?? 0) > 1;
@@ -371,7 +372,8 @@ function oracle({
 		/** The app lost a message and has not withdrawn it yet. */
 		vanish: (values: string[]) => {
 			for (const value of values) {
-				vanished.add(value);
+				// Another chat that says it too goes on saying it.
+				if (!isSaidTwice(value)) vanished.add(value);
 				unsure.add(value);
 			}
 		},
@@ -579,7 +581,11 @@ function oracle({
 										OF_A_CHAT.has(name) &&
 										["corrected", "replaced"].includes(gone.get(value) ?? "")
 									) &&
-									!(OF_THE_MESSAGE.has(name) && gone.get(value) === "replaced"),
+									!(
+										OF_THE_MESSAGE.has(name) && gone.get(value) === "replaced"
+									) &&
+									// Asked again whether the entry still says it, until that is clear.
+									!(name === "entry_facts" && unclear.has(value)),
 							)
 							.map((value) => `${name}: ${value} was ${gone.get(value)}`),
 					);
