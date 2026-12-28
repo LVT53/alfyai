@@ -59,6 +59,8 @@ describe("DegradedCapabilitiesBanner", () => {
 		vi.clearAllMocks();
 		vi.stubGlobal("matchMedia", (query: string) => ({
 			matches: query.includes("prefers-reduced-motion"),
+			addEventListener: vi.fn(),
+			removeEventListener: vi.fn(),
 		}));
 		sessionStorage.clear();
 		mockFetch.mockResolvedValue(degradedResponse);
@@ -229,6 +231,49 @@ describe("DegradedCapabilitiesBanner", () => {
 						"2 fiók memóriája figyelmet igényel",
 					),
 				);
+			},
+		);
+
+		it("waits on a phone's chat until the tools' message is dismissed", async () => {
+			vi.stubGlobal("matchMedia", () => ({
+				matches: true,
+				addEventListener: vi.fn(),
+				removeEventListener: vi.fn(),
+			}));
+			mockFetch.mockResolvedValue(degradedResponse);
+			mockSummary.mockResolvedValue(needing(2));
+			render(DegradedCapabilitiesBanner, { pollMs: 0, isAdmin: true });
+			await screen.findByTestId("degraded-capabilities-banner");
+			await vi.advanceTimersByTimeAsync(100);
+			expect(mockSummary).toHaveBeenCalledTimes(1);
+			expect(band()).not.toBeInTheDocument();
+
+			await fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+			await waitFor(() => expect(band()).toBeInTheDocument());
+		});
+
+		it.each([
+			["card", false],
+			["strip", true],
+		] as const)(
+			"shows both where there is room (%s, small window: %s)",
+			async (variant, matches) => {
+				vi.stubGlobal("matchMedia", () => ({
+					matches,
+					addEventListener: vi.fn(),
+					removeEventListener: vi.fn(),
+				}));
+				mockFetch.mockResolvedValue(degradedResponse);
+				mockSummary.mockResolvedValue(needing(2));
+				render(DegradedCapabilitiesBanner, {
+					pollMs: 0,
+					isAdmin: true,
+					variant,
+				});
+				await waitFor(() => expect(band()).toBeInTheDocument());
+				expect(
+					await screen.findByTestId("degraded-capabilities-banner"),
+				).toBeInTheDocument();
 			},
 		);
 
