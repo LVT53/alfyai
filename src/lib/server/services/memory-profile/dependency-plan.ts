@@ -375,17 +375,27 @@ function otherRevisions(tx: Tx, ids: string[]): string[] {
 		.map(({ id }) => id);
 }
 
-/** Exact stored provenance only. Discovery is bounded before any mutation or acknowledgement. */
+/**
+ * Exact stored provenance only. Discovery is bounded before any mutation or
+ * acknowledgement. `standing` are the messages the change itself rests on: it
+ * finds them all as they were or does not finish, so none is held, however it
+ * is reached, nor is another wording of one.
+ */
 export function holdExplicitDependents(
 	tx: Tx,
 	userId: string,
 	bankId: string,
 	epoch: number,
 	roots: string[],
+	standing: string[] = roots,
 ): Source[] {
 	const seen = new Set(roots);
 	const rootCount = seen.size;
-	const rootIds = new Set(roots);
+	const rootIds = new Set([...roots, ...standing]);
+	const isWordingOfRoot = (source: Source) => {
+		const now = relearnedRevision(tx, source);
+		return !!now && (rootIds.has(now.original.id) || rootIds.has(now.live.id));
+	};
 	const dependents = new Map<string, Source>();
 	const lateCarriers = correctionCarriers(tx, userId, bankId, epoch, roots);
 	for (const carrier of lateCarriers) seen.add(carrier);
@@ -444,7 +454,8 @@ export function holdExplicitDependents(
 			.all();
 		frontier = [];
 		for (const { source, depends } of rows) {
-			if (depends && !rootIds.has(source.id)) dependents.set(source.id, source);
+			if (depends && !rootIds.has(source.id) && !isWordingOfRoot(source))
+				dependents.set(source.id, source);
 			if (seen.has(source.id)) continue;
 			seen.add(source.id);
 			frontier.push(source.id);
@@ -518,10 +529,11 @@ export function createDependencyRepairPlan(
 	bankId: string,
 	epoch: number,
 	roots: string[],
+	standing: string[] = roots,
 ): RepairPlan {
 	return planOf(
 		{ bankId, epoch, roots },
-		holdExplicitDependents(tx, userId, bankId, epoch, roots),
+		holdExplicitDependents(tx, userId, bankId, epoch, roots, standing),
 	);
 }
 
@@ -664,9 +676,14 @@ export function followLivingMessages(
 		if (now.id === source.id) continue;
 		add(planOf(plan, [{ ...now, state: "repair_held" }]));
 		add(
-			createDependencyRepairPlan(tx, owner.userId, owner.bankId, owner.epoch, [
-				now.id,
-			]),
+			createDependencyRepairPlan(
+				tx,
+				owner.userId,
+				owner.bankId,
+				owner.epoch,
+				[now.id],
+				plan.roots,
+			),
 		);
 		if (plan.steps.length > LIMIT)
 			throw new NativeMemoryError("memory_dependency_limit", false);
