@@ -214,6 +214,21 @@ it("is not tried while a Remove of the bank is unfinished", async () => {
 			intentJson: "{}",
 		} as typeof s.memoryActions.$inferInsert)
 		.run();
+	// What makes it unfinished is its job, which deletion-retry takes up again.
+	db.insert(s.memoryDeliveryJobs)
+		.values({
+			id: randomUUID(),
+			userId: h.userId,
+			bankId: c.f.bank.id,
+			epoch: c.f.bank.epoch,
+			kind: "action",
+			actionId: removal,
+			requestId: `action:${removal}`,
+			status: "failed",
+			errorCode: "native_unavailable",
+			completedAt: new Date(),
+		})
+		.run();
 	const { planBankRepair } = await import("./bank-repair-rules");
 	const later = () =>
 		db.transaction((tx) =>
