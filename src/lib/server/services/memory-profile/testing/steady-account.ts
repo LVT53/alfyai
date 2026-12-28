@@ -58,7 +58,7 @@ export async function steadyAccount(h: EngineHarness) {
 		await c.write(
 			id,
 			said
-				.map((value) => (value.includes(" ") ? value : `Owns a ${value}`))
+				.map((value) => (/^\p{Lu}.* /u.test(value) ? value : `Owns a ${value}`))
 				.join(". "),
 			replaces,
 			chat,
