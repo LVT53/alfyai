@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { inArray } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest";
 import { bootEngine, type EngineHarness } from "../jobs/testing/harness";
@@ -23,6 +24,8 @@ const SEEDS = process.env.ONLY
 			(_, index) => index + 1 + Number(process.env.FROM ?? 0),
 		);
 const STEPS = 12;
+/** How many accounts begin with something removed before Hindsight was there. */
+const MIGRATED = Number(process.env.MIGRATED ?? 0.25);
 /** How the Edits of all histories ended, and what only Hindsight could still say. */
 const ends = new Map<string, number>();
 const tally = (end: string) => ends.set(end, (ends.get(end) ?? 0) + 1);
@@ -171,6 +174,8 @@ function oracle({
 	const taken = new Set<string>();
 	/** What a chat said instead of an Edit it replaced. */
 	const instead = new Set<string>();
+	/** Removed before Hindsight was there. */
+	const erased = new Set<string>();
 	/** In a message that is gone while nobody withdrew it yet. */
 	const vanished = new Set<string>();
 	/** What the last page's entries rested on: one set for each it may have been. */
@@ -436,6 +441,10 @@ function oracle({
 		saved: (value: string) => void taken.add(value),
 		/** A note the person was told is not saved. */
 		refuse: (value: string, by: string) => lose([value], "refused", by),
+		removedBefore: (value: string) => {
+			lose([value], "removed");
+			erased.add(value);
+		},
 		remove: (values: string[], unsaid: string[]) => {
 			lose(values, "removed");
 			for (const value of unsaid) unsure.add(value);
@@ -555,6 +564,13 @@ function oracle({
 					.flatMap((value) =>
 						gone.has(value) ? [`${value} was ${gone.get(value)}`] : [],
 					);
+			if (view.quiet)
+				expect(
+					[...view.learned]
+						.flatMap(valuesIn)
+						.filter((value) => erased.has(value)),
+					"Hindsight holds nothing removed before it was there",
+				).toEqual([]);
 			expect(why(view.page), "nothing taken away is on the page").toEqual([]);
 			expect(why(view.before), "nor on the page before").toEqual([]);
 			expect(why(view.recalled), "nor recalled").toEqual([]);
@@ -897,7 +913,9 @@ async function history(seed: number) {
 					[
 						"source memory_action_corrupt",
 						"source memory_candidate_unaccepted",
-						"source memory_unchanged_source_unverified",
+						// Not memory_unchanged_source_unverified: a changed message can end
+						// so when an Edit's repair learned its earlier version again while
+						// it waited (20013). Self-repair learns it, which the end demands.
 					].includes(failure),
 				),
 			"no chat is refused for what else the account holds",
@@ -1302,16 +1320,81 @@ async function history(seed: number) {
 					`${what}: ${person.gone.has(value) ? "gone since" : rows().some(({ text }) => valuesIn(text).includes(value)) ? "on the page" : "not on the page"}`,
 				);
 	};
-	return { log, verify, settle, steps, learn, jobs, chance, pick, lost };
+	/**
+	 * What the person removed in the release before Hindsight, as `migration.ts`
+	 * hands it on: the wish alone, with no facts, no outcome and its cleanup still
+	 * pending once it was applied.
+	 */
+	const migrate = async () => {
+		// Not the kayak: it would be a newer word on what the first Edit says.
+		const [removed, left] = [claim(pick(["boat", "tent", null])), claim(null)];
+		await write([removed, left]);
+		const source = f.db
+			.select()
+			.from(f.s.memorySourceRevisions)
+			.all()
+			.find((row) => row.messageId === message?.id);
+		const id = randomUUID();
+		f.db
+			.insert(f.s.memoryActions)
+			.values({
+				id,
+				userId: h.userId,
+				bankId: f.bank.id,
+				epoch: f.bank.epoch,
+				requestId: id,
+				kind: "migration_remove",
+				previousText: removed.text,
+				exclusionAcknowledged: true,
+				cleanupPending: true,
+				createdAt: new Date(),
+				intentJson: JSON.stringify({
+					request: {
+						kind: "remove",
+						requestId: id,
+						ref: {
+							scope: { kind: "personal" },
+							generation: "migration",
+							rowId: id,
+						},
+					},
+					before: removed.text,
+					sourceIds: [source?.id],
+					facts: [],
+				}),
+			})
+			.run();
+		log.push(`removed before Hindsight: ${removed.text}`);
+		person.removedBefore(removed.value);
+		await f.drain();
+	};
+	return {
+		log,
+		verify,
+		settle,
+		steps,
+		learn,
+		jobs,
+		chance,
+		pick,
+		lost,
+		migrate,
+	};
 }
 
 it.each(SEEDS)(
 	"keeps its promises through a random history (%i)",
 	async (seed) => {
 		vi.useFakeTimers({ toFake: ["Date"], now: Date.now() });
+		const account = await history(seed);
 		const { log, verify, settle, steps, learn, jobs, chance, pick, lost } =
-			await history(seed);
+			account;
 		try {
+			// By a chance of its own: the other seeds stay what they were.
+			if (randomness(~seed).chance(MIGRATED)) {
+				await account.migrate();
+				await verify();
+			}
 			for (let step = 0; step < STEPS; step++) {
 				// The person takes their time: what they say next is said later.
 				vi.setSystemTime(Date.now() + 60_000);
