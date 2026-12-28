@@ -318,148 +318,129 @@ describe("an Edit the judge has no reason to refuse", () => {
 	});
 });
 
-describe("a fact Hindsight filed under an entry that never said it", () => {
-	it("is on the page beside an Edit of that entry", async () => {
-		const f = await editedMemory(h);
-		f.answer(keepsEverything);
-		await f.say("cat", "Owns a cat", LATE);
-		await f.say("tea", "Drinks green tea", LATE, () => {
-			f.hindsight.observations = [
-				{ id: "o-garden", text: "Has a garden", facts: ["garden", "cat"] },
-				{ id: "o-kayak", text: "The kayak is purple", facts: ["purple"] },
-				{ id: "o-tea", text: "Drinks green tea", facts: ["tea"] },
-			];
-		});
-		f.hindsight.takes = () => "The garden is big";
-		f.model.mockImplementation(async (_prompt, input) => {
-			const payload = input as Record<string, unknown>;
-			if (!("edit_plan" in payload))
-				return { forget: [], replace: ["big"], preserve: [] };
-			return "proposed_facts" in payload || "displayed_observations" in payload
-				? valid
-				: { facts: payload.facts };
-		});
-		const text = "Has a big garden";
-		expect(
-			await f.act({ kind: "edit", rowId: "o-garden", text }),
-		).toMatchObject(applied);
-		const shown = [
-			"Drinks green tea",
-			text,
-			"Owns a cat",
-			"The kayak is purple",
-		];
-		expect(f.shown()).toEqual([...shown].sort());
-		f.answer(keepsEverything);
-		await f.say("maps", "Collects maps", LATE, () => {
-			f.hindsight.observations.push(
-				{ id: "o-cat", text: "Owns a cat", facts: ["cat"] },
-				{ id: "o-maps", text: "Collects maps", facts: ["maps"] },
-			);
-		});
-		expect(f.shown()).toEqual(["Collects maps", ...shown].sort());
-		// It is no part of the Edit: removing that leaves it.
-		const card = f.pub
-			.readPublishedMemory(h.userId, f.bank.id)
-			.find((row) => row.text === text);
-		await f.act({ kind: "remove", rowId: card?.nativeId ?? "" });
-		expect(f.shown()).toEqual(
-			["Collects maps", ...shown.filter((other) => other !== text)].sort(),
+describe("a value a chat replaced in an Edit, and another chat after that", () => {
+	/** The boat is red in the Edit, then blue, then white: Hindsight has one entry about it. */
+	const twice = async (more: string) => {
+		const c = await steadyAccount(h);
+		await c.send("one", ["mug"]);
+		const [red, blue, white] = [1, 2, 3].map(() => c.claim("boat"));
+		expect(await edit(c, "mug", `${red.text}${more}`)).toMatchObject(applied);
+		await saysLater(c, blue, [red.value]);
+		const said = () => c.f.shown().flatMap(c.valuesIn);
+		return { c, red, blue, white, said };
+	};
+
+	it.each([
+		["all of it", ""],
+		["a part of it", "; Owns a drum"],
+	])(
+		"shows the last value only, when the first replaced %s",
+		async (_part, more) => {
+			const { c, red, blue, white, said } = await twice(more);
+			expect(said()).toContain(blue.value);
+			const chat = await saysLater(c, white, [red.value, blue.value]);
+			const { recallMemory } = await import("../memory-context/native");
+			const hold = async () => {
+				expect(said()).toContain(white.value);
+				expect(said()).not.toContain(red.value);
+				expect(said()).not.toContain(blue.value);
+				if (more) expect(said()).toContain("drum");
+				const recalled = await recallMemory(h.userId, {
+					conversationId: "garden-chat",
+					query: "What is my boat",
+					tokenBudget: 2000,
+				});
+				expect(
+					recalled
+						.flatMap(({ text }) => c.valuesIn(text))
+						.filter((value) => [red.value, blue.value].includes(value)),
+				).toEqual([]);
+			};
+			await hold();
+			await c.send("more", ["rug"]);
+			await hold();
+			// With that chat gone, what it had replaced is so again, but not the Edit's.
+			await c.f.forget(chat.source.id, () => {
+				const hindsight = c.f.hindsight;
+				hindsight.observations.push({
+					id: "boat-again",
+					text: blue.text,
+					facts: [...hindsight.facts]
+						.filter(([, { text }]) =>
+							[red.value, blue.value].some((value) => text.includes(value)),
+						)
+						.map(([id]) => id),
+				});
+			});
+			expect(said()).toContain(blue.value);
+			expect(said()).not.toContain(red.value);
+		},
+	);
+
+	it("stays on the page when Hindsight joins it with a later fact and leaves it out", async () => {
+		const { c, red, blue, said } = await twice("");
+		await saysLater(
+			c,
+			{ value: "rug", text: "Owns a rug" },
+			[red.value, blue.value],
+			"Owns a rug, goes sailing",
 		);
+		expect(said()).toContain(blue.value);
+		await c.send("more", ["bell"]);
+		expect(said()).toContain(blue.value);
+		expect(said()).not.toContain(red.value);
+	});
+
+	it("stays on the page when nobody can tell whether the later chat changed it", async () => {
+		const { c, red, blue, white, said } = await twice("");
+		const judge = c.f.model.getMockImplementation();
+		let asked = 0;
+		c.f.model.mockImplementation(async (prompt, payload) => {
+			if (!(payload as { saved_facts?: unknown }).saved_facts)
+				return judge?.(prompt, payload);
+			asked++;
+			return { replaced: [{ id: "1" }] };
+		});
+		await saysLater(c, white, [red.value, blue.value]);
+		expect(asked).toBe(1);
+		expect(said()).toEqual(expect.arrayContaining([blue.value, white.value]));
+		expect(said()).not.toContain(red.value);
 	});
 });
 
-describe("a fact an edited entry may say in other words", () => {
-	const text = "Has a big garden; Owns a bell";
-	const line = "Was given a bell at work";
-	const besideCard = async () => {
-		const f = await editedMemory(h);
-		f.answer(keepsEverything);
-		const chat = await f.say("bell", line, LATE, () => {
-			f.hindsight.observations = [
-				{
-					id: "o-garden",
-					text: "Has a garden; Owns a bell",
-					facts: ["garden", "bell"],
-				},
-				{ id: "o-kayak", text: "The kayak is purple", facts: ["purple"] },
+describe("a judge that names the wrong fact of an Edit", () => {
+	it.each(["another", "every"])(
+		"ends only the one that has the old value, naming %s",
+		async (named) => {
+			const c = await steadyAccount(h);
+			await c.send("one", ["mug"]);
+			const [red, blue, oak] = [
+				c.claim("boat"),
+				c.claim("boat"),
+				c.claim("tent"),
 			];
-		});
-		f.hindsight.takes = () => "The garden is big";
-		/** The judge has the facts named changed to this. */
-		const change = (
-			facts: Record<string, string>,
-			plan: { forget?: string[]; replace?: string[] },
-		) =>
-			f.model.mockImplementation(async (_prompt, input) => {
-				const payload = input as Record<string, unknown>;
-				if (!("edit_plan" in payload))
-					return { forget: [], replace: [], preserve: [], ...plan };
-				return "proposed_facts" in payload ||
-					"displayed_observations" in payload
-					? valid
-					: {
-							facts: (payload.facts as Array<{ id: string; text: string }>).map(
-								({ id, text }) => ({ id, text: facts[id] ?? text }),
+			await edit(c, "mug", `${red.text}; ${oak.text}`);
+			const judge = c.f.model.getMockImplementation();
+			c.f.model.mockImplementation(async (prompt, payload) => {
+				const answer = (await judge?.(prompt, payload)) as {
+					replaced?: Array<{ id: string }>;
+				};
+				const { saved_facts } = payload as { saved_facts?: { id: string }[] };
+				const [found] = answer?.replaced ?? [];
+				return found && saved_facts
+					? {
+							replaced: (named === "every" ? saved_facts : [{ id: "2" }]).map(
+								({ id }) => ({ ...found, id }),
 							),
-						};
+						}
+					: answer;
 			});
-		change({}, { replace: ["big"] });
-		expect(
-			await f.act({ kind: "edit", rowId: "o-garden", text }),
-		).toMatchObject(applied);
-		// Nobody can tell that both say the same.
-		expect(f.shown()).toEqual([text, "The kayak is purple", line].sort());
-		const rowOf = (words: string) =>
-			f.pub
-				.readPublishedMemory(h.userId, f.bank.id)
-				.find((row) => row.text === words)?.nativeId ?? "";
-		const saysBell = () => {
-			const bank = f.db.select().from(f.s.memoryBanks).get();
-			return [bank?.generation, bank?.previousGeneration]
-				.flatMap((generation) =>
-					generation
-						? f.pub.readPublishedMemory(h.userId, f.bank.id, generation)
-						: [],
-				)
-				.some((row) => row.text.includes("bell"));
-		};
-		return { f, chat, change, rowOf, saysBell };
-	};
-
-	it("is said nowhere once its chat is deleted", async () => {
-		const { f, chat, saysBell } = await besideCard();
-		await f.forget(chat.source.id);
-		expect(saysBell()).toBe(false);
-		expect(f.shown().join()).toContain("garden is big");
-	});
-
-	it("goes with the card when the person removes that", async () => {
-		const { f, change, rowOf, saysBell } = await besideCard();
-		change({ garden: "", bell: "" }, { forget: ["garden", "bell"] });
-		expect(await f.act({ kind: "remove", rowId: rowOf(text) })).toMatchObject(
-			applied,
-		);
-		expect(saysBell()).toBe(false);
-	});
-
-	it("is changed with the card", async () => {
-		const { f, change, rowOf } = await besideCard();
-		change({ bell: "" }, { forget: ["bell"] });
-		const without = "Has a big garden";
-		expect(
-			await f.act({ kind: "edit", rowId: rowOf(text), text: without }),
-		).toMatchObject(applied);
-		expect(f.shown()).toEqual([without, "The kayak is purple"]);
-	});
-
-	it("takes the card's words along when the person removes it by itself", async () => {
-		const { f, change, rowOf, saysBell } = await besideCard();
-		change({ bell: "" }, { forget: ["bell"] });
-		expect(await f.act({ kind: "remove", rowId: rowOf(line) })).toMatchObject(
-			applied,
-		);
-		expect(saysBell()).toBe(false);
-		expect(f.shown().join()).toContain("garden is big");
-	});
+			await saysLater(c, blue, [red.value]);
+			if (judge) c.f.model.mockImplementation(judge);
+			await c.send("more", ["bell"]);
+			const said = c.f.shown().flatMap(c.valuesIn);
+			expect(said).toEqual(expect.arrayContaining([oak.value, blue.value]));
+			expect(said.includes(red.value)).toBe(named === "another");
+		},
+	);
 });

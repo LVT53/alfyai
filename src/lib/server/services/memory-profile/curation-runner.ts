@@ -38,6 +38,7 @@ import {
 	correctedBySavedMemory,
 	createCurationModel,
 	type EditedFact,
+	planEntryEdit,
 	planMemoryEdit,
 	repeatsTakenAway,
 	replacedSavedFacts,
@@ -60,6 +61,7 @@ import {
 import {
 	type EditedCard,
 	editFacts,
+	isDoubtful,
 	isStoodFor,
 	replacementOf,
 	type ShownRow,
@@ -1690,15 +1692,21 @@ async function executeMemoryAction(
 					.filter(({ id }) => !held.has(id))
 					.map(({ id }) => id),
 			};
-			const plan = await planMemoryEdit(
-				statedBefore(intent),
-				action.text ?? "",
-				model,
-				sharedSupportObservations,
-			);
+			const planned =
+				action.kind === "edit"
+					? await planStatedEdit(intent, action.text ?? "", model)
+					: {
+							plan: await planMemoryEdit(
+								statedBefore(intent),
+								"",
+								model,
+								sharedSupportObservations,
+							),
+						};
+			const { plan } = planned;
 			intent = {
 				...intent,
-				plan,
+				...planned,
 				// A staged draft from a prior attempt must still be checked or cleaned.
 				removalOnly:
 					action.kind === "edit" &&
@@ -2202,6 +2210,57 @@ function entryBeforeUpgrade(action: typeof memoryActions.$inferSelect) {
 		: undefined;
 }
 
+/** The plan of an Edit, and what the saved text says of what the entry held. */
+async function planStatedEdit(
+	intent: ActionIntentRecord,
+	text: string,
+	model: CurationModel,
+): Promise<
+	Required<Pick<ActionIntentRecord, "plan">> &
+		Pick<ActionIntentRecord, "statedFacts">
+> {
+	const { facts, entryFactIds = [], lostFactIds = [] } = intent;
+	const entry = [
+		...facts.filter(
+			({ id }) => entryFactIds.includes(id) && !lostFactIds.includes(id),
+		),
+		...(intent.besideFacts ?? []),
+	].map((fact) => ({ id: fact.id, text: factWords(fact) }));
+	const { plan, said, unsaid } = await planEntryEdit(
+		statedBefore(intent),
+		text,
+		entry,
+		model,
+	);
+	// One whose very words stand there needs no answer.
+	const parts = new Set(
+		[text, ...text.split(/[.;\n]+/)].map((part) => bareText(part)),
+	);
+	const word = new Set(
+		entry.flatMap(({ id, text }) => (parts.has(bareText(text)) ? [id] : [])),
+	);
+	const isClear = (id: string, isSaid: boolean) =>
+		entry.some(
+			(fact) => fact.id === id && !isDoubtful(text, fact.text, isSaid),
+		);
+	return {
+		plan,
+		statedFacts: {
+			said: [...new Set([...said.filter((id) => isClear(id, true)), ...word])],
+			unsaid: unsaid.filter((id) => !word.has(id) && isClear(id, false)),
+		},
+	};
+}
+
+/** A sentence without its end mark, its spacing and its capitals. */
+const bareText = (text: string) =>
+	text
+		.normalize("NFC")
+		.replace(/\s+/g, " ")
+		.trim()
+		.replace(/[.!?;]+$/, "")
+		.toLowerCase();
+
 /**
  * What the entry says as far as Hindsight still holds it: the whole of it, or,
  * once it lost some of the entry's facts, only the others, so that the Edit's
@@ -2327,8 +2386,8 @@ export async function askAboutEdits(
 	if (!questions.length) return undefined;
 	const verifiedSources = new Set(sourceIds);
 	const compared = new Set(
-		questions.flatMap(({ card, facts }) =>
-			[...card.own, ...card.covered, ...facts].map(({ id }) => id),
+		questions.flatMap(({ card, saved, facts }) =>
+			[...saved, ...card.covered, ...facts].map(({ id }) => id),
 		),
 	);
 	const assertCurrent = (tx: Tx) => {
@@ -2354,13 +2413,21 @@ export async function askAboutEdits(
 		NATIVE_DELIVERY_ATTEMPT_LIMIT;
 	const replaced = new Map<EditedCard, Map<string, Replacement>>();
 	const overruled = new Map<string, ReturnType<typeof overruledFact>[]>();
-	for (const { card, source, saidAt, newer, facts, message } of questions) {
+	for (const question of questions) {
+		const { card, saved, since, source, saidAt, newer, facts, message } =
+			question;
+		const savedFacts = saved.map(factWords);
 		const comparison = {
-			saved: {
-				text: card.words,
-				at: new Date(card.editedAt),
-				...(newer ? {} : { before: card.before }),
-			},
+			saved: since
+				? {
+						text: savedFacts.join("; "),
+						at: new Date(Math.max(...saved.map((fact) => fact.saidAt))),
+					}
+				: {
+						text: card.words,
+						at: new Date(card.editedAt),
+						...(newer ? {} : { before: card.before }),
+					},
 			said: { text: source.text, at: new Date(saidAt) },
 			facts: facts.map((fact) => ({ id: fact.id, text: factWords(fact) })),
 		};
@@ -2375,7 +2442,6 @@ export async function askAboutEdits(
 		}
 		try {
 			// What the person left of the entry as it was is not the Edit's to lose.
-			const savedFacts = card.own.map(factWords);
 			const values = await replacedSavedFacts(
 				{ ...comparison, savedFacts },
 				model,
@@ -2383,7 +2449,12 @@ export async function askAboutEdits(
 			const found = replaced.get(card) ?? new Map<string, Replacement>();
 			for (const [index, value] of values) {
 				const by = replacementOf(value, savedFacts[index], source, message);
-				if (by) found.set(card.own[index].id, by);
+				if (!by) continue;
+				// The value the Edit had is what an entry must not say, still.
+				if (since)
+					for (const id of since.recordedIds)
+						found.set(id, { ...by, old: since.by.old });
+				else found.set(saved[index].id, by);
 			}
 			if (found.size) replaced.set(card, found);
 		} catch (error) {
@@ -3076,8 +3147,11 @@ export async function leaveOutTakenAway(
 			),
 		)
 		.all();
-	const isRevoked = ({ id, text }: { id: string; text: string }) =>
-		before.some(
+	const isRevoked = (
+		{ id, text }: { id: string; text: string },
+		revoked = before,
+	) =>
+		revoked.some(
 			(row) =>
 				row.nativeFactId === id &&
 				(!row.nativeTextHash || row.nativeTextHash === memoryTextHash(text)),
@@ -3105,11 +3179,31 @@ export async function leaveOutTakenAway(
 			takenHashes.has(memoryTextHash(text)) ? [id] : [],
 		),
 	);
+	// What a refused version of this message left out, everything it had carried,
+	// is the app's caution and not something the person took away.
+	const cautious = new Set(
+		db
+			.select({ id: memoryActions.id })
+			.from(memoryActions)
+			.where(
+				and(
+					eq(memoryActions.bankId, source.bankId),
+					eq(memoryActions.kind, "source_edit"),
+					inArray(memoryActions.requestId, [...earlierIds, source.id]),
+					sql`json_extract(${memoryActions.intentJson}, '$.outcome') = 'rejected'`,
+				),
+			)
+			.all()
+			.map(({ id }) => id),
+	);
+	const byPerson = before.filter(
+		({ actionId }) => !actionId || !cautious.has(actionId),
+	);
 	const kept = [
 		...rememberedFacts(lineage)
 			.filter(
 				(fact) =>
-					!isRevoked(fact) &&
+					!isRevoked(fact, byPerson) &&
 					!overruledIds.has(fact.id) &&
 					!takenHashes.has(memoryTextHash(fact.text)),
 			)
@@ -3128,7 +3222,10 @@ export async function leaveOutTakenAway(
 		try {
 			for (const id of await repeatsTakenAway(
 				{
-					earlier: lineage.map(({ text }) => text),
+					// From a version that never was on the page nothing was taken away.
+					earlier: lineage.flatMap(({ text, acceptedGeneration }) =>
+						acceptedGeneration ? [text] : [],
+					),
 					kept,
 					now: source.text,
 					facts: unfamiliar,

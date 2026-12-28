@@ -47,6 +47,7 @@ type Payload = Record<string, unknown> & {
 	older_message?: { text: string };
 	earlier_messages?: string[];
 	still_remembered?: string[];
+	entry_facts?: Array<{ id: string; text: string }>;
 };
 
 /** What the judge was asked about the person's Edits and Removes, and answered. */
@@ -383,12 +384,25 @@ export async function randomAccount(
 			return question(payload);
 		const before = new Set(valuesIn(payload.displayed_before ?? ""));
 		const after = new Set(valuesIn(payload.user_saved_after ?? ""));
-		if (!payload.edit_plan && !payload.chronological_changes)
+		if (!payload.edit_plan && !payload.chronological_changes) {
+			// Of a fact it is vague about it says nothing, or both.
+			const [said, unsaid]: string[][] = [[], []];
+			for (const { id, text } of payload.entry_facts ?? []) {
+				const isSaid = valuesIn(text).every((value) => after.has(value));
+				const [clear, contrary] = isSaid ? [said, unsaid] : [unsaid, said];
+				if (!chance(judge.vague)) clear.push(id);
+				else if (chance(0.5)) {
+					clear.push(id);
+					contrary.push(id);
+				}
+			}
 			return {
 				forget: without(before, after),
 				replace: without(after, before),
 				preserve: without(before, new Set(without(before, after))),
+				...(payload.entry_facts && { fully_said: said, not_said: unsaid }),
 			};
+		}
 		if (!payload.facts) {
 			const verdict = review(payload);
 			const originals = new Map(

@@ -117,6 +117,7 @@ export async function submitMemoryAction(
 		}
 		let before = "";
 		let previousResultActionId: string | undefined;
+		let besideFacts: ActionIntentRecord["facts"] | undefined;
 		let sourceIds: string[] = [];
 		let facts: ActionIntentRecord["facts"] = [];
 		let familyFactIds: string[] | undefined;
@@ -148,14 +149,16 @@ export async function submitMemoryAction(
 			).find((r) => r.nativeId === action.ref.rowId);
 			if (!row) throw new MemoryRequestError("stale_memory", 409);
 			before = row.text;
-			if (action.kind === "edit") previousResultActionId = row.editActionId;
-			// An edited memory also says what its Edit left as it was, and what
-			// only may say the same goes with it.
+			if (action.kind === "edit") {
+				previousResultActionId = row.editActionId;
+				besideFacts = row.beside;
+			}
+			// An edited memory also says what its Edit left as it was. What it does
+			// not say, or not for sure, is on the page by itself and stays there.
 			targetIds = new Set(
 				[
 					...readAcknowledgedFacts(row.sourceFingerprintsJson),
 					...(row.covered ?? []),
-					...(row.perhaps ?? []),
 				].map((f) => f.id),
 			);
 			// Every row of the generation the person saw, hidden ones too (a
@@ -220,6 +223,7 @@ export async function submitMemoryAction(
 			sourceIds,
 			facts,
 			...(targetIds.size ? { entryFactIds: [...targetIds] } : {}),
+			...(besideFacts?.length ? { besideFacts } : {}),
 			...(familyFactIds ? { familyFactIds } : {}),
 		};
 		tx.insert(memoryActions)

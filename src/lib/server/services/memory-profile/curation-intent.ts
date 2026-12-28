@@ -67,20 +67,32 @@ export interface ActionIntentRecord {
 	 * ended, once it did.
 	 */
 	entryFactIds?: string[];
+	/**
+	 * Of the facts of that entry, what the text the person saved says in full and
+	 * what it says nothing of, by id, as the judge answered when it was planned.
+	 * One in neither list is unclear.
+	 */
+	statedFacts?: { said: string[]; unsaid: string[] };
+	/**
+	 * What the page showed beside the card this Edit was made on, of the entry
+	 * that card had come from. The Edit does not change it, but is asked about it
+	 * too: its text may say it, and Hindsight may still have it in that entry.
+	 */
+	besideFacts?: ActionIntentRecord["facts"];
 	/** Of the facts this action read, those Hindsight no longer held. */
 	lostFactIds?: string[];
 	/**
 	 * Once a chat of the Edit was learned again, or a newer one replaced part of
 	 * it: all the facts it stands on now, those it left as they were (`covered`,
-	 * and `unsaid` where its words do not say them) and those that are no longer
-	 * so (`replaced`), in place of those it recorded.
+	 * with `said` as in `statedFacts`) and those that are no longer so
+	 * (`replaced`), in place of those it recorded.
 	 */
 	rebuiltFacts?: Array<{
 		id: string;
 		text: string;
 		sourceId?: string;
 		covered?: true;
-		unsaid?: true;
+		said?: "yes" | "no";
 		replaced?: Replacement;
 	}>;
 	overruledFacts?: Array<{ id: string; sourceId: string; textHash: string }>;
@@ -112,6 +124,15 @@ export interface ActionIntentRecord {
 			proposal: Array<{ id: string; text: string }>;
 		}>;
 	};
+}
+
+function isStatedFacts(value: unknown) {
+	return (
+		isJsonRecord(value) &&
+		[value.said, value.unsaid].every(
+			(ids) => Array.isArray(ids) && ids.every((id) => typeof id === "string"),
+		)
+	);
 }
 
 function isReplacement(value: unknown) {
@@ -210,7 +231,8 @@ export function parseActionIntent(json: string | null): ActionIntentRecord {
 				ids !== undefined &&
 				(!Array.isArray(ids) || ids.some((id) => typeof id !== "string")),
 		) ||
-		[value.rebuiltFacts, value.overruledFacts].some(
+		(value.statedFacts !== undefined && !isStatedFacts(value.statedFacts)) ||
+		[value.rebuiltFacts, value.overruledFacts, value.besideFacts].some(
 			(facts) =>
 				facts !== undefined &&
 				(!Array.isArray(facts) ||

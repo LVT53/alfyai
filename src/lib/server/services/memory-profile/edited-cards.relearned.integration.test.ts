@@ -177,7 +177,8 @@ describe("an Edit that only took something away, its chat learned again", () => 
 			(payload as { newer_message?: unknown }).newer_message
 				? {
 						relation: "different_value",
-						saved_value: "The lamp is owned",
+						// Copied from the fact as it is worded now, as the question asks.
+						saved_value: "lamp",
 						new_value: "Owns a bell",
 					}
 				: judge?.(prompt, payload),
@@ -281,10 +282,12 @@ describe("an edited memory that also says a fact the person left as it was", () 
 		return c;
 	};
 
-	it("goes on saying all of it, and says it once", async () => {
+	it("goes on saying all of it, beside a line of what is worded anew", async () => {
 		const c = await corrected([["vase", "lamp", "bell"]]);
 		expect(c.shown()).toEqual([
 			"A drum is something they possess",
+			// Nobody was asked whether these words say no more than the card's.
+			"A vase is something they possess",
 			"Owns a vase and a bell",
 		]);
 	});
