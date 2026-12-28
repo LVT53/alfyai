@@ -617,6 +617,10 @@ export async function applyMemoryEdit(
 	throw Error("memory_edit_rejected");
 }
 
+/** What that means for the page after the Edit. */
+const OTHER_ENTRIES_SHOWN =
+	" The same holds for displayed_observations: such an entry may read there without the changed or dropped detail, or be told by another row, and that is no missing observation. The detail itself must still not remain in any of them.";
+
 function checkOmissionOrigins(
 	raw: unknown,
 	changed: EditedFact[],
@@ -916,6 +920,8 @@ export async function checkMemoryEdit(
 		message?: ChangedMessage;
 		observations?: EditedFact[];
 		previousObservations?: EditedFact[];
+		/** Entries beside the one a person edited, on the same facts (`OTHER_ENTRIES`). */
+		otherEntries?: EditedFact[];
 		sourceAssertions?: Array<{
 			id: string;
 			originalSourceId?: string;
@@ -987,6 +993,7 @@ export async function checkMemoryEdit(
 			: "";
 	const messageRules = rulesOf(input.message);
 	const plan = planOf(input);
+	const otherEntries = chronology ? [] : (input.otherEntries ?? []);
 	const review = await invokeModel(
 		model,
 		chronology
@@ -1014,6 +1021,7 @@ export async function checkMemoryEdit(
 					(input.restorePrevious && input.sourceAssertions
 						? " This recovery contributes no new assertion. Discard any change from the interrupted edit."
 						: "") +
+					(otherEntries.length ? OTHER_ENTRIES + OTHER_ENTRIES_SHOWN : "") +
 					messageRules,
 		{
 			...(chronology
@@ -1022,6 +1030,7 @@ export async function checkMemoryEdit(
 						displayed_before: input.before,
 						user_saved_after: input.after,
 						edit_plan: plan,
+						...namedEntries(otherEntries),
 						...(input.orderedEdits
 							? { ordered_edits: input.orderedEdits }
 							: {}),

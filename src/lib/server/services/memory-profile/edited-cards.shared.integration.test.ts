@@ -111,6 +111,29 @@ describe("a fact that another line of the page rested on too", () => {
 		expect(page().join()).not.toContain("hazelnut");
 	});
 
+	it("is named to the last check as an entry beside the edited one", async () => {
+		const { f } = await edited();
+		const last = f.model.mock.calls.findLast(
+			([, input]) =>
+				(input as object) && "displayed_observations" in (input as object),
+		);
+		expect(last?.[1]).toMatchObject({ other_entries: [OTHER] });
+		expect(last?.[0]).toContain("other_entries are entries");
+		expect(last?.[0]).toContain("must still not remain in any of them");
+	});
+
+	it("is not named where there is none, and to no Remove", async () => {
+		const { f, judge, rowOf } = await edited(LEFT, [ENTRY]);
+		const named = () =>
+			f.model.mock.calls.filter(([, input]) =>
+				JSON.stringify(input).includes("other_entries"),
+			);
+		expect(named()).toEqual([]);
+		judge({ raw: "", "corrected-1": "" });
+		await f.act({ kind: "remove", rowId: rowOf(EDITED) });
+		expect(named()).toEqual([]);
+	});
+
 	it("has none when the card says all that is left of it", async () => {
 		const { page } = await edited("User is allergic to walnuts.");
 		expect(page()).toEqual([EDITED]);
