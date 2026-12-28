@@ -6166,12 +6166,12 @@ function handleDrop(event: DragEvent) {
 	@media (max-width: 1023px) {
 		/* The open notice and count share a row. Its thread keeps the rest of the
 		   short keyboard viewport, and file links cannot pass under the count. */
-		.chat-status:has(:global(.chat-health)) {
+		.chat-status:has(:global(.chat-health > *)) {
 			display: flex;
 			align-items: flex-start;
 		}
 
-		:global(.chat-health) + .artifact-counter-pill:not([hidden]) {
+		:global(.chat-health:has(> *)) + .artifact-counter-pill:not([hidden]) {
 			position: static;
 			flex: none;
 			margin: var(--space-xs) max(var(--space-md), env(safe-area-inset-right, 0px)) 0 var(--space-xs);

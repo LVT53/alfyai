@@ -98,9 +98,10 @@ onMount(() => {
 });
 </script>
 
-<!-- One box for both: the chat page lays its status boxes out side by side on a narrow window. -->
-{#if visible || memoryTrouble}
-	<div class:chat-health={variant === 'card'}>
+<!-- One box for both: the chat page lays its status boxes out side by side on a narrow window.
+     It stays while it is empty: taken away with its last notice, that notice would have no way out to show. -->
+{#if isAdmin}
+	<div class="admin-notices" class:chat-health={variant === 'card'}>
 		{#if visible}
 			<Notice
 				shape="band"
@@ -146,11 +147,18 @@ onMount(() => {
 {/if}
 
 <style>
-	.chat-health {
-		container: notices / inline-size;
+	.admin-notices {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
 		gap: var(--space-sm);
+	}
+
+	.admin-notices:not(:has(> *)) {
+		display: none;
+	}
+
+	.chat-health {
+		container: notices / inline-size;
 		width: min(100%, 780px);
 		margin: 0 auto var(--space-sm);
 	}
