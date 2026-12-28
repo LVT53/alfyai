@@ -605,7 +605,11 @@ export function followLivingMessages(
 			continue;
 		const now = relearnedRevision(tx, source)?.original;
 		if (now?.id !== source.id) superseded.push({ step, into: now?.id });
-		if (!now || now.state === "repair_held") continue;
+		if (!now) continue;
+		// Held already, but not by this plan: perhaps by an earlier try of this very
+		// job, which had planned it and lost that with its checkpoint. Left out here,
+		// it would be held for good with nobody to learn it again. If another job is
+		// at it as well, whichever is second finds what the first one learned.
 		tx.update(memorySourceRevisions)
 			.set({ state: "repair_held" })
 			.where(eq(memorySourceRevisions.id, now.id))
