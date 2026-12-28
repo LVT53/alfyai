@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { bootEngine, type EngineHarness } from "../jobs/testing/harness";
+import { everyReader, thatSay } from "./testing/memory-readers";
 import {
 	deleteMessage,
 	type SteadyAccount,
@@ -325,6 +326,223 @@ describe("one earlier message deleted", () => {
 		});
 		await c.wait();
 		await c.ended(["lamp"]);
+	});
+});
+
+describe("a corrected message learned again in other words", () => {
+	/**
+	 * Hindsight learns `facts` of the message, and `again` once the one before it
+	 * is deleted. The judge takes the old value out of a fact with `corrects`.
+	 */
+	async function corrected(told: {
+		message: string;
+		facts: string[];
+		again: string[];
+		edit: [from: string, to: string];
+		corrects: (fact: string) => string;
+	}) {
+		const c = await steadyAccount(h);
+		const { hindsight, fetcher, model } = c.f;
+		let isAgain = false;
+		let learned = 0;
+		const native = fetcher.getMockImplementation();
+		fetcher.mockImplementation(async (url, init) => {
+			const response = (await native?.(url, init)) ?? new Response("{}");
+			if (init?.method !== "POST" || !String(url).endsWith("/memories"))
+				return response;
+			const [{ document_id, content, timestamp }] = JSON.parse(
+				String(init.body),
+			).items;
+			const texts = content.startsWith("{")
+				? [JSON.parse(content).after]
+				: content.includes(told.message)
+					? isAgain
+						? told.again
+						: told.facts
+					: [];
+			const mine = [...hindsight.facts].filter(
+				([, fact]) => fact.document === document_id,
+			);
+			if (!texts.length || mine.some(([id]) => id.startsWith("told-")))
+				return response;
+			for (const [id] of mine) hindsight.facts.delete(id);
+			hindsight.observations = hindsight.observations.filter(({ facts }) =>
+				facts.every((id) => hindsight.facts.has(id)),
+			);
+			for (const text of texts) {
+				const id = `told-${++learned}`;
+				hindsight.facts.set(id, {
+					text,
+					document: document_id,
+					at: timestamp,
+				});
+				hindsight.observations.push({ id: `o-${id}`, text, facts: [id] });
+			}
+			return response;
+		});
+		const judge = model.getMockImplementation();
+		model.mockImplementation(async (prompt, input) => {
+			const payload = input as {
+				edit_plan?: object;
+				facts?: Array<{ id: string; text: string }>;
+				displayed_before?: string;
+				user_saved_after?: string;
+				entry_facts?: Array<{ id: string }>;
+			};
+			if (payload.edit_plan && payload.facts)
+				return {
+					facts: payload.facts.map(({ id, text }) => ({
+						id,
+						text: corrects(text),
+					})),
+				};
+			if (!payload.edit_plan && payload.displayed_before)
+				return {
+					forget: [payload.displayed_before],
+					replace: payload.user_saved_after ? [payload.user_saved_after] : [],
+					preserve: [],
+					...(payload.entry_facts && {
+						fully_said: [],
+						not_said: payload.entry_facts.map(({ id }) => id),
+					}),
+				};
+			return judge?.(prompt, input);
+		});
+		let corrects = told.corrects;
+		const shown = () =>
+			c.f
+				.shown()
+				.filter(
+					(text) => !["Has a garden", "The kayak is purple"].includes(text),
+				);
+		const act = async (
+			kind: "edit" | "remove",
+			line: string,
+			text = "",
+			judged = corrects,
+		) => {
+			corrects = judged;
+			const rowId =
+				c.f.pub
+					.readPublishedMemory(h.userId, c.f.bank.id)
+					.find((row) => row.text === line)?.nativeId ??
+				expect.fail(`no entry says ${line}`);
+			expect(
+				await c.f.act(
+					kind === "edit" ? { kind, rowId, text } : { kind, rowId },
+				),
+			).toMatchObject({ status: "applied" });
+		};
+		await c.send("first", ["mug"]);
+		await c.send("second", [told.message]);
+		await act("edit", ...told.edit);
+		isAgain = true;
+		const forget = async (id = "first") => {
+			await deleteMessage(id);
+			await c.f.drain();
+			await c.wait();
+			expect(c.jobs()).toEqual([]);
+		};
+		return { c, shown, act, forget };
+	}
+	const LIDL = {
+		message: "I work at Lidl and I have two sons.",
+		facts: ["The user works at Lidl.", "The user has two sons."],
+		again: ["The user works at Lidl and has two sons."],
+		edit: ["The user works at Lidl.", "The user works at Aldi."] as [
+			string,
+			string,
+		],
+		corrects: (fact: string) => fact.replace("works at Lidl", "works"),
+	};
+
+	const HUNGARIAN = {
+		message: "A Lidlben dolgozom, és két fiam van.",
+		facts: [
+			"A felhasználó a Lidlben dolgozik.",
+			"A felhasználónak két fia van.",
+		],
+		again: ["A felhasználó a Lidlben dolgozik, és két fia van."],
+		edit: [
+			"A felhasználó a Lidlben dolgozik.",
+			"A felhasználó az Aldiban dolgozik.",
+		] as [string, string],
+		corrects: (fact: string) => fact.replace("a Lidlben", "az Aldiban"),
+	};
+
+	it.each([
+		["English", LIDL, "The user works and has two sons.", "sons"],
+		[
+			"Hungarian",
+			HUNGARIAN,
+			"A felhasználó az Aldiban dolgozik, és két fia van.",
+			"fia",
+		],
+	])(
+		"still shows what else one fact tells now (%s)",
+		async (_language, told, line, other) => {
+			const { c, shown, forget } = await corrected(told);
+			expect(shown()).toEqual(
+				expect.arrayContaining([told.edit[1], told.facts[1]]),
+			);
+			await forget();
+			expect(shown()).toEqual([told.edit[1], line].sort());
+			const read = await everyReader(h, c.f, [other, "Lidl"]);
+			expect(thatSay(read, other)).toEqual(
+				expect.arrayContaining(["list", "filtered", "search", "recall"]),
+			);
+			// Its details quote the person's message and the card's earlier version.
+			expect(thatSay(read, "Lidl")).toEqual(["details"]);
+		},
+	);
+
+	it.each([
+		["the same words", "The user works at Lidl."],
+		["others", "The user is employed by Lidl."],
+	])(
+		"shows the card alone when there was nothing else, learned in %s",
+		async (_words, again) => {
+			const { shown, forget } = await corrected({
+				...LIDL,
+				message: "I work at Lidl.",
+				facts: [LIDL.facts[0]],
+				again: [again],
+				corrects: (fact) => fact.replace(/ (at|by) Lidl/, ""),
+			});
+			await forget();
+			expect(shown()).toEqual(["The user works at Aldi."]);
+		},
+	);
+
+	it.each([
+		[
+			"what the Edit took away",
+			{
+				...LIDL,
+				facts: LIDL.again,
+				edit: [LIDL.again[0], LIDL.edit[1]] as [string, string],
+				corrects: (fact: string) =>
+					fact === LIDL.again[0] ? "The user works." : fact.replace("Lidl", ""),
+				again: ["The user has two sons and works at Lidl."],
+			},
+			"sons",
+		],
+		[
+			"an old value the judge overlooked",
+			{
+				...LIDL,
+				corrects: (fact: string) =>
+					fact === LIDL.again[0]
+						? "The user has two sons and works at Lidl."
+						: LIDL.corrects(fact),
+			},
+			"Lidl",
+		],
+	])("gives no line to %s", async (_what, told, taken) => {
+		const { shown, forget } = await corrected(told);
+		await forget();
+		expect(shown()).toEqual(["The user works at Aldi."]);
+		expect(shown().join()).not.toContain(taken);
 	});
 });
 
