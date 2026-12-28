@@ -718,9 +718,11 @@ export function editFacts(intent: ActionIntentRecord): {
 		.map((fact) => ({ ...fact, text: proposed.get(fact.id) ?? fact.text }))
 		.filter(({ id, text }) => !entry.has(id) && text.trim());
 	// An Edit that only takes away or words anew has for its own what it still
-	// says, and only if that is not known all it was made on.
+	// says, or else what it may say, and only if it says nothing of the entry all
+	// it was made on.
 	const stated = left.filter(({ id }) => isStated(id) === "yes");
-	const own = [made, stated].find((facts) => facts.length) ?? left;
+	const mayStand = left.filter(({ id }) => isStated(id) !== "no");
+	const own = [made, stated, mayStand].find((facts) => facts.length) ?? left;
 	return {
 		own,
 		covered: [...left.filter((fact) => !own.includes(fact)), ...beside].map(
