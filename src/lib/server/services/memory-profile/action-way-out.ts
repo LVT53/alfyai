@@ -1,15 +1,16 @@
-// The end of an Edit or a Remove that could not finish, however it got there.
+// The end of an Edit, a Remove or the deletion of a message that could not
+// finish, however it got there.
 //
-// Both change Hindsight in many steps, and each step expects the chats to be as
-// the one before left them. So there is no end to the ways one can stop, and a
-// Remove or an Edit left half done holds its account's learning. Once its tries
-// are used up (`wayOutIsDue`), its job no longer goes on from what it had
-// planned. It takes the chats it touched out of Hindsight, asks no judge, and
-// ends: a Remove is done, an Edit is refused, and the person's earlier words
-// stand. Every message that still says what was learned of it is recorded once
-// more, as a message of its own, and learned by the ordinary delivery. That one
-// leaves out what the person took away or corrected, by its meaning
-// (`leaveOutTakenAway`), and self-repair, Retry and Administration know it.
+// Each changes Hindsight in many steps, and each step expects the chats to be as
+// the one before left them. So there is no end to the ways one can stop, and one
+// left half done holds its account's learning. Once its tries are used up
+// (`wayOutIsDue`), its job no longer goes on from what it had planned. It takes
+// the chats it touched out of Hindsight, asks no judge, and ends: a Remove or a
+// deletion is done, an Edit is refused, and the person's earlier words stand.
+// Every message that still says what was learned of it is recorded once more, as
+// a message of its own, and learned by the ordinary delivery. That one leaves out
+// what the person took away or corrected, by its meaning (`leaveOutTakenAway`),
+// and self-repair, Retry and Administration know it.
 //
 // Until those are learned again their entries are off the page. The deletes come
 // first and may be repeated; ending the action and recording the messages are
@@ -28,6 +29,11 @@
 // without a publication, so none waits for another. A document Hindsight will
 // not let go of keeps it in the first: it is tried for ever, an hour apart, and
 // Administration says so (`deletionsGoingOn`).
+//
+// A deletion has no action, so its debt stands on the row of the message that
+// was deleted and names only the others: that message leaves Hindsight before
+// anything else, and `recordAnew` learns none that is gone. It needs to hold no publication: those
+// others are `repair_held`, which none shows, and only its own job reads it.
 
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray, isNull, like, ne, or } from "drizzle-orm";
@@ -51,13 +57,52 @@ import {
 } from "./dependency-plan";
 import type { NativeSettlement } from "./dependency-repair";
 import type { HindsightClient } from "./hindsight-client";
+import { parseJsonRecord } from "./internal-json";
 import { awaitsDelivery, isNote, lineageOf, recordAnew } from "./learn-again";
-import { publishNativeSnapshot } from "./publication";
-import { assertMemoryBankAccess, memoryTextHash } from "./revisions";
+import { deleteWithdrawnRows, publishNativeSnapshot } from "./publication";
+import {
+	assertMemoryBankAccess,
+	DELETION_WAY_OUT,
+	memoryTextHash,
+} from "./revisions";
 
 type Source = typeof memorySourceRevisions.$inferSelect;
 type Action = typeof memoryActions.$inferSelect;
+type Bank = typeof memoryBanks.$inferSelect;
 type Context = JobRunContext<typeof memoryDeliveryJobs>;
+type Debt = NonNullable<ActionIntentRecord["wayOut"]>;
+type Changes = ReturnType<typeof factsAfter>;
+
+/** What is ended: an Edit, a Remove or a deletion, as its row says now. */
+interface Unfinished {
+	debt: Debt | undefined;
+	/** Where its repair plan is saved, if its job has lost it. */
+	plan: string | null;
+	/** The revisions it was made on: what was learned beside them is touched too. */
+	roots: string[];
+	/** Other revisions it is known to have touched. */
+	sourceIds: string[];
+	/** The statement an Edit had added: taken out, and never learned again. */
+	addedSourceId?: string;
+	/** The message whose deletion this is. */
+	deletedSourceId?: string;
+}
+
+/** What differs between the three. */
+interface Ending {
+	/** Undefined once there is nothing left to end. */
+	read: (tx: Tx) => Unfinished | undefined;
+	save: (tx: Tx, debt: Debt) => void;
+	/** What it changes in the person's own notes; an Edit puts back what it had. */
+	changes: Changes;
+	putsBack: boolean;
+	actionId?: string;
+	/** Its own part of the write that ends it. */
+	settle: (tx: Tx, bank: Bank) => void;
+	/** After that write has published. */
+	settled?: (tx: Tx, bank: Bank) => void;
+	end: (apply: (tx: Tx) => void) => Promise<unknown>;
+}
 
 /** Its own failures: one more try as it was meant, like a chat's. */
 const OWN_TRIES = 1;
@@ -73,7 +118,7 @@ const isRefusal = (error: unknown) =>
 	error.code === "native_unavailable" &&
 	!error.retryable;
 
-/** Whether an Edit or Remove reopened with these tries takes the way out. */
+/** Whether one reopened with these tries takes the way out. */
 export function wayOutIsDue({ tried, proven }: Readonly<RepairTries>) {
 	return tried > OWN_TRIES || proven > PROVEN_TRIES;
 }
@@ -102,23 +147,17 @@ function heldBeside(tx: Tx, ctx: Context, sourceIds: string[]) {
 	}
 }
 
-/** The notes and messages an action touched or was about to, one list of revisions each. */
-function touched(
-	tx: Tx,
-	ctx: Context,
-	action: Action,
-	intent: ActionIntentRecord,
-) {
+/** The notes and messages it touched or was about to, one list of revisions each. */
+function touched(tx: Tx, ctx: Context, of: Unfinished) {
 	const plan = readDependencyRepairPlan(
-		ctx.row.checkpoint ?? action.intentJson ?? "{}",
+		ctx.row.checkpoint ?? of.plan ?? "{}",
 		ctx.row,
 	);
-	const held = heldBeside(tx, ctx, intent.sourceIds);
+	const held = heldBeside(tx, ctx, of.roots);
 	const ids = [
-		...intent.sourceIds,
+		...of.sourceIds,
 		// Those an earlier run deleted: a job loses its checkpoint when it fails.
-		...(intent.wayOut?.sourceIds ?? []),
-		...intent.facts.map(({ sourceId }) => sourceId),
+		...(of.debt?.sourceIds ?? []),
 		...(plan?.steps ?? []).flatMap((step) => [
 			step.originalId,
 			step.replacementId,
@@ -137,7 +176,7 @@ function touched(
 					inArray(memorySourceRevisions.id, [...new Set(ids)]),
 					like(memorySourceRevisions.eventId, `dependency:${ctx.row.id}:%`),
 				),
-				ne(memorySourceRevisions.id, intent.addedSourceId ?? ""),
+				ne(memorySourceRevisions.id, of.addedSourceId ?? ""),
 			),
 		)
 		.all();
@@ -198,6 +237,10 @@ function takenByOthers(action: Action, intent: ActionIntentRecord) {
 	);
 }
 
+/** Whether its way out has begun, or is due with these tries. */
+const takesWayOut = (ctx: Context, debt: Debt | undefined) =>
+	!!debt || wayOutIsDue(deliveryRetryStateOf(ctx.row.retryState).repair);
+
 /**
  * Ends this Edit or Remove if its tries are used up. False: it is not due, and
  * the job goes on as it was meant.
@@ -225,16 +268,167 @@ export async function endStuckAction(
 					(intent.outcome === "rejected" && action.cleanupPending);
 		return isOpen ? { action, intent } : undefined;
 	};
+	const readNow = (tx: Tx) => {
+		const now = read(tx);
+		if (!now) throw new NativeMemoryError("memory_cancelled", false);
+		return now;
+	};
 	const stuck = db.transaction(read);
-	if (
-		!stuck ||
-		!(
-			stuck.intent.wayOut ||
-			wayOutIsDue(deliveryRetryStateOf(ctx.row.retryState).repair)
-		)
-	)
-		return false;
+	if (!stuck || !takesWayOut(ctx, stuck.intent.wayOut)) return false;
 	const { action } = stuck;
+	const isRemove = action.kind === "remove";
+	// A note is the person's own words and has no message to learn it from
+	// again: only what this action changes of it is changed, or put back.
+	const taken = isRemove ? new Set() : takenByOthers(action, stuck.intent);
+	const changes = factsAfter(action, stuck.intent).filter(
+		({ id }) => !taken.has(id),
+	);
+	await takeOut(ctx, client, native, {
+		read: (tx) => {
+			const now = read(tx);
+			return (
+				now && {
+					debt: now.intent.wayOut,
+					plan: now.action.intentJson,
+					roots: now.intent.sourceIds,
+					sourceIds: [
+						...now.intent.sourceIds,
+						...now.intent.facts.map(({ sourceId }) => sourceId),
+					],
+					addedSourceId: now.intent.addedSourceId,
+				}
+			);
+		},
+		save: (tx, wayOut) => {
+			const { intent } = readNow(tx);
+			const begun: ActionIntentRecord = {
+				...intent,
+				wayOut,
+				// From here on an Edit is refused and being undone, and whatever knows
+				// that of any other knows it of this one: Memory off and on again,
+				// Retry, and the publications that wait for it.
+				...(action.kind === "edit" && {
+					outcome: "rejected",
+					rejectionCode: intent.rejectionCode ?? "memory_edit_rejected",
+					rollbackPending: true,
+				}),
+			};
+			tx.update(memoryActions)
+				.set({ cleanupPending: true, intentJson: JSON.stringify(begun) })
+				.where(eq(memoryActions.id, actionId))
+				.run();
+		},
+		changes,
+		putsBack: !isRemove,
+		actionId,
+		settle: (tx, bank) => {
+			const { action, intent } = readNow(tx);
+			if (isRemove) takeOutOfRecords(tx, action, changes, bank);
+			const { wayOut: _, ...rest } = intent;
+			tx.update(memoryActions)
+				.set({
+					cleanupPending: false,
+					...(isRemove ? { previousText: null } : {}),
+					intentJson: JSON.stringify(
+						isRemove
+							? withoutItsWords(rest)
+							: { ...rest, rollbackPending: false, outcome: "rejected" },
+					),
+				})
+				.where(eq(memoryActions.id, actionId))
+				.run();
+		},
+		end: (apply) =>
+			isRemove
+				? ctx.succeed({ apply })
+				: ctx.fail(
+						{
+							code: stuck.intent.rejectionCode ?? "memory_edit_rejected",
+							message:
+								"The edit did not complete and prior Memory was restored.",
+							retryable: false,
+						},
+						{ apply },
+					),
+	});
+	return true;
+}
+
+/**
+ * The same for the deletion of this message, which has left Hindsight already:
+ * what stops it is learning again what was learned beside it.
+ */
+export async function endStuckDeletion(
+	ctx: Context,
+	client: HindsightClient,
+	native: NativeSettlement,
+	sourceId: string,
+): Promise<boolean> {
+	const read = (tx: Tx) => {
+		const source = tx
+			.select()
+			.from(memorySourceRevisions)
+			.where(eq(memorySourceRevisions.id, sourceId))
+			.get();
+		if (source?.state !== "revoked") return undefined;
+		const context = parseJsonRecord(source.context);
+		return {
+			source,
+			context,
+			debt: context[DELETION_WAY_OUT] as Debt | undefined,
+		};
+	};
+	const write = (tx: Tx, debt?: Debt) =>
+		tx
+			.update(memorySourceRevisions)
+			.set({
+				context: JSON.stringify({
+					...read(tx)?.context,
+					[DELETION_WAY_OUT]: debt,
+				}),
+			})
+			.where(eq(memorySourceRevisions.id, sourceId))
+			.run();
+	const stuck = db.transaction(read);
+	if (!stuck || !takesWayOut(ctx, stuck.debt)) return false;
+	await takeOut(ctx, client, native, {
+		read: (tx) => {
+			const now = read(tx);
+			return (
+				now && {
+					debt: now.debt,
+					plan: null,
+					roots: [sourceId],
+					sourceIds: [],
+					deletedSourceId: sourceId,
+				}
+			);
+		},
+		save: write,
+		changes: [],
+		putsBack: false,
+		settle: (tx) => write(tx),
+		// Whatever is published, no generation kept says its words again.
+		settled: (tx, bank) =>
+			deleteWithdrawnRows(
+				tx,
+				bank.id,
+				readAcknowledgedFacts(stuck.source.acknowledgedFactsJson).map(
+					({ id }) => id,
+				),
+			),
+		end: (apply) => ctx.succeed({ apply }),
+	});
+	return true;
+}
+
+/** The steps all three take, in the order the top of this file gives. */
+async function takeOut(
+	ctx: Context,
+	client: HindsightClient,
+	native: NativeSettlement,
+	ending: Ending,
+): Promise<void> {
 	const fence = (tx: Tx) => {
 		const bank = assertMemoryBankAccess(
 			tx,
@@ -243,9 +437,9 @@ export async function endStuckAction(
 			ctx.row.epoch,
 			"owner-export",
 		);
-		const now = read(tx);
+		const now = ending.read(tx);
 		if (!now) throw new NativeMemoryError("memory_cancelled", false);
-		return { bank, ...now };
+		return { bank, now };
 	};
 	const isOn = (tx: Tx) =>
 		!!tx
@@ -254,11 +448,12 @@ export async function endStuckAction(
 			.where(eq(users.id, ctx.row.userId))
 			.get()?.on;
 
-	let work: ReturnType<typeof touched> | undefined;
+	let begun: (ReturnType<typeof touched> & Unfinished) | undefined;
 	if (
 		!(await ctx.write((tx) => {
-			const { action, intent } = fence(tx);
-			work = touched(tx, ctx, action, intent);
+			const { now } = fence(tx);
+			const work = touched(tx, ctx, now);
+			begun = { ...work, ...now };
 			const owed = [...work.messages.flat(), ...work.notes].map(({ id }) => id);
 			// Another repair may have learned one of these messages again and go on
 			// from that: it has to find that this is gone, and learn it anew.
@@ -273,36 +468,21 @@ export async function endStuckAction(
 					),
 				)
 				.run();
-			const known = new Set(intent.wayOut?.sourceIds);
-			const begun: ActionIntentRecord = {
-				...intent,
-				wayOut: {
-					begun: true,
-					sourceIds: owed,
-					// Still true of these, unless one was learned anew since.
-					...(intent.wayOut?.cleared &&
-						owed.every((id) => known.has(id)) && { cleared: true }),
-				},
-				// From here on an Edit is refused and being undone, and whatever knows
-				// that of any other knows it of this one: Memory off and on again,
-				// Retry, and the publications that wait for it.
-				...(action.kind === "edit" && {
-					outcome: "rejected",
-					rejectionCode: intent.rejectionCode ?? "memory_edit_rejected",
-					rollbackPending: true,
-				}),
-			};
-			tx.update(memoryActions)
-				.set({ cleanupPending: true, intentJson: JSON.stringify(begun) })
-				.where(eq(memoryActions.id, actionId))
-				.run();
+			const known = new Set(now.debt?.sourceIds);
+			ending.save(tx, {
+				begun: true,
+				sourceIds: owed,
+				// Still true of these, unless one was learned anew since.
+				...(now.debt?.cleared &&
+					owed.every((id) => known.has(id)) && { cleared: true }),
+			});
 		})) ||
-		!work
+		!begun
 	)
-		return true;
-	const { messages, notes } = work;
-	const { addedSourceId } = stuck.intent;
+		return;
+	const { messages, notes, addedSourceId, deletedSourceId } = begun;
 	const documents = [
+		...(deletedSourceId ? [deletedSourceId] : []),
 		...messages.flat().map(({ id }) => id),
 		...(addedSourceId ? [addedSourceId] : []),
 	];
@@ -334,18 +514,12 @@ export async function endStuckAction(
 		}
 	}
 
-	// A note is the person's own words and has no message to learn it from
-	// again: only what this action changes of it is changed, or put back.
-	const isRemove = action.kind === "remove";
 	const noteIds = new Set(notes.map(({ id }) => id));
-	const taken = isRemove ? new Set() : takenByOthers(action, stuck.intent);
-	const changes = factsAfter(action, stuck.intent).filter(
-		({ id }) => !taken.has(id),
-	);
-	for (const fact of changes) {
+	for (const fact of ending.changes) {
 		if (!noteIds.has(fact.sourceId)) continue;
 		const live = (await client.list()).find(({ id }) => id === fact.id);
-		if (live ? live.text === fact.now : isRemove) continue;
+		// As it is to be, or gone, which only an Edit puts back.
+		if (live ? live.text === fact.now : !ending.putsBack) continue;
 		ctx.signal.throwIfAborted();
 		try {
 			await client.editFact(
@@ -393,80 +567,50 @@ export async function endStuckAction(
 		throw new NativeMemoryError("native_consolidation_incomplete", true);
 	if (
 		!(await ctx.write((tx) => {
-			const { intent } = fence(tx);
-			if (!intent.wayOut) return;
-			tx.update(memoryActions)
-				.set({
-					intentJson: JSON.stringify({
-						...intent,
-						wayOut: { ...intent.wayOut, cleared: true },
-					}),
-				})
-				.where(eq(memoryActions.id, actionId))
-				.run();
+			const { debt } = fence(tx).now;
+			if (debt) ending.save(tx, { ...debt, cleared: true });
 		}))
 	)
-		return true;
+		return;
 	// All is out. The messages are learned again only while Memory is on, so the
 	// rest waits for that, as every deletion's last part does.
 	if (!db.transaction(isOn))
 		throw new NativeMemoryError("memory_dependency_paused", true);
 
-	const settle = (tx: Tx) => {
-		const { bank, action, intent } = fence(tx);
-		const now = touched(tx, ctx, action, intent);
-		if (now.messages.flat().some(({ id }) => !gone.has(id)))
+	await ending.end((tx) => {
+		const { bank, now } = fence(tx);
+		const current = touched(tx, ctx, now);
+		if (current.messages.flat().some(({ id }) => !gone.has(id)))
 			throw new NativeMemoryError("memory_dependency_source_changed", true);
-		if (isRemove) takeOutOfRecords(tx, action, changes, bank);
+		ending.settle(tx, bank);
 		if (addedSourceId)
 			tx.update(memorySourceRevisions)
 				.set({ state: "revoked", acknowledgedFactsJson: "[]" })
 				.where(eq(memorySourceRevisions.id, addedSourceId))
 				.run();
-		const { wayOut: _, ...rest } = intent;
-		tx.update(memoryActions)
-			.set({
-				cleanupPending: false,
-				...(isRemove ? { previousText: null } : {}),
-				intentJson: JSON.stringify(
-					isRemove
-						? withoutItsWords(rest)
-						: { ...rest, rollbackPending: false, outcome: "rejected" },
-				),
-			})
-			.where(eq(memoryActions.id, actionId))
-			.run();
-		recordAnew(tx, now.messages);
+		recordAnew(tx, current.messages);
 		publishNativeSnapshot(tx, {
 			userId: ctx.row.userId,
 			bankId: bank.id,
 			epoch: bank.epoch,
 			expectedRevision: bank.revision,
 			memories,
-			checkedActionIds: [actionId],
-			ownActionId: actionId,
+			...(ending.actionId && {
+				checkedActionIds: [ending.actionId],
+				ownActionId: ending.actionId,
+			}),
 			leaveOutUnpublished: true,
 		});
-	};
-	if (isRemove) await ctx.succeed({ apply: settle });
-	else
-		await ctx.fail(
-			{
-				code: stuck.intent.rejectionCode ?? "memory_edit_rejected",
-				message: "The edit did not complete and prior Memory was restored.",
-				retryable: false,
-			},
-			{ apply: settle },
-		);
-	return true;
+		ending.settled?.(tx, bank);
+	});
 }
 
 /** What a Remove took away is on record as taken away, whatever learns it again. */
 function takeOutOfRecords(
 	tx: Tx,
 	action: Action,
-	changes: ReturnType<typeof factsAfter>,
-	bank: typeof memoryBanks.$inferSelect,
+	changes: Changes,
+	bank: Bank,
 ) {
 	const now = new Map(changes.map((fact) => [fact.id, fact.now]));
 	const sources = tx

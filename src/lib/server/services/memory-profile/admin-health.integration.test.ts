@@ -625,7 +625,7 @@ const CASES: Case[] = [
 		{ state: "stuck", reason: "deletion_waiting", since: 3 * HOUR },
 	],
 	[
-		"a deleted chat that could not be taken out",
+		"a deleted chat that could not be taken out: it goes on by itself",
 		{
 			jobs: [
 				{
@@ -636,7 +636,8 @@ const CASES: Case[] = [
 				},
 			],
 		},
-		{ state: "needs_look", reason: "deletion_failed", since: HOUR },
+		// Whatever it ended with (`deletionRetryAt`).
+		{ state: "repairing", since: HOUR },
 	],
 	[
 		"a failed Remove, with Memory switched off since: it goes on by itself",
@@ -1987,13 +1988,6 @@ describe("one account's problems", () => {
 				code: "memory_edit_rejected",
 				ended: 6 * HOUR,
 			}),
-			cleanup: addJob(h.userId, {
-				kind: "source_cleanup",
-				source: "revoked",
-				status: "failed",
-				code: "some new words",
-				ended: 4 * HOUR,
-			}),
 			repair: addJob(h.userId, {
 				kind: "bank_repair",
 				status: "failed",
@@ -2016,7 +2010,7 @@ describe("one account's problems", () => {
 				due: 30,
 				made: 50 * MIN,
 			}),
-			// A deletion Hindsight did not do goes on by itself.
+			// A deletion that is not done goes on by itself, whatever it ended with.
 			removal: addJob(h.userId, {
 				kind: "action",
 				action: "remove",
@@ -2024,6 +2018,14 @@ describe("one account's problems", () => {
 				cleanupPending: true,
 				code: "native_unavailable",
 				ended: 5 * HOUR,
+			}),
+			cleanup: addJob(h.userId, {
+				kind: "source_cleanup",
+				source: "revoked",
+				status: "failed",
+				code: "some new words",
+				ended: 4 * HOUR,
+				made: 30,
 			}),
 		};
 		// Normal: waiting for its turn, and for Hindsight.
@@ -2091,7 +2093,7 @@ describe("one account's problems", () => {
 		]);
 		expect(line(ids.cleanup)).toEqual([
 			"cleanup",
-			"failed",
+			"retrying",
 			"unknown",
 			null,
 			true,
