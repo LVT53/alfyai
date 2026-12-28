@@ -324,6 +324,11 @@ export interface EditQuestion {
 	/** The fact of the Edit another chat replaced before, whose new value this may change again. */
 	since?: ReplacedFact;
 	source: typeof memorySourceRevisions.$inferSelect;
+	/**
+	 * What was said. Of a message changed or learned again only what is new in it:
+	 * its other sentences are from before, and the Edit may have corrected them.
+	 */
+	said: string;
 	saidAt: number;
 	/** Said after the Edit: it may have replaced it. Else it may repeat what the Edit corrected. */
 	newer: boolean;
@@ -397,11 +402,19 @@ export function editQuestions(
 			said.filter(({ id }) =>
 				citing.some(({ source_memory_ids: ids }) => ids?.includes(id)),
 			);
+		const learned = said.map(factWords);
+		const isNew = !source.predecessorSourceId;
 		const mentions = (words: string) =>
 			mentionsMemoryEntry(
-				[source.text, ...said.map(factWords)].join("\n"),
+				[...(isNew ? [source.text] : []), ...learned].join("\n"),
 				words,
 			);
+		const heard = {
+			source,
+			said: isNew ? source.text : learned.join("; "),
+			saidAt,
+			message,
+		};
 		for (const { card, since, saved } of changed)
 			if (
 				since.by.lineageId !== source.lineageId &&
@@ -415,11 +428,9 @@ export function editQuestions(
 					card,
 					saved,
 					since,
-					source,
-					saidAt,
+					...heard,
 					newer: true,
 					facts: said,
-					message,
 				});
 		for (const card of standing) {
 			const own = new Set(card.own.map(({ id }) => id));
@@ -440,11 +451,9 @@ export function editQuestions(
 				questions.push({
 					card,
 					saved: card.own,
-					source,
-					saidAt,
+					...heard,
 					newer,
 					facts: newer ? said : joined,
-					message,
 				});
 		}
 	}

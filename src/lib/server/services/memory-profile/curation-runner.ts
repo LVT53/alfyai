@@ -2413,8 +2413,7 @@ export async function askAboutEdits(
 	const replaced = new Map<EditedCard, Map<string, Replacement>>();
 	const overruled = new Map<string, ReturnType<typeof overruledFact>[]>();
 	for (const question of questions) {
-		const { card, saved, since, source, saidAt, newer, facts, message } =
-			question;
+		const { card, saved, since, source, newer, facts, message } = question;
 		const savedFacts = saved.map(factWords);
 		const comparison = {
 			saved: since
@@ -2427,7 +2426,7 @@ export async function askAboutEdits(
 						at: new Date(card.editedAt),
 						...(newer ? {} : { before: card.before }),
 					},
-			said: { text: source.text, at: new Date(saidAt) },
+			said: { text: question.said, at: new Date(question.saidAt) },
 			facts: facts.map((fact) => ({ id: fact.id, text: factWords(fact) })),
 		};
 		if (!newer) {
