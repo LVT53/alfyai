@@ -9,10 +9,10 @@
 // ends the bank learns nothing. It is still listed for an administrator
 // (`readBankBlockers`), whose Retry is sooner.
 //
-// An Edit and a Remove are taken up whatever they ended with, and not for ever
-// as they were meant: their tries are counted as a chat's are (`triesAfter`),
-// and once they are used up the job ends them another way
-// (`action-way-out.ts`).
+// An Edit, a Remove and a withdrawn chat's cleanup are taken up whatever they
+// ended with, and not for ever as they were meant: their tries are counted as a
+// chat's are (`triesAfter`), and once they are used up the job ends them another
+// way (`action-way-out.ts`).
 //
 // Not taken up: one whose own row is damaged, which no wait mends, and one that
 // must not delete any more (`stillToDelete`, `ownerReopenVerdict`).
@@ -35,6 +35,7 @@ import { errorClass } from "./delivery-errors";
 import { deliveryRetryStateOf, type RepairTries } from "./delivery-policy";
 import { failedOutside, hindsightWorkedSince } from "./hindsight-evidence";
 import { deliverRecorded } from "./learn-again";
+import { DELETION_WAY_OUT } from "./revisions";
 
 type Job = typeof memoryDeliveryJobs.$inferSelect;
 
@@ -51,7 +52,11 @@ export const WAITS_FOR_MEMORY: readonly string[] = [
 const DAMAGED: ReadonlySet<string> = new Set([
 	"memory_action_corrupt",
 	"memory_action_missing",
+	"memory_source_missing",
 ]);
+
+/** Counted as a chat's tries are, and ended another way once they are used up. */
+const COUNTED: ReadonlySet<string> = new Set(["action", "source_cleanup"]);
 
 /** Doubling from one minute, an hour at most. */
 function delayMs(times: number) {
@@ -60,9 +65,9 @@ function delayMs(times: number) {
 
 /**
  * When a failed deletion or action is tried again by itself, epoch ms; null when
- * it is not. An action is, whatever it ended with. Of the others a code
- * Hindsight caused counts whatever it says of a retry: "not retryable" is about
- * the next seconds.
+ * it is not. One whose tries are counted is, whatever it ended with. Of an
+ * erased bank's cleanup a code Hindsight caused counts whatever it says of a
+ * retry: "not retryable" is about the next seconds.
  */
 export function deletionRetryAt(
 	job: Pick<
@@ -72,7 +77,7 @@ export function deletionRetryAt(
 ): number | null {
 	if (
 		job.status !== "failed" ||
-		!(job.kind === "action"
+		!(COUNTED.has(job.kind)
 			? !DAMAGED.has(job.errorCode ?? "")
 			: job.retryable || failedOutside(job.errorCode))
 	)
@@ -84,7 +89,7 @@ export function deletionRetryAt(
 }
 
 /**
- * The tries of a job reopened now. An action's say when to stop doing it as it
+ * The tries of a job reopened now. Those counted say when to stop doing it as it
  * was meant (`wayOutIsDue`), so what failed it is told apart as for a chat: its
  * own check, or Hindsight, which counts only once it is known to have worked
  * since. A wait for Memory to be on says nothing about it.
@@ -94,7 +99,7 @@ function triesAfter(
 	before: Readonly<RepairTries>,
 	workedSince: number,
 ): RepairTries {
-	if (job.kind === "action" && !WAITS_FOR_MEMORY.includes(job.errorCode ?? ""))
+	if (COUNTED.has(job.kind) && !WAITS_FOR_MEMORY.includes(job.errorCode ?? ""))
 		if (!failedOutside(job.errorCode))
 			return { ...before, tried: before.tried + 1 };
 		else if (workedSince > (job.completedAt?.getTime() ?? 0))
@@ -125,6 +130,16 @@ const HALF_DONE_EDITS = and(
 
 /** What is being ended another way (`action-way-out.ts`). */
 const ON_ITS_WAY_OUT = sql`coalesce(json_type(${memoryActions.intentJson}, '$.wayOut'), '') = 'object'`;
+
+/** The same of a deletion, whose debt stands on the deleted message's own row. */
+const DELETION_ON_ITS_WAY_OUT = sql`(
+	${memoryDeliveryJobs.kind} = 'source_cleanup' AND EXISTS (
+		SELECT 1 FROM memory_source_revisions deleted
+		WHERE deleted.id = ${memoryDeliveryJobs.sourceId}
+			AND json_valid(deleted.context)
+			AND json_type(deleted.context, ${`$.${DELETION_WAY_OUT}`}) = 'object'
+	)
+)`;
 
 /** The failed ones of these, the oldest first. */
 function failedJobs(tx: Tx, which: SQL | undefined): Job[] {
@@ -220,7 +235,7 @@ export function deletionsGoingOn(tx: Tx): string[] {
 		and(
 			or(DELETIONS, and(HALF_DONE_EDITS, ON_ITS_WAY_OUT)),
 			not(
-				sql`(${ON_ITS_WAY_OUT} AND coalesce(${memoryDeliveryJobs.errorCode}, '') = ${WILL_NOT_LEAVE})`,
+				sql`((${ON_ITS_WAY_OUT} OR ${DELETION_ON_ITS_WAY_OUT}) AND coalesce(${memoryDeliveryJobs.errorCode}, '') = ${WILL_NOT_LEAVE})`,
 			),
 		),
 	)

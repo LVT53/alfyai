@@ -765,7 +765,10 @@ export const RETAIN_ENDED = "nativeRetainEnded";
 export const RETAIN_RESENT_FROM = "nativeRetainResentFrom";
 /** Which facts of this revision were let in (`relearned-facts.ts`): of its own only. */
 export const RELEARNED_FACTS_LET_IN = "relearnedFactsLetIn";
+/** On a deleted message's row: what is to be learned again beside it (`action-way-out.ts`). */
+export const DELETION_WAY_OUT = "wayOut";
 const RETAIN_BOOKKEEPING_KEYS: readonly string[] = [
+	DELETION_WAY_OUT,
 	RELEARNED_FACTS_LET_IN,
 	RETAIN_RESUBMITTED_FROM,
 	RETAIN_ENDED,
