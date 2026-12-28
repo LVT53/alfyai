@@ -28,12 +28,13 @@
 // it is, it holds nobody. Several being ended at once each reach the second
 // without a publication, so none waits for another. A document Hindsight will
 // not let go of keeps it in the first: it is tried for ever, an hour apart, and
-// Administration says so (`deletionsGoingOn`).
+// Administration says so (`deletionsGoingOn`, `lateEdit`).
 //
 // A deletion has no action, so its debt stands on the row of the message that
 // was deleted and names only the others: that message leaves Hindsight before
-// anything else, and `recordAnew` learns none that is gone. It needs to hold no publication: those
-// others are `repair_held`, which none shows, and only its own job reads it.
+// anything else, and `recordAnew` learns none that is gone. It needs to hold no
+// publication: those others are `repair_held`, which none shows, and only its
+// own job reads it.
 
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray, isNull, like, ne, or } from "drizzle-orm";

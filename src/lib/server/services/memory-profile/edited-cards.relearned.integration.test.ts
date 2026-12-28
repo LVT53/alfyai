@@ -30,6 +30,7 @@ async function account(
 	said: string[],
 	filed: string[][],
 	joined: string[][] = [],
+	earlier?: string,
 ) {
 	const c = await steadyAccount(h);
 	const { hindsight } = c.f;
@@ -65,6 +66,7 @@ async function account(
 		);
 		return response;
 	});
+	if (earlier) await c.send("earlier", [earlier]);
 	await c.send("first", ["mug"]);
 	await c.send("second", said);
 	const edit = async (value: string, text: string) => {
@@ -81,13 +83,18 @@ async function account(
 		word = (value) => `A ${value} is something they possess`;
 		expect(await c.change("remove", "mug")).toMatchObject(applied);
 	};
+	/** The `earlier` message goes, and the others are learned as they were. */
+	const learnAgainAsItWas = async () => {
+		await deleteMessage("earlier");
+		await c.f.drain();
+	};
 	/** What the page says of these messages: the account has a memory from before. */
 	const shown = () =>
 		c.f
 			.shown()
 			.filter((text) => /mug|vase|lamp|drum|rug|bell/.test(text))
 			.sort();
-	return { ...c, edit, learnAgain, shown };
+	return { ...c, edit, learnAgain, learnAgainAsItWas, shown };
 }
 
 describe("an Edit that only took something away, its chat learned again", () => {
@@ -112,6 +119,34 @@ describe("an Edit that only took something away, its chat learned again", () => 
 		await deleteMessage("first");
 		await c.f.drain();
 		expect(c.shown()).toEqual(["Owns a drum", "The lamp is owned"]);
+	});
+
+	it("knows its own fact when the chat was learned the same way in between", async () => {
+		const c = await account(
+			["vase", "lamp", "drum"],
+			[["vase", "lamp"], ["drum"]],
+			[],
+			"rug",
+		);
+		await c.edit("lamp", "The lamp is owned");
+		const ids = () =>
+			[...c.f.hindsight.facts]
+				.filter(([, { text }]) => /lamp|drum/.test(text))
+				.map(([id]) => id);
+		const before = ids();
+		// New ids, the same words; then once more, in others.
+		await c.learnAgainAsItWas();
+		expect(ids().some((id) => before.includes(id))).toBe(false);
+		expect(c.shown()).toEqual([
+			"Owns a drum",
+			"Owns a mug",
+			"The lamp is owned",
+		]);
+		await c.learnAgain([["vase"], ["lamp"], ["drum"]]);
+		expect(c.shown()).toEqual([
+			"A drum is something they possess",
+			"The lamp is owned",
+		]);
 	});
 
 	it("leaves the chat's other facts on lines of their own", async () => {

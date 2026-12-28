@@ -11,7 +11,11 @@ import { and, eq, inArray } from "drizzle-orm";
 import { memoryActions, memorySourceRevisions } from "$lib/server/db/schema";
 import type { Tx } from "../jobs/types";
 import { readAcknowledgedFacts } from "./accepted-facts";
-import { parseActionIntent, sourcesOfPageChange } from "./curation-intent";
+import {
+	MIGRATED_CHANGES,
+	parseActionIntent,
+	sourcesOfPageChange,
+} from "./curation-intent";
 import { memorySourcePredecessors } from "./curation-lineage";
 import { NativeMemoryError } from "./hindsight-client";
 import { parseJsonRecord } from "./internal-json";
@@ -39,7 +43,10 @@ export function isLearnedAgainUnchanged(tx: Tx, source: Source): boolean {
 	return false;
 }
 
-/** The person's Edits and Removes on the Memory page that rest on one of these. */
+/**
+ * The person's Edits and Removes on the Memory page that rest on one of these,
+ * those of before Hindsight too.
+ */
 export function pageChangesOn(
 	tx: Tx,
 	bank: { id: string; epoch: number },
@@ -52,7 +59,7 @@ export function pageChangesOn(
 			and(
 				eq(memoryActions.bankId, bank.id),
 				eq(memoryActions.epoch, bank.epoch),
-				inArray(memoryActions.kind, ["edit", "remove"]),
+				inArray(memoryActions.kind, ["edit", "remove", ...MIGRATED_CHANGES]),
 			),
 		)
 		.all()

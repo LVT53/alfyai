@@ -32,7 +32,7 @@ export type MemoryAccountState = (typeof MEMORY_ACCOUNT_STATES)[number];
 
 /** Why, where a state has more than one cause. */
 export type MemoryAccountReason =
-	/** `needs_look`: held up by a note, an Edit or a chat that must not be deleted. */
+	/** `needs_look`: held up by a note, a change or a chat that nothing ends by itself. */
 	| "blocked_for_good"
 	/** `needs_look`: a change touched too much, and the app closed the bank for good. */
 	| "bank_closed"
@@ -51,6 +51,10 @@ export type MemoryAccountReason =
 	| "waiting_too_long"
 	/** `stuck`: something the person deleted waits for hours to be taken out of Hindsight. */
 	| "deletion_waiting"
+	/** `stuck`: an Edit the app has tried to end for hours. */
+	| "edit_waiting"
+	/** `stuck`: the same, and Hindsight does not delete a document. */
+	| "edit_held"
 	/** `paused`, for over a day, with something waiting behind it. */
 	| "paused_too_long"
 	/** `set_aside`: several of the person's chats. */
