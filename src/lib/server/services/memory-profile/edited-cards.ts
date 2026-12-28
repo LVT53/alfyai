@@ -421,13 +421,20 @@ export function editedCards(
 	const outdated = new Set(
 		cards.flatMap(({ replaced }) => replaced.flatMap(({ factIds }) => factIds)),
 	);
-	for (const card of cards)
-		if (!card.whole && card.own.some(({ id }) => outdated.has(id)))
+	// Nor is it on another card of theirs, which left it as it was: that speaks
+	// in its own facts' words then, and what else it says has lines of its own.
+	for (const card of cards) {
+		const mayTell = card.facts.some(
+			({ id, covered, said }) => covered && said !== "no" && outdated.has(id),
+		);
+		if (mayTell) card.whole = false;
+		if (mayTell || (!card.whole && card.own.some(({ id }) => outdated.has(id))))
 			card.words = card.own
 				.filter(({ id }) => !outdated.has(id))
 				.map(factWords)
 				.filter(Boolean)
 				.join("; ");
+	}
 	// Recorded when the next Edit is accepted, so only one judged now has still
 	// to say it.
 	if (pending)

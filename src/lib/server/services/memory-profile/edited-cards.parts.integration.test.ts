@@ -636,3 +636,61 @@ describe("a message the person changes after they corrected what it said", () =>
 		await c.ended(["drum", "mug"]);
 	});
 });
+
+describe("a fact two of the person's cards say", () => {
+	/** The first leaves the kayak as it was, the second has it for its own. */
+	const twoCards = async () => {
+		const c = await steadyAccount(h);
+		for (const value of ["purple", "bell"]) c.things.set(value, "kayak");
+		expect(
+			await edit(c, "purple", "The kayak is purple; Owns a lamp"),
+		).toMatchObject(applied);
+		await saysLater(
+			c,
+			{ value: "drum", text: "Owns a drum" },
+			["purple"],
+			"The kayak is purple; Owns a drum",
+		);
+		vi.setSystemTime(Date.now() + 3_600_000);
+		expect(
+			await edit(c, "drum", "My kayak is a purple one; My drum"),
+		).toMatchObject(applied);
+		expect(purple(c)).toHaveLength(2);
+		return c;
+	};
+	const purple = (c: SteadyAccount) =>
+		c.f.shown().filter((text) => text.includes("purple"));
+	const nowBell = (c: SteadyAccount) =>
+		saysLater(c, { value: "bell", text: "The kayak is bell" }, ["purple"]);
+
+	it("is on neither once a newer chat replaced it, nor when that chat goes", async () => {
+		const c = await twoCards();
+		const chat = await nowBell(c);
+		expect(c.f.shown()).toContain("The kayak is bell");
+		expect(purple(c)).toEqual([]);
+		expect(c.page()).toEqual(["bell", "drum", "lamp"]);
+		await c.f.forget(chat.source.id);
+		await c.f.drain();
+		expect(purple(c)).toEqual([]);
+		await c.ended(["drum", "lamp"]);
+		expect(purple(c)).toEqual([]);
+	});
+
+	it("stays on both when the judge cannot tell", async () => {
+		const c = await twoCards();
+		const judge = c.f.model.getMockImplementation();
+		c.f.model.mockImplementation(async (prompt, payload) =>
+			(payload as { newer_message?: unknown }).newer_message
+				? { replaced: [{ id: "1" }] }
+				: judge?.(prompt, payload),
+		);
+		await nowBell(c);
+		expect(c.f.shown()).toEqual(
+			expect.arrayContaining([
+				"The kayak is purple; Owns a lamp",
+				"My kayak is a purple one; My drum",
+				"The kayak is bell",
+			]),
+		);
+	});
+});
