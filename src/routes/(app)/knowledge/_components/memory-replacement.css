@@ -91,8 +91,9 @@
 }
 
 /* A status line under the page: what the page is doing, and the one action
-   that may go with it. */
-.memory-status {
+   that may go with it. Named with the page, whose own rule for paragraphs
+   would take its margin away. */
+.memory-replacement .memory-status {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;

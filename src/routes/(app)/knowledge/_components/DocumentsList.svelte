@@ -1891,6 +1891,11 @@ async function handleBulkDelete(): Promise<boolean> {
 		min-width: var(--control-h);
 	}
 
+	/* As high as the controls beside it: the kit's own is 2px higher. */
+	.documents-toolbar .density-option {
+		min-height: max(calc(var(--control-h) - 8px), var(--hit));
+	}
+
 	.filter-actions {
 		margin-top: var(--space-sm);
 	}

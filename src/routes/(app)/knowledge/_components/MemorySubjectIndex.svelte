@@ -95,7 +95,7 @@ function openEntry(entry: Entry, button: HTMLButtonElement) {
  <div class="memory-subjects-top">
   <span class="select memory-scope memory-subjects-scope"><select aria-label={$t("memoryNew.space")} value={scopeValue} onchange={(event) => onScope(event.currentTarget.value)}><option value="personal">{$t("memoryNew.personal")}</option>{#each projects as project (project.id)}<option value={project.id}>{project.name} · {$t("memoryNew.project")}</option>{/each}</select></span>
   <form class="search memory-subjects-search" onsubmit={(event) => { event.preventDefault(); onSearch(); }} role="search"><Search size={17} strokeWidth={1.8} aria-hidden="true"/><input class="input--bare" type="search" data-memory-search aria-label={$t("memorySubjects.search")} placeholder={$t("memorySubjects.search")} bind:value={query} oninput={onSearch}/></form>
-  <button class="btn-secondary btn-sm btn-touch memory-subjects-add" type="button" data-memory-add aria-label={$t("memoryNew.add")} onclick={onAdd} {disabled}><Plus size={16} strokeWidth={1.8} aria-hidden="true"/>{$t("memorySubjects.add")}</button>
+  <button class="btn-secondary btn-touch memory-subjects-add" type="button" data-memory-add aria-label={$t("memoryNew.add")} onclick={onAdd} {disabled}><Plus size={16} strokeWidth={1.8} aria-hidden="true"/>{$t("memorySubjects.add")}</button>
   {#if !searching && index && index.currentCount > 0}
    <div class="list-row memory-overview-row">
     <button class="list-main" type="button" data-memory-overview onclick={onOpenOverview}>
