@@ -391,6 +391,30 @@ describe("a value a chat replaced in an Edit, and another chat after that", () =
 		expect(said()).not.toContain(red.value);
 	});
 
+	it("stays on the page when the chat it shared its entry with is deleted", async () => {
+		const { c, red, blue, said } = await twice("");
+		const { hindsight } = c.f;
+		await saysLater(c, { value: "rug", text: "Owns a rug" }, []);
+		const chat = await saysLater(
+			c,
+			{ value: "bell", text: "Owns a bell" },
+			[red.value, blue.value],
+			`${blue.text}; Owns a bell`,
+		);
+		const [seen] = hindsight.observations.filter(({ text }) =>
+			text.includes("rug"),
+		);
+		// Another entry has it too, and does not say it.
+		const [id] =
+			[...hindsight.facts].find(([, { text }]) => text === blue.text) ?? [];
+		seen.facts.push(id ?? "");
+		await c.send("more", ["vase"]);
+		expect(said()).toContain(blue.value);
+		await c.f.forget(chat.source.id);
+		expect(said()).toContain(blue.value);
+		expect(said()).not.toContain(red.value);
+	});
+
 	it("stays on the page when nobody can tell whether the later chat changed it", async () => {
 		const { c, red, blue, white, said } = await twice("");
 		const judge = c.f.model.getMockImplementation();

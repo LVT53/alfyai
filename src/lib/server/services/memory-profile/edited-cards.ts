@@ -1072,8 +1072,31 @@ export function withReplaced(
 	};
 }
 
+/**
+ * The accepted facts that replaced a fact of an Edit and whose value none of
+ * these entries states: each group is one value, and has to say it itself.
+ */
+export function unsaidReplacements(
+	cards: readonly EditedCard[],
+	entries: ReadonlyArray<{ factIds: readonly string[]; text: string }>,
+) {
+	return cards
+		.flatMap(({ replaced }) => replaced)
+		.filter(
+			({ by, newerIds }) =>
+				by.words.length > 0 &&
+				newerIds.length > 0 &&
+				!entries.some(
+					({ factIds, text }) =>
+						newerIds.some((id) => factIds.includes(id)) &&
+						statesValue(text, by.words),
+				),
+		)
+		.map(({ newerIds }) => newerIds);
+}
+
 /** Whether a text states the value these words tell (`replacementOf`). */
-export function statesValue(text: string, words: readonly string[]) {
+function statesValue(text: string, words: readonly string[]) {
 	const said = new Set(wordsOf(text).map(memoryTextHash));
 	return words.length > 0 && words.every((word) => said.has(word));
 }

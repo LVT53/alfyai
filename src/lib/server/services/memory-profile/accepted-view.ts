@@ -32,7 +32,7 @@ import {
 	editedCards,
 	partlyTakenFacts,
 	type ReplacedFact,
-	statesValue,
+	unsaidReplacements,
 } from "./edited-cards";
 import {
 	excludedNativeEvidence,
@@ -295,20 +295,18 @@ export function acceptedView(
 	// What replaced a fact of an Edit took it off the page. Until an entry over it
 	// says the new value, it does so itself: Hindsight may file a fact where
 	// nobody reads it.
-	for (const { by, newerIds } of cards.flatMap(({ replaced }) => replaced)) {
-		if (!by.words.length) continue;
-		const stating = newerIds
+	const entries = memories.flatMap(
+		({ id, fact_type, source_memory_ids: ids }) =>
+			fact_type === "observation"
+				? [{ factIds: ids ?? [], text: prepared.get(id) ?? "" }]
+				: [],
+	);
+	for (const newerIds of unsaidReplacements(cards, entries)) {
+		const [fact] = newerIds
 			.flatMap((id) => accepted.get(id) ?? [])
 			.filter(isShowable)
 			.sort((a, b) => (a.id < b.id ? -1 : 1));
-		const said = memories.some(
-			({ id, fact_type, source_memory_ids: ids = [] }) =>
-				fact_type === "observation" &&
-				stating.some((fact) => ids.includes(fact.id)) &&
-				statesValue(prepared.get(id) ?? "", by.words),
-		);
-		const [fact] = stating;
-		if (!fact || said) continue;
+		if (!fact) continue;
 		const text = factWords(fact);
 		show({ id: `stated:${fact.id}`, text, nativeText: text, facts: [fact] });
 	}
