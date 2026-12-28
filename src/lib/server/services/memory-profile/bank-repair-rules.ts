@@ -114,6 +114,7 @@ import {
 	inArray,
 	isNotNull,
 	lt,
+	notInArray,
 	or,
 	sql,
 } from "drizzle-orm";
@@ -313,7 +314,7 @@ export function learningBank(tx: Tx, userId: string, bankId: string) {
 	return { bank, account };
 }
 
-function lanePausedIn(tx: Tx, userId: string) {
+export function lanePausedIn(tx: Tx, userId: string) {
 	return !!tx
 		.select({ pausedAt: memoryWorkerLanes.pausedAt })
 		.from(memoryWorkerLanes)
@@ -746,7 +747,7 @@ interface SetAside {
 }
 
 /** The set-asides of this bank that took a chat out of Hindsight. */
-function setAsidesOf(tx: Tx, bankId: string): SetAside[] {
+export function setAsidesOf(tx: Tx, bankId: string): SetAside[] {
 	return tx
 		.select({
 			requestId: memoryDeliveryJobs.requestId,
@@ -770,31 +771,50 @@ function setAsidesOf(tx: Tx, bankId: string): SetAside[] {
 		}));
 }
 
-/** Whether an Edit or a Remove of the bank is at work, or ended with something left to do. */
-function changeUnfinished(tx: Tx, bank: { id: string; epoch: number }) {
-	return (
-		halfDoneEdits(tx, bank).length > 0 ||
-		!!tx
-			.select({ id: memoryActions.id })
-			.from(memoryActions)
-			.leftJoin(
-				memoryDeliveryJobs,
-				eq(memoryDeliveryJobs.actionId, memoryActions.id),
-			)
-			.where(
-				and(
-					eq(memoryActions.bankId, bank.id),
-					eq(memoryActions.epoch, bank.epoch),
-					inArray(memoryActions.kind, ["edit", "remove"]),
-					or(
+/**
+ * The Edits and Removes of the bank that are at work, or ended with something
+ * left to do. `cleanupPending` alone says neither: a removal a migration brought
+ * along keeps it for good (`migration_remove`, which has no job), and so does a
+ * Remove whose job was cancelled. What goes on has a job that is queued, running
+ * or failed (`deletion-retry.ts` takes that one up).
+ */
+export function unfinishedActions(tx: Tx, bank: { id: string; epoch: number }) {
+	const halfDone = halfDoneEdits(tx, bank).map(({ id }) => id);
+	return tx
+		.select({
+			jobId: memoryDeliveryJobs.id,
+			status: memoryDeliveryJobs.status,
+			errorCode: memoryDeliveryJobs.errorCode,
+			intentJson: memoryActions.intentJson,
+		})
+		.from(memoryActions)
+		.leftJoin(
+			memoryDeliveryJobs,
+			eq(memoryDeliveryJobs.actionId, memoryActions.id),
+		)
+		.where(
+			and(
+				eq(memoryActions.bankId, bank.id),
+				eq(memoryActions.epoch, bank.epoch),
+				inArray(memoryActions.kind, ["edit", "remove"]),
+				or(
+					inArray(memoryActions.id, halfDone),
+					inArray(memoryDeliveryJobs.status, LIVE),
+					and(
 						eq(memoryActions.cleanupPending, true),
-						inArray(memoryDeliveryJobs.status, LIVE),
+						eq(memoryDeliveryJobs.status, "failed"),
 					),
 				),
-			)
-			.get()
-	);
+			),
+		)
+		.all();
 }
+
+/** Whether there is one, or one that holds the bank's publications without a job. */
+export const changeUnfinished = (
+	tx: Tx,
+	bank: typeof memoryBanks.$inferSelect,
+) => unfinishedActions(tx, bank).length > 0 || publicationHeld(tx, bank);
 
 /**
  * The chats that failed as an edit of what they said before, not in Hindsight
@@ -831,6 +851,32 @@ function toLearnAlone(tx: Tx, unsent: FailedChat[], setAsides: SetAside[]) {
 			resendStandsAlone(tx, source) !== null
 		);
 	});
+}
+
+/** Whether no further try of a chat can end differently: refused for its content, or by itself as often as it is tried. */
+export function refusedForGood(tx: Tx, job: Job, source: Source) {
+	return (
+		refusedChats(tx, [{ job, source }]).size > 0 ||
+		(deliveryRetryStateOf(job.retryState).repair.alone ?? 0) >=
+			ALONE_DELAYS_MS.length
+	);
+}
+
+/** Whether a failed chat is out of Hindsight, and for something of its own. */
+export function unsentByOwnCheck(job: Job, source: Source) {
+	return (
+		!source.nativeSubmitted &&
+		!failedOutside(job.errorCode) &&
+		!WAITED_FOR_BANK.includes(job.errorCode ?? "")
+	);
+}
+
+/** The second half of it, of a code in SQL. */
+export function ownCheckIn(code: typeof memoryDeliveryJobs.errorCode) {
+	return and(
+		sql`NOT (${failedOutsideIn(code)})`,
+		notInArray(code, WAITED_FOR_BANK),
+	);
 }
 
 /** The Edits and Removes that hold the bank's publications and whose job ended. */
@@ -903,7 +949,7 @@ export function owningJob(tx: Tx, sourceId: string) {
 }
 
 /** Whether an Edit or Remove, at work or dead, holds the bank's publications. */
-function publicationHeld(tx: Tx, bank: typeof memoryBanks.$inferSelect) {
+export function publicationHeld(tx: Tx, bank: typeof memoryBanks.$inferSelect) {
 	try {
 		assertCurationPublication(tx, bank.id, bank.epoch);
 		return false;

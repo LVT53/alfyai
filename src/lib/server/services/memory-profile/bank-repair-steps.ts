@@ -27,6 +27,7 @@ import {
 	type ReopenedChat,
 	type RepairTries,
 } from "./delivery-policy";
+import { lookForForgotten } from "./forgotten-messages";
 import { failedOutside, sentSinceReopened } from "./hindsight-evidence";
 import { parseJsonRecord } from "./internal-json";
 import {
@@ -393,5 +394,49 @@ export async function coordinateBankRepairs(queue: MemoryQueue): Promise<void> {
 			});
 		}
 		await new Promise((resolve) => setImmediate(resolve));
+	}
+	await relearnForgotten(queue);
+}
+
+/** The net: messages nobody owes any more (`forgotten-messages.ts`). */
+async function relearnForgotten(queue: MemoryQueue) {
+	try {
+		for (const step of db.transaction((tx) => lookForForgotten(tx, Date.now())))
+			if ("failedJobId" in step)
+				await reopenFresh(
+					queue,
+					step.failedJobId,
+					step.userId,
+					["failed"],
+					() => true,
+					(before) =>
+						step.ownFailure
+							? { ...before, tried: before.tried + 1 }
+							: { ...before, outages: before.outages + 1 },
+				);
+			else
+				await queue.enqueue((tx) => {
+					const epoch = tx
+						.select({ epoch: memoryBanks.epoch })
+						.from(memoryBanks)
+						.where(eq(memoryBanks.id, step.bankId))
+						.get()?.epoch;
+					return epoch === undefined
+						? []
+						: [
+								{
+									userId: step.userId,
+									bankId: step.bankId,
+									epoch,
+									kind: "bank_repair",
+									requestId: step.requestId,
+									priority: SET_ASIDE_PRIORITY,
+								},
+							];
+				});
+	} catch (error) {
+		console.error("[MEMORY] Looking for forgotten messages failed", {
+			error: errorClass(error),
+		});
 	}
 }

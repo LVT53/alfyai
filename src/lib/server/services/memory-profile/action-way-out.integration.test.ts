@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { bootEngine, type EngineHarness } from "../jobs/testing/harness";
 import {
@@ -632,8 +632,13 @@ it("hands a message that cannot be learned again to the ordinary repair", async 
 	await c.wait();
 	expect(began()).toBe(true);
 	expect(intentOf(c, "remove").intent.outcome).toBe("accepted");
-	expect(c.jobs()).toEqual([`source failed ${OWN}`]);
+	// The second is the net's try (`forgotten-messages.ts`), of a new revision.
+	const failures = [`source failed ${OWN}`, `source failed ${OWN}`];
+	expect(c.jobs()).toEqual(failures);
 	expect(c.page()).toEqual(["drum", "vase"]);
+	// Self-repair's second try of that one is still to come; then it is set aside.
+	await c.tick();
+	await c.tick();
 	const { readMemoryAccountHealth } = await import("./admin-health");
 	expect(readMemoryAccountHealth(h.userId)?.problems).toMatchObject([
 		{ kind: "chat", status: "set_aside", retryable: true },
@@ -646,8 +651,28 @@ it("hands a message that cannot be learned again to the ordinary repair", async 
 		by: h.userId,
 	});
 	await c.f.drain();
-	await c.ended(["vase", "lamp", "drum"]);
-});
+	const { memoryDeliveryJobs: jobs, memorySourceRevisions: sources } = c.f.s;
+	const revisions = c.f.db
+		.select({ state: sources.state, status: jobs.status })
+		.from(sources)
+		.leftJoin(jobs, eq(jobs.sourceId, sources.id))
+		.where(eq(sources.text, "Owns a lamp"))
+		.all();
+	// What is left of the failures belongs to revisions that were replaced.
+	expect(
+		c.f.db
+			.select({ state: sources.state })
+			.from(jobs)
+			.innerJoin(sources, eq(sources.id, jobs.sourceId))
+			.where(and(eq(jobs.kind, "source"), eq(jobs.status, "failed")))
+			.all(),
+	).toEqual([{ state: "revoked" }]);
+	expect(revisions.filter(({ state }) => state !== "revoked")).toEqual([
+		{ state: "accepted", status: "succeeded" },
+	]);
+	await c.ended(["vase", "lamp", "drum"], [`source failed ${OWN}`]);
+	// It lives through several days.
+}, 20_000);
 
 describe("stopped by a Hindsight that is away", () => {
 	it.each<Kind>(["remove", "edit"])(

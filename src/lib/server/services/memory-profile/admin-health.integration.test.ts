@@ -2293,9 +2293,10 @@ it("reads 20 accounts and 20,000 jobs with a fixed number of queries for each ba
 		process.stdout.write(`${JSON.stringify({ runs, one })}\n`);
 	// Four of the accounts have 1,000 failures each, the others none.
 	for (const run of runs) expect(run.queries).toBeLessThan(7 + 4 * 45);
-	// Two of them for all accounts at once: the deletions that go on by
-	// themselves, and the banks whose chat has its next try right now.
-	for (const run of one) expect(run.queries).toBeLessThan(10);
+	// Four of them for all accounts at once: the deletions that go on by
+	// themselves, the banks whose chat has its next try right now, and the
+	// messages nobody owes, with the jobs that learn them again.
+	for (const run of one) expect(run.queries).toBeLessThan(12);
 	// Generous: it takes about 150 ms on a quiet machine (35 without a failure),
 	// and gates share theirs.
 	expect(Math.min(...runs.map((run) => run.ms))).toBeLessThan(1_500);
