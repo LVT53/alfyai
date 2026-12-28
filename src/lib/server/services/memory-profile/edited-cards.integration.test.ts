@@ -550,10 +550,10 @@ describe("self-repair and an edit", () => {
 	});
 
 	it.each([false, true])(
-		"learns a changed message on a Retry after it was refused and set aside (its first version edited on the page: %s)",
+		"learns a changed message by itself after it was refused and set aside (its first version edited on the page: %s)",
 		async (curated) => {
 			const c = await editedMemoryChat(h);
-			const { pass, again } = await repairing(c.f);
+			const { pass } = await repairing(c.f);
 			agreeing(c.f, ["boat"]);
 			await c.write("first", "Owns a green boat");
 			saidAgo(c, "first", 50);
@@ -579,8 +579,7 @@ describe("self-repair and an edit", () => {
 			await c.f.drain();
 			await pass();
 			c.f.model.mockImplementation(asked);
-			const verdict = await again(second.source.id);
-			expect(verdict).toMatchObject({ applies: true });
+			expect(c.jobOf(second.source.id)).toMatchObject({ status: "succeeded" });
 			expect(c.f.shown()).toContain("Owns a drum");
 		},
 	);

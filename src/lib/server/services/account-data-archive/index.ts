@@ -96,6 +96,9 @@ export const ARCHIVE_EXCLUDED_DERIVED_DIRECTORIES = [
 	".parse",
 	".incoming",
 ] as const;
+/** Waiting does not open a closed bank, so this never says "later". */
+const MEMORIES_LEFT_OUT_NOTICE = `<div class="notice">Some of your memories are not in this archive. AlfyAI has closed a part of your Memory because a change or a deletion there could not be finished safely, so nothing in that part can be read. Waiting does not open it again: please ask your administrator.</div>`;
+
 const EXCLUSION_NOTES = [
 	"Passwords, password hashes, active logins, sessions, cookies, service assertions, and API keys are not included.",
 	"Two-step sign-in factors, their secrets, the one-time backup codes and pending sign-in attempts are account security state, not your data, and are not included.",
@@ -243,25 +246,36 @@ export async function createAccountDataArchive(
 					)
 					.all()
 			: [];
-	const nativeRows = nativeBanks
-		.filter(
-			(bank) =>
-				bank.status !== "retired" &&
-				(bank.scopeKey === "personal" ||
-					database
-						.select({ id: projects.id })
-						.from(projects)
-						.where(
-							and(
-								eq(projects.id, bank.scopeKey.slice(8)),
-								eq(projects.userId, userId),
-							),
-						)
-						.get()),
-		)
-		.flatMap((bank) =>
-			readPublishedMemory(userId, bank.id, undefined, database, "owner-export"),
-		);
+	const ownBanks = nativeBanks.filter(
+		(bank) =>
+			bank.status !== "retired" &&
+			(bank.scopeKey === "personal" ||
+				database
+					.select({ id: projects.id })
+					.from(projects)
+					.where(
+						and(
+							eq(projects.id, bank.scopeKey.slice(8)),
+							eq(projects.userId, userId),
+						),
+					)
+					.get()),
+	);
+	// A closed bank cannot be read: it may still hold what the person deleted. The
+	// rest of their data is theirs all the same, so the archive leaves only those
+	// memories out and says so. Any other failure still fails the whole archive.
+	const readableBanks = ownBanks.filter(
+		(bank) =>
+			nativeAccount?.lifecycleState === "active" &&
+			bank.status !== "repair_blocked",
+	);
+	// A bank that never published anything has nothing to leave out.
+	const memoriesLeftOut = ownBanks.some(
+		(bank) => bank.generation && !readableBanks.includes(bank),
+	);
+	const nativeRows = readableBanks.flatMap((bank) =>
+		readPublishedMemory(userId, bank.id, undefined, database, "owner-export"),
+	);
 	const explicitEdits = nativeRows.flatMap((row) =>
 		verifiedMemoryHistory(userId, row.bankId, row.epoch, row.nativeId, database)
 			.filter((action) => action.kind === "edit")
@@ -273,6 +287,7 @@ export async function createAccountDataArchive(
 		events: memoryEventRows,
 		nativeRows,
 		explicitEdits,
+		memoriesLeftOut,
 	});
 	addSkillsSection(archive, {
 		skills: skillRows,
@@ -293,7 +308,9 @@ export async function createAccountDataArchive(
 		generatedFileCount: generatedFileRows.length,
 		mediaCount: mediaRows.length,
 		connectionCount: connectionRows.length,
-		memoryCount: taskStateRows.length + memoryEventRows.length,
+		memoryCount:
+			taskStateRows.length + memoryEventRows.length + nativeRows.length,
+		memoriesLeftOut,
 		skillCount: skillRows.length,
 		noteCount: skillNoteArtifacts.length,
 		readAloudVoiceCount: readAloudVoiceRows.length,
@@ -917,9 +934,11 @@ function addMemorySection(
 		events: Array<typeof memoryEvents.$inferSelect>;
 		nativeRows: Array<{ text: string; updatedAt: Date }>;
 		explicitEdits: Array<{ text: string | null; changedAt: Date }>;
+		memoriesLeftOut: boolean;
 	},
 ) {
 	const sections = [
+		params.memoriesLeftOut ? MEMORIES_LEFT_OUT_NOTICE : "",
 		renderTaskStates(params.tasks),
 		renderMemoryEvents(params.events),
 		params.nativeRows.length
@@ -1157,6 +1176,7 @@ function addEntryPage(
 		mediaCount: number;
 		connectionCount: number;
 		memoryCount: number;
+		memoriesLeftOut: boolean;
 		skillCount: number;
 		noteCount: number;
 		readAloudVoiceCount: number;
@@ -1259,7 +1279,7 @@ function addEntryPage(
 			title: "Memory",
 			subtitle:
 				"App-controlled memory and continuity records in readable language.",
-			body: `<div class="memory-grid">
+			body: `${params.memoriesLeftOut ? MEMORIES_LEFT_OUT_NOTICE : ""}<div class="memory-grid">
 				<a class="memory-item" href="Memory/Memory.html">
 					<div class="memory-source">Memory records</div>
 					<div class="memory-text">${escapeHtml(params.memoryCount)} remembered items and continuity records</div>

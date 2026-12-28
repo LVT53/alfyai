@@ -1,6 +1,7 @@
-// An administrator can have both notices in a chat: tool health and Memory. They
-// stand one below the other on every window, and never share a row with less than
-// their own width.
+// An administrator can have both notices in a chat: tool health and Memory. Where
+// there is room they stand one below the other, and never share a row with less
+// than their own width. On a phone the two would take the whole thread, so Memory's
+// comes when the first is dismissed.
 import { expect, type Page, test } from "@playwright/test";
 import { createTourUser } from "./artifact-tours-helpers";
 import {
@@ -30,14 +31,15 @@ async function openChatWithBothNotices(page: Page) {
 	made.push(admin.id);
 	await login(page, admin.email, admin.password);
 	const chat = await createEmptyConversation(page, "Two notices");
+	const memoryKnown = page.waitForResponse((response) =>
+		response.url().includes("/api/admin/memory-health?summary=1"),
+	);
 	await page.goto(`/chat/${chat}`);
 	await waitForHydration(page);
-	await expect(page.getByTestId("memory-attention-band")).toBeVisible();
+	expect((await memoryKnown).ok()).toBe(true);
 	await expect(page.getByTestId("degraded-capabilities-banner")).toBeVisible();
 }
 for (const [width, height] of [
-	[390, 812],
-	[390, 480],
 	[800, 900],
 	[1440, 900],
 ])
@@ -46,6 +48,7 @@ for (const [width, height] of [
 	}) => {
 		await page.setViewportSize({ width, height });
 		await openChatWithBothNotices(page);
+		await expect(page.getByTestId("memory-attention-band")).toBeVisible();
 		const boxOf = async (testId: string) => {
 			await waitForStableBoundingBox(page.getByTestId(testId));
 			const box = await page.getByTestId(testId).boundingBox();
@@ -57,4 +60,23 @@ for (const [width, height] of [
 		expect(memory.y).toBeGreaterThanOrEqual(tools.y + tools.height);
 		for (const { width: own } of [tools, memory])
 			expect(own).toBeGreaterThan(Math.min(width, 780) * 0.7);
+	});
+
+for (const [width, height] of [
+	[390, 812],
+	[390, 480],
+	[844, 390],
+])
+	test(`a phone's chat shows one of two notices at a time at ${width}x${height}`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height });
+		await openChatWithBothNotices(page);
+		const tools = page.getByTestId("degraded-capabilities-banner");
+		const memory = page.getByTestId("memory-attention-band");
+		await waitForStableBoundingBox(tools);
+		await expect(memory).toHaveCount(0);
+		await tools.getByRole("button", { name: "Dismiss" }).click();
+		await expect(memory).toBeVisible();
+		await expect(tools).toHaveCount(0);
 	});

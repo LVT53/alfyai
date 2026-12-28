@@ -375,7 +375,8 @@ button.chip {
 	background-color: color-mix(in srgb, var(--warning) 11%, var(--surface-page));
 }
 
-:where(.notice--band.notice--warning) .notice-text {
+/* The secondary ink alone is under 4.5:1 on a dark raised card (4.12). */
+:where(.notice--card, .notice--band.notice--warning) .notice-text {
 	color: color-mix(in srgb, var(--text-secondary) 75%, var(--text-primary));
 }
 
