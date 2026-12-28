@@ -24,6 +24,7 @@ import {
 	memorySourcePredecessors,
 } from "./curation-lineage";
 import {
+	HELD_BY,
 	holdExplicitDependents,
 	livingRevision,
 	type RepairPlan,
@@ -768,6 +769,7 @@ export const RELEARNED_FACTS_LET_IN = "relearnedFactsLetIn";
 /** On a deleted message's row: what is to be learned again beside it (`action-way-out.ts`). */
 export const DELETION_WAY_OUT = "wayOut";
 const RETAIN_BOOKKEEPING_KEYS: readonly string[] = [
+	HELD_BY,
 	DELETION_WAY_OUT,
 	RELEARNED_FACTS_LET_IN,
 	RETAIN_RESUBMITTED_FROM,

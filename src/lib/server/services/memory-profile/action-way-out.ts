@@ -52,6 +52,7 @@ import { NativeMemoryError } from "./contracts";
 import { type ActionIntentRecord, parseActionIntent } from "./curation-intent";
 import { deliveryRetryStateOf, type RepairTries } from "./delivery-policy";
 import {
+	heldByJob,
 	holdExplicitDependents,
 	readDependencyRepairPlan,
 } from "./dependency-plan";
@@ -163,6 +164,7 @@ function touched(tx: Tx, ctx: Context, of: Unfinished) {
 			step.replacementId,
 		]),
 		...held.map(({ id }) => id),
+		...heldByJob(tx, ctx.row, ctx.row.id).map(({ id }) => id),
 	];
 	const found = tx
 		.select()
