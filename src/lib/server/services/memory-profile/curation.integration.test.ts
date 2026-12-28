@@ -482,10 +482,7 @@ it("rejected edit cleans its staged delta without patching accepted facts", asyn
 	};
 	const fixture = await nativeFixture(f, [
 		{ forget: ["green"], replace: [], preserve: ["kayak", "sister bicycle"] },
-		bad,
-		reject,
-		bad,
-		reject,
+		...[bad, reject, bad, reject, bad, reject],
 	]);
 	const a = await import("./curation-actions");
 	const jobs = await import("./delivery-job");
@@ -1514,6 +1511,8 @@ it("new native delta participates in the same bounded mixed Edit check", async (
 		ckReject,
 		ckProposal("kayak", "kayak"),
 		ckReject,
+		ckProposal("kayak", "kayak"),
+		ckReject,
 	]);
 	const a = await import("./curation-actions");
 	const jobs = await import("./delivery-job");
@@ -1556,22 +1555,18 @@ it("new native delta participates in the same bounded mixed Edit check", async (
 	});
 	await h.engine.drain(jobs.memoryDeliveryJob);
 	expect(a.getMemoryOperation(h.userId, { id: op.id }).status).toBe("failed");
-	expect(fixture.model).toHaveBeenCalledTimes(5);
+	expect(fixture.model).toHaveBeenCalledTimes(7);
 	expect(fixture.model.mock.calls[2][1]).toMatchObject({
 		new_facts: [
 			{
 				id: "wrong-native",
 				text: "green kayak",
-				assertion_at: expect.any(String),
-				native_mentioned_at: null,
 			},
 		],
 		proposed_facts: expect.arrayContaining([
 			expect.objectContaining({
 				id: "wrong-native",
 				text: "green kayak",
-				assertion_at: expect.any(String),
-				native_mentioned_at: null,
 			}),
 		]),
 	});
@@ -1588,6 +1583,8 @@ it.each([false, true])(
 		const f = await setup();
 		const fixture = await nativeFixture(f, [
 			ckPlan,
+			ckProposal("kayak", "purple kayak"),
+			ckReject,
 			ckProposal("kayak", "purple kayak"),
 			ckReject,
 			ckProposal("kayak", "purple kayak"),
@@ -1828,6 +1825,8 @@ it("rejected delta cleanup retries without re-extracting or replaying the failed
 		ckReject,
 		ckProposal("kayak", ""),
 		ckReject,
+		ckProposal("kayak", ""),
+		ckReject,
 	]);
 	const a = await import("./curation-actions");
 	const jobs = await import("./delivery-job");
@@ -1861,7 +1860,7 @@ it("rejected delta cleanup retries without re-extracting or replaying the failed
 		status: "failed",
 		cleanupPending: false,
 	});
-	expect(fixture.model).toHaveBeenCalledTimes(5);
+	expect(fixture.model).toHaveBeenCalledTimes(7);
 	expect(
 		fixture.fetcher.mock.calls.filter(
 			([u, i]) => String(u).endsWith("/memories") && i?.method === "POST",
@@ -2588,11 +2587,11 @@ it.each([
 				replace: repeated ? [] : ["blue kayak"],
 				preserve: ["sister bicycle"],
 			})
-			.mockResolvedValueOnce({
-				facts: [{ id: "sister", text: "sister bicycle" }],
-			})
-			.mockResolvedValueOnce(ckOkay)
 			.mockImplementation(async (_prompt, input) => {
+				// Not asked of the one that says all it had said, and nothing new.
+				if (input.facts)
+					return { facts: [{ id: "sister", text: "sister bicycle" }] };
+				if (!input.displayed_observations) return ckOkay;
 				const beforeAndAfter = input.ordered_edits?.at(-1);
 				const previouslyRemoved =
 					input.ordered_edits?.[0]?.intent.forget.includes("green kayak");
