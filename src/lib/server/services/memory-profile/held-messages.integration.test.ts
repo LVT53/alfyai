@@ -150,3 +150,62 @@ describe.each(KINDS)(
 		});
 	},
 );
+
+describe("the deletion of a message, once a later one was sent again beside it", () => {
+	// What was sent instead of "three" never read "two": only the wording before
+	// it did, and that is gone from Hindsight once the first try has seen it.
+	it.each(
+		[1, 2, 4, 8, 12, 16, 20, 25, 30, 40].flatMap((at) =>
+			(["off", "away"] as const).map((how) => [at, how] as const),
+		),
+	)("still learns that one, stopped at call %i, %s", async (at, how) => {
+		const c = await steadyAccount(h);
+		const { NativeMemoryError } = await import("./contracts");
+		c.things.set("cup", null);
+		await c.send("one", ["mug"]);
+		await c.send("two", ["lamp"]);
+		await c.send("three", ["drum"]);
+		const now = { attempt: "", calls: 0, at: 9, times: 99, how: "own" };
+		const native = c.f.fetcher.getMockImplementation();
+		c.f.fetcher.mockImplementation(async (url, init) => {
+			const job = c.f.db
+				.select()
+				.from(c.f.s.memoryDeliveryJobs)
+				.all()
+				.find(({ status }) => status === "running");
+			if (job?.kind === "source_cleanup") {
+				const attempt = `${job.id}:${job.attemptCount}`;
+				if (attempt !== now.attempt) now.calls = 0;
+				now.attempt = attempt;
+				if (++now.calls >= now.at && now.times > 0) {
+					now.times--;
+					if (now.how === "off") await memory(false);
+					else
+						throw new NativeMemoryError(
+							now.how === "away"
+								? "native_unavailable"
+								: "memory_edit_readback_mismatch",
+							now.how === "away",
+						);
+				}
+			}
+			return native?.(url, init) ?? new Response("{}");
+		});
+		await deleteMessage("two");
+		await c.f.drain();
+		await c.send("four", ["cup"], "three");
+		Object.assign(now, { at, how, times: how === "away" ? 3 : 1 });
+		await c.wait();
+		if (how === "off") {
+			await c.wait();
+			await memory(true);
+			await c.f.drain();
+		}
+		for (let day = 0; day < 4; day++) await c.wait();
+		const shown = c.f.shown().flatMap(c.valuesIn);
+		expect(shown).toContain("cup");
+		expect(shown).toContain("mug");
+		expect(shown).not.toContain("lamp");
+		expect(shown).not.toContain("drum");
+	});
+});

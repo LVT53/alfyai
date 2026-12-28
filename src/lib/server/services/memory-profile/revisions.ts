@@ -8,6 +8,7 @@ import {
 	memoryAccounts,
 	memoryActions,
 	memoryBanks,
+	memoryDeliveryJobs,
 	memoryMigrationManifests,
 	memoryProfileItems,
 	memoryReviewResolutions,
@@ -19,11 +20,13 @@ import {
 } from "$lib/server/db/schema";
 import type { Tx } from "../jobs/types";
 import {
+	CHANGED_IN_CHAT,
 	carriedMemorySources,
 	isEditResendWithdrawal,
 	memorySourcePredecessors,
 } from "./curation-lineage";
 import {
+	HELD_BY,
 	holdExplicitDependents,
 	livingRevision,
 	type RepairPlan,
@@ -329,6 +332,27 @@ export function isLearnedProjectSource(
 	}
 }
 
+/** Whether a withdrawn message has left Hindsight, and what was learned beside it is whole. */
+function isCleanedUp(
+	tx: Tx,
+	source: typeof memorySourceRevisions.$inferSelect,
+): boolean {
+	return (
+		source.state === "revoked" &&
+		!!tx
+			.select({ id: memoryDeliveryJobs.id })
+			.from(memoryDeliveryJobs)
+			.where(
+				and(
+					eq(memoryDeliveryJobs.sourceId, source.id),
+					eq(memoryDeliveryJobs.kind, "source_cleanup"),
+					eq(memoryDeliveryJobs.status, "succeeded"),
+				),
+			)
+			.get()
+	);
+}
+
 export function revokeMemorySources(
 	userId: string,
 	sourceIds: string[],
@@ -347,9 +371,12 @@ export function revokeMemorySources(
 			)
 			.all();
 		for (const source of sources) {
-			holdExplicitDependents(tx, userId, source.bankId, source.epoch, [
-				source.id,
-			]);
+			// Withdrawn once more after its cleanup is done: that has learned the later
+			// messages again without it and does not run twice, so nobody would.
+			if (!isCleanedUp(tx, source))
+				holdExplicitDependents(tx, userId, source.bankId, source.epoch, [
+					source.id,
+				]);
 			tx.insert(memoryRevocations)
 				.values({
 					id: randomUUID(),
@@ -359,11 +386,10 @@ export function revokeMemorySources(
 					sourceId: source.id,
 				})
 				.run();
-			const editResend =
+			const changedInChat =
 				!!editSourceMessageId &&
 				source.messageId === editSourceMessageId &&
 				!!source.conversationId &&
-				(source.state !== "revoked" || isEditResendWithdrawal(source)) &&
 				memoryTextHash(
 					tx
 						.select({ text: messages.content })
@@ -377,11 +403,17 @@ export function revokeMemorySources(
 						)
 						.get()?.text ?? "",
 				) === source.textHash;
+			const wasWithdrawnByChange = isEditResendWithdrawal(source);
+			const editResend =
+				changedInChat && (source.state !== "revoked" || wasWithdrawnByChange);
 			const context =
-				editResend || isEditResendWithdrawal(source)
+				changedInChat || wasWithdrawnByChange
 					? JSON.stringify({
 							...parseJsonRecord(source.context),
-							editResendWithdrawal: editResend,
+							...(changedInChat && { [CHANGED_IN_CHAT]: true }),
+							...((editResend || wasWithdrawnByChange) && {
+								editResendWithdrawal: editResend,
+							}),
 						})
 					: source.context;
 			tx.update(memorySourceRevisions)
@@ -768,6 +800,8 @@ export const RELEARNED_FACTS_LET_IN = "relearnedFactsLetIn";
 /** On a deleted message's row: what is to be learned again beside it (`action-way-out.ts`). */
 export const DELETION_WAY_OUT = "wayOut";
 const RETAIN_BOOKKEEPING_KEYS: readonly string[] = [
+	HELD_BY,
+	CHANGED_IN_CHAT,
 	DELETION_WAY_OUT,
 	RELEARNED_FACTS_LET_IN,
 	RETAIN_RESUBMITTED_FROM,
