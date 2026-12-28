@@ -325,8 +325,8 @@ export interface EditQuestion {
 	since?: ReplacedFact;
 	source: typeof memorySourceRevisions.$inferSelect;
 	/**
-	 * What was said. Of a message changed or learned again only what is new in it:
-	 * its other sentences are from before, and the Edit may have corrected them.
+	 * What was said. Of a message changed or learned again only what was learned
+	 * from it since: an older sentence it still has may be what the Edit corrected.
 	 */
 	said: string;
 	saidAt: number;
@@ -402,40 +402,42 @@ export function editQuestions(
 			said.filter(({ id }) =>
 				citing.some(({ source_memory_ids: ids }) => ids?.includes(id)),
 			);
-		const learned = said.map(factWords);
-		const isNew = !source.predecessorSourceId;
-		const mentions = (words: string) =>
-			mentionsMemoryEntry(
-				[...(isNew ? [source.text] : []), ...learned].join("\n"),
-				words,
-			);
-		const heard = {
-			source,
-			said: isNew ? source.text : learned.join("; "),
-			saidAt,
-			message,
-		};
-		for (const { card, since, saved } of changed)
+		const saidSince = (at: number) =>
+			source.predecessorSourceId
+				? message
+						.filter((fact) => fact.saidAt > at || fact.source.id === source.id)
+						.map(factWords)
+						.join("; ")
+				: source.text;
+		const mentions = (text: string, words: string) =>
+			mentionsMemoryEntry([text, ...said.map(factWords)].join("\n"), words);
+		for (const { card, since, saved } of changed) {
+			const text = saidSince(Math.max(...saved.map((fact) => fact.saidAt)));
 			if (
 				since.by.lineageId !== source.lineageId &&
 				saved.every((fact) => fact.saidAt < saidAt) &&
 				(joinedWith(
 					citingObservations(live, new Set(saved.map(({ id }) => id))),
 				).length ||
-					saved.some((fact) => mentions(factWords(fact))))
+					saved.some((fact) => mentions(text, factWords(fact))))
 			)
 				questions.push({
 					card,
 					saved,
 					since,
-					...heard,
+					source,
+					said: text,
+					saidAt,
 					newer: true,
 					facts: said,
+					message,
 				});
+		}
 		for (const card of standing) {
 			const own = new Set(card.own.map(({ id }) => id));
 			if (said.some(({ id }) => own.has(id))) continue;
 			const newer = saidAt > card.editedAt;
+			const text = saidSince(card.editedAt);
 			const citing = citingObservations(live, own);
 			const joined = joinedWith(citing);
 			const stoppedCiting =
@@ -446,14 +448,19 @@ export function editQuestions(
 				);
 			if (
 				joined.length ||
-				(newer && !citing.length && (stoppedCiting || mentions(card.words)))
+				(newer &&
+					!citing.length &&
+					(stoppedCiting || mentions(text, card.words)))
 			)
 				questions.push({
 					card,
 					saved: card.own,
-					...heard,
+					source,
+					said: text,
+					saidAt,
 					newer,
 					facts: newer ? said : joined,
+					message,
 				});
 		}
 	}
