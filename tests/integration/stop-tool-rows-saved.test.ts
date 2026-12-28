@@ -15,8 +15,9 @@ vi.hoisted(() => {
 });
 
 import { eq } from "drizzle-orm";
+import { refreshConfig } from "../../src/lib/server/config-store";
 import { db } from "../../src/lib/server/db";
-import { activityEvents } from "../../src/lib/server/db/schema";
+import { activityEvents, adminConfig } from "../../src/lib/server/db/schema";
 import { requestActiveChatStreamStop } from "../../src/lib/server/services/chat-turn/active-streams";
 import { buildHistoryToolDigest } from "../../src/lib/server/services/chat-turn/conversation-history";
 import { buildBaselineDepthMetadata } from "../../src/lib/server/services/chat-turn/depth-metadata";
@@ -98,6 +99,10 @@ async function fakeFetch(input: unknown, init?: RequestInit) {
 }
 
 beforeAll(async () => {
+	// A worker keeps its database from file to file: a model address another
+	// file saved in Administration would beat this one's.
+	await db.delete(adminConfig);
+	await refreshConfig();
 	world = await seedWorld("en");
 	vi.stubGlobal("fetch", fakeFetch);
 });

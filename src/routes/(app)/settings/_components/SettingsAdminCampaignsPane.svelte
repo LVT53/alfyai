@@ -1135,10 +1135,10 @@ onMount(() => {
 						<div class="editor-title-row">
 							<h3 class="editor-title">{draft.name || $t('campaignModal.untitled')}</h3>
 							<span
-								class="chip chip--sm"
-								class:text-accent={draft.status === 'draft'}
-								class:text-success={draft.status === 'published'}
-								class:text-text-muted={draft.status === 'archived'}
+								class="chip chip--status chip--status-md"
+								class:chip--accent={draft.status === 'draft'}
+								class:chip--success={draft.status === 'published'}
+								class:chip--muted={draft.status === 'archived'}
 							>
 								{statusLabel(draft.status)}
 							</span>
