@@ -4,7 +4,6 @@ import {
 	conversations,
 	memoryAccounts,
 	memoryBanks,
-	memoryDeliveryJobs,
 	memoryRevocations,
 	memorySourceRevisions,
 	messages,
@@ -14,7 +13,7 @@ import { cancelAll } from "../jobs";
 import type { Tx } from "../jobs/types";
 import { recordMemoryScopeMove } from "../memory-behavior-log";
 import { isMemoryActiveForConversation } from "../memory-controls";
-import { readNativeCurationLineage } from "./curation-lineage";
+import { mayBeReplaced, readNativeCurationLineage } from "./curation-lineage";
 import {
 	type EnqueueMemoryDelivery,
 	enqueueMemoryMutation,
@@ -330,7 +329,9 @@ export async function deliverCompletedMemoryTurn(input: {
 			.orderBy(desc(memorySourceRevisions.createdAt), sql`rowid DESC`)
 			.get();
 		if (old) {
-			if (old.state !== "revoked" || !isEditResendWithdrawal(old)) return;
+			// Whether anything is left to edit is the delivery's to find out
+			// (`resendStandsAlone`); either way it leaves out what was removed.
+			if (!mayBeReplaced(db, old)) return;
 			predecessorSourceId = old.id;
 			lineageId = old.lineageId;
 			assertedAt = old.assertedAt;
@@ -365,22 +366,9 @@ export async function deliverCompletedMemoryTurn(input: {
 				.from(memorySourceRevisions)
 				.where(eq(memorySourceRevisions.id, predecessorSourceId))
 				.get();
-			if (
-				previous?.state !== "revoked" ||
-				!isEditResendWithdrawal(previous) ||
-				tx
-					.select({ id: memoryDeliveryJobs.id })
-					.from(memoryDeliveryJobs)
-					.where(
-						and(
-							eq(memoryDeliveryJobs.sourceId, previous.id),
-							eq(memoryDeliveryJobs.kind, "source_cleanup"),
-							eq(memoryDeliveryJobs.status, "running"),
-						),
-					)
-					.get()
-			)
-				return [];
+			// Its cleanup may be at work already: this delivery waits its turn behind
+			// it, and is learned by itself if nothing is left to edit by then.
+			if (!previous || !mayBeReplaced(tx, previous)) return [];
 		}
 		const source = recordMemorySource({
 			userId: input.userId,
