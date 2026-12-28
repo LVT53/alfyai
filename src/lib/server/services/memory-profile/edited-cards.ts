@@ -84,12 +84,10 @@ export interface EditedCard {
 	own: AcceptedFact[];
 	/** The accepted facts its words state besides, untouched by the Edit. */
 	covered: AcceptedFact[];
-	/**
-	 * Those of the entry its words may state too: they share a telling word with
-	 * it, and are shown beside it since nobody can be sure. What the person then
-	 * changes or removes on the card reaches them.
-	 */
-	perhaps: AcceptedFact[];
+	/** Those of the entry it does not state, or not for sure: they are shown beside it. */
+	beside: AcceptedFact[];
+	/** All of the entry that the Edit left as it was, whatever its words state. */
+	entry: string[];
 	/** The accepted facts of older chats that state what it corrected. */
 	overruled: string[];
 	/** Those of its facts a newer chat stated otherwise. */
@@ -219,11 +217,16 @@ export function editedCards(
 			(other) => other.source.id === source.id,
 		);
 		const same = now.find((other) => other.text === text);
-		if (same) return { facts: [same], learned: now };
+		if (same) return { facts: [same] };
 		const said = isTakenAway(tx, bank, { id, text })
 			? undefined
 			: saidWith(tx, source, { id, text });
 		if (!said) return { facts: [], learned: now };
+		// What the chat had said besides, in these very words, is not this one.
+		const news = now.filter(
+			(other) =>
+				!said.some((fact) => fact.id !== id && fact.text === other.text),
+		);
 		const others = said.filter(
 			(other) => !group.some((fact) => fact.id === other.id),
 		);
@@ -236,7 +239,7 @@ export function editedCards(
 					) && likeness > 0
 				);
 			}),
-			learned: now,
+			learned: news,
 			standsBy: {
 				id: stoodForId(id),
 				text,
@@ -301,9 +304,33 @@ export function editedCards(
 			all,
 			resolve,
 		);
-		const left = resolveAll(recorded.covered, recorded.covered, resolve);
+		const [stated, unsaid, unclear] = (["yes", "no", undefined] as const).map(
+			(said) =>
+				resolveAll(
+					recorded.covered.filter((fact) => fact.said === said),
+					recorded.covered,
+					resolve,
+				),
+		);
+		// Learned again in other words, a fact may say more than the card.
+		const statedTexts = new Set(
+			recorded.covered.flatMap(({ said, text }) =>
+				said === "yes" ? [text] : [],
+			),
+		);
+		const left = {
+			found: [...stated.found, ...unsaid.found, ...unclear.found],
+			now: [
+				...stated.now.map((fact) =>
+					statedTexts.has(fact.text) ? fact : { ...fact, said: undefined },
+				),
+				...unsaid.now,
+				...unclear.now,
+			],
+			moved: stated.moved || unsaid.moved || unclear.moved,
+		};
 		const saidIds = new Set(
-			left.now.flatMap(({ id, unsaid }) => (unsaid ? [] : [id])),
+			left.now.flatMap(({ id, said }) => (said === "yes" ? [id] : [])),
 		);
 		// A card always stands on something of its chat, until it ended.
 		if (!own.found.length && !intent.ended) own.found = own.standsBy;
@@ -314,8 +341,9 @@ export function editedCards(
 				...intent.entryFactIds,
 				...[...all, ...recorded.covered].map(({ id }) => id),
 			].some((id) => removed.has(id));
-		// Also when one it seems not to say is gone: its words may still tell it.
-		const whole = !own.missing && !left.missing && !replaced.length;
+		// Also when one it may say is gone: its words could still tell it.
+		const whole =
+			!own.missing && !stated.missing && !unclear.missing && !replaced.length;
 		const words = whole
 			? (action.text ?? "")
 			: own.found.map(factWords).filter(Boolean).join("; ");
@@ -331,12 +359,10 @@ export function editedCards(
 			covered: left.found.filter(
 				({ id }) => saidIds.has(id) && !ownIds.has(id),
 			),
-			perhaps: left.found.filter(
-				(fact) =>
-					!saidIds.has(fact.id) &&
-					!ownIds.has(fact.id) &&
-					statesSomeOf(words, factWords(fact)),
+			beside: left.found.filter(
+				({ id }) => !saidIds.has(id) && !ownIds.has(id),
 			),
+			entry: left.found.map(({ id }) => id),
 			overruled: overruledNow(tx, intent, accepted, repeats),
 			replaced: replaced.map(({ fact, found }) => ({
 				by: fact.replaced,
@@ -486,29 +512,23 @@ function saidWith(
 	return undefined;
 }
 
-/** Whether a text has every telling word of another; not when that has none. */
-function statesAllOf(text: string, other: string) {
-	const said = wordsOf(text);
-	const telling = tellingWords(other);
-	return (
-		telling.length > 0 &&
-		telling.every((word) => said.some((mine) => sameWord(mine, word)))
-	);
-}
-
-/** Whether a text has a telling word of another. */
-function statesSomeOf(text: string, other: string) {
-	const said = wordsOf(text);
-	return tellingWords(other).some((word) =>
-		said.some((mine) => sameWord(mine, word)),
-	);
-}
-
 /** The words that tell one text from another: the significant ones and the numbers. */
 const tellingWords = (text: string) => [
 	...mentionWords(text),
 	...wordsOf(text).filter((word) => /\p{N}/u.test(word)),
 ];
+
+/**
+ * Whether words speak against what the judge answered of a fact, that a text
+ * says it or that it does not: they have no telling word in common, or the text
+ * has them all. The answer is then as good as none.
+ */
+export function isDoubtful(text: string, fact: string, isSaid: boolean) {
+	const words = wordsOf(text);
+	const stands = (word: string) => words.some((mine) => sameWord(mine, word));
+	const telling = tellingWords(fact);
+	return isSaid ? !telling.some(stands) : telling.every(stands);
+}
 
 /** How many significant words two texts share. */
 function sharedWords(text: string, other: string) {
@@ -580,10 +600,10 @@ export const cardRowId = (actionId: string) => `edit:${actionId}`;
 /**
  * The facts an Edit left as its own, and those of the entry it left as they
  * were (`covered`), as recorded. Hindsight can file a fact under an entry that
- * never says it. One that the Edit does not clearly say is `unsaid`: it stays an
- * ordinary fact and is shown, since a doubled line is better than a missing one.
- * An Edit that only took something away and reworded nothing has what it left
- * for its own.
+ * never says it, so the judge was asked, with the Edit's plan, which of them the
+ * saved text says (`said`). One it does not clearly say stays an ordinary fact
+ * and is shown, since a doubled line is better than a missing one. An Edit that
+ * only took something away and reworded nothing has what it left for its own.
  */
 export function editFacts(intent: ActionIntentRecord): {
 	own: RecordedFact[];
@@ -615,17 +635,18 @@ export function editFacts(intent: ActionIntentRecord): {
 		})),
 		...left.filter((fact) => !isUnchanged(fact)),
 	];
-	if (!own.length) return { own: left, covered: [], replaced: [] };
+	const { said = [], unsaid = [] } = intent.statedFacts ?? {};
+	const isStated = (id: string) =>
+		said.includes(id) ? "yes" : unsaid.includes(id) ? "no" : undefined;
+	const proposed = new Map(intent.proposal?.map(({ id, text }) => [id, text]));
+	const beside = (intent.besideFacts ?? [])
+		.map((fact) => ({ ...fact, text: proposed.get(fact.id) ?? fact.text }))
+		.filter(({ id, text }) => !entry.has(id) && text.trim());
 	return {
-		own,
-		covered: left.filter(isUnchanged).map((fact) => ({
-			...fact,
-			covered: true as const,
-			...(!(
-				intent.request.kind === "edit" &&
-				statesAllOf(intent.request.text, factWords(fact))
-			) && { unsaid: true as const }),
-		})),
+		own: own.length ? own : left,
+		covered: [...(own.length ? left.filter(isUnchanged) : []), ...beside].map(
+			(fact) => ({ ...fact, covered: true as const, said: isStated(fact.id) }),
+		),
 		replaced: [],
 	};
 }
@@ -717,11 +738,15 @@ export function partlyTakenFacts(
 export function cardRule(cards: EditedCard[], rows: readonly Row[]) {
 	const own = new Map<string, EditedCard>();
 	const hidden = new Set<string>();
-	const covered = new Map<string, EditedCard>();
+	const covered = new Set<string>();
 	/** Facts only a card stated that states them no more. */
 	const uncovered = new Set<string>();
 	const replaced = new Map<string, ReplacedFact[]>();
+	/** What the edited entries held, their Edits standing. */
+	const within = new Set<string>();
 	for (const card of cards) {
+		if (!card.ended && card.own.length)
+			for (const id of card.entry) within.add(id);
 		for (const id of card.overruled) hidden.add(id);
 		for (const fact of card.replaced)
 			for (const id of fact.factIds)
@@ -734,7 +759,7 @@ export function cardRule(cards: EditedCard[], rows: readonly Row[]) {
 		}
 		const states = !card.ended && card.whole && card.own.length > 0;
 		for (const { id } of card.covered)
-			if (states) covered.set(id, card);
+			if (states) covered.add(id);
 			else uncovered.add(id);
 	}
 	const standing = cards.filter(
@@ -751,7 +776,6 @@ export function cardRule(cards: EditedCard[], rows: readonly Row[]) {
 					!newerIds.some((id) => factIds.includes(id)) ||
 					(statesValue(text, by.old) && !statesValue(text, by.words)),
 			);
-	const beside = new Set(covered.keys());
 	// Hindsight can join a fact with an entry and not say it there. One the page
 	// shows in another entry too is not the card's alone: it stays when Hindsight
 	// shows it by itself, whether or not the card says it.
@@ -781,12 +805,11 @@ export function cardRule(cards: EditedCard[], rows: readonly Row[]) {
 				isOutdated(factIds, text)
 			)
 				return "left_out";
-			const besides = factIds.flatMap((id) => covered.get(id) ?? []);
-			// Also with a fact another entry shows, or one it does not say: that
-			// one stays by itself.
-			return besides.length > 0 &&
-				(factIds.every((id) => beside.has(id)) ||
-					besides.some(({ words }) => statesAllOf(words, text)))
+			// What Hindsight makes of an edited entry's facts alone is that entry
+			// again. The card is it now, and what that does not say has a line of its
+			// own: an entry over several facts need not say each.
+			return factIds.every((id) => within.has(id)) &&
+				(factIds.length > 1 || factIds.some((id) => covered.has(id)))
 				? "covered"
 				: "shown";
 		},
@@ -802,8 +825,8 @@ export type ShownRow = Row & {
 	editActionId?: string;
 	/** The facts a card states besides those under it. */
 	covered?: AcknowledgedFact[];
-	/** Those it may state, though the page shows them besides (`EditedCard`). */
-	perhaps?: AcknowledgedFact[];
+	/** Those of its entry it does not state, or not for sure: other lines do. */
+	beside?: ActionIntentRecord["facts"];
 	/** What a chat stands for under a card without a fact of its own that says it. */
 	stoodFor?: ActionIntentRecord["facts"];
 };
@@ -877,9 +900,11 @@ export function withEditedCards(
 			covered: card.whole
 				? card.covered.map(({ id, text }) => ({ id, text }))
 				: [],
-			perhaps: card.whole
-				? card.perhaps.map(({ id, text }) => ({ id, text }))
-				: [],
+			beside: card.beside.map(({ id, text, source }) => ({
+				id,
+				text,
+				sourceId: source.id,
+			})),
 			stoodFor: card.own
 				.filter(({ id }) => !accepted.has(id))
 				.map(({ id, text, source }) => ({ id, text, sourceId: source.id })),

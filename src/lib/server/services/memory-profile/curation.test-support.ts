@@ -10,6 +10,28 @@ export function withDatedNativeFacts(model: CurationModel): CurationModel {
 			schema,
 			...(thinkingMode ? ([thinkingMode] as const) : []),
 		);
+		// What the saved text says of the entry's facts, unless a test answers it:
+		// a fact all of whose words stand in it is said, any other is not.
+		if (
+			isJsonRecord(input) &&
+			Array.isArray(input.entry_facts) &&
+			isJsonRecord(result) &&
+			!("fully_said" in result)
+		) {
+			const wordsOf = (text: unknown) =>
+				String(text)
+					.toLowerCase()
+					.split(/[^\p{L}\p{N}]+/u)
+					.filter(Boolean);
+			const after = wordsOf(input.user_saved_after);
+			const isSaid = ({ text }: { text: string }) =>
+				wordsOf(text).every((word) => after.includes(word));
+			const ids = (said: boolean) =>
+				(input.entry_facts as Array<{ id: string; text: string }>)
+					.filter((fact) => isSaid(fact) === said)
+					.map(({ id }) => id);
+			return { ...result, fully_said: ids(true), not_said: ids(false) };
+		}
 		if (
 			!isJsonRecord(input) ||
 			!Array.isArray(input.new_facts) ||

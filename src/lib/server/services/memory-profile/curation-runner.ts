@@ -38,6 +38,7 @@ import {
 	correctedBySavedMemory,
 	createCurationModel,
 	type EditedFact,
+	planEntryEdit,
 	planMemoryEdit,
 	repeatsTakenAway,
 	replacedSavedFacts,
@@ -59,6 +60,7 @@ import {
 import {
 	type EditedCard,
 	editFacts,
+	isDoubtful,
 	isStoodFor,
 	replacementOf,
 	type ShownRow,
@@ -1689,15 +1691,21 @@ async function executeMemoryAction(
 					.filter(({ id }) => !held.has(id))
 					.map(({ id }) => id),
 			};
-			const plan = await planMemoryEdit(
-				statedBefore(intent),
-				action.text ?? "",
-				model,
-				sharedSupportObservations,
-			);
+			const planned =
+				action.kind === "edit"
+					? await planStatedEdit(intent, action.text ?? "", model)
+					: {
+							plan: await planMemoryEdit(
+								statedBefore(intent),
+								"",
+								model,
+								sharedSupportObservations,
+							),
+						};
+			const { plan } = planned;
 			intent = {
 				...intent,
-				plan,
+				...planned,
 				// A staged draft from a prior attempt must still be checked or cleaned.
 				removalOnly:
 					action.kind === "edit" &&
@@ -2200,6 +2208,57 @@ function entryBeforeUpgrade(action: typeof memoryActions.$inferSelect) {
 		? readAcknowledgedFacts(row.sourceFingerprintsJson).map(({ id }) => id)
 		: undefined;
 }
+
+/** The plan of an Edit, and what the saved text says of what the entry held. */
+async function planStatedEdit(
+	intent: ActionIntentRecord,
+	text: string,
+	model: CurationModel,
+): Promise<
+	Required<Pick<ActionIntentRecord, "plan">> &
+		Pick<ActionIntentRecord, "statedFacts">
+> {
+	const { facts, entryFactIds = [], lostFactIds = [] } = intent;
+	const entry = [
+		...facts.filter(
+			({ id }) => entryFactIds.includes(id) && !lostFactIds.includes(id),
+		),
+		...(intent.besideFacts ?? []),
+	].map((fact) => ({ id: fact.id, text: factWords(fact) }));
+	const { plan, said, unsaid } = await planEntryEdit(
+		statedBefore(intent),
+		text,
+		entry,
+		model,
+	);
+	// One whose very words stand there needs no answer.
+	const parts = new Set(
+		[text, ...text.split(/[.;\n]+/)].map((part) => bareText(part)),
+	);
+	const word = new Set(
+		entry.flatMap(({ id, text }) => (parts.has(bareText(text)) ? [id] : [])),
+	);
+	const isClear = (id: string, isSaid: boolean) =>
+		entry.some(
+			(fact) => fact.id === id && !isDoubtful(text, fact.text, isSaid),
+		);
+	return {
+		plan,
+		statedFacts: {
+			said: [...new Set([...said.filter((id) => isClear(id, true)), ...word])],
+			unsaid: unsaid.filter((id) => !word.has(id) && isClear(id, false)),
+		},
+	};
+}
+
+/** A sentence without its end mark, its spacing and its capitals. */
+const bareText = (text: string) =>
+	text
+		.normalize("NFC")
+		.replace(/\s+/g, " ")
+		.trim()
+		.replace(/[.!?;]+$/, "")
+		.toLowerCase();
 
 /**
  * What the entry says as far as Hindsight still holds it: the whole of it, or,
