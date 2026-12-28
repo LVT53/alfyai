@@ -240,15 +240,18 @@ import {
 import {
 	asExecutableTool,
 	compactToolInputSchema,
+	connectorOutcome,
 	createToolCallRecorder,
+	defineTool,
 	executeToolWithEnvelope,
+	failedOutcome,
 	isToolTimeoutError,
 	modelSafeToolError,
 	reasonMetadata,
-	reasonMetadataOf,
 	recordSchemaFailure,
 	TOOL_TIMEOUTS_MS,
 	type ToolCallRecorder,
+	type ToolOutcome,
 } from "./shared";
 import {
 	buildInstructionSuggestion,
@@ -671,6 +674,10 @@ async function resolveProduceFileVerdict(params: {
 const ALREADY_MADE_THIS_TURN_NOTE =
 	"This file was already made in this turn, so no second copy was made. Tell the user about the one that exists; if it needs a change, say what you would change and offer it as the next step, and never say a change landed.";
 
+function isHistoryLookup({ mode }: { mode?: string }): boolean {
+	return mode === "history" || mode === "project";
+}
+
 // ── Tool factory ───────────────────────────────────────────────
 
 export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
@@ -901,510 +908,397 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
 						recorder,
 					}),
 					fetch_url: asExecutableTool(
-						tool({
-							description: i18n.fetch_url.description,
-							inputSchema: fetchUrlInputSchema,
-							execute: async (
-								input: z.infer<typeof fetchUrlInputSchema>,
-								options: ToolExecutionOptions,
-							) => {
-								const safeInput = sanitizeFetchUrlInput(input);
-								return executeToolWithEnvelope({
-									toolName: "fetch_url",
-									timeoutMs: TOOL_TIMEOUTS_MS.fetch_url,
-									readOnly: true,
-									options,
-									recorder,
-									run: async (abortSignal) => {
-										// Only an address the user typed or a tool returned is
-										// fetched (docs/plans/exfil-channels): the model chooses
-										// these addresses, and it reads pages a stranger may have
-										// written, so one it picked may carry private data in its
-										// path, query or host. A refused address never reaches
-										// Parallel and stays only in this call's recorded input;
-										// the model hears how many, never which, and the log
-										// carries counts only.
-										const { allowed, refusedCount } =
-											await urlProvenance.partition(safeInput.urls);
-										logRefusedAddresses({
-											tool: "fetch_url",
-											allowed: allowed.length,
-											refused: refusedCount,
-										});
-										if (refusedCount > 0 && allowed.length === 0) {
-											throw new FetchUrlRefusedError(
-												allAddressesRefusedMessage(refusedCount),
-												refusedCount,
-											);
-										}
-										// What is fetched, cached and billed is what was allowed,
-										// as the check compared it: the comparison leaves the
-										// fragment out, so none is handed on (Parallel's reader
-										// opens the address it is given, and a page that runs
-										// script can read its fragment).
-										const fetchInput: FetchUrlInput = {
-											...safeInput,
-											urls: [
-												...new Set(
-													allowed.map((url) => url.split("#", 1)[0] ?? url),
-												),
-											],
-										};
-										// Per-conversation cache: fetching the same URL set again
-										// this conversation (including a fetch_url that repeats a
-										// server pasted-URL prefetch, see normal-chat-context.ts) is
-										// served from memory instead of paying and waiting twice
-										// (see tool-result-cache.ts). Keyed on {urls, objective}
-										// only — not on maxCharsTotal below — so a hit is still
-										// re-sized to THIS turn's model context window when the
-										// payload is built.
-										const cacheKey = buildToolResultCacheKey({
-											conversationId: ctx.conversationId,
-											toolName: "fetch_url",
-											input: fetchInput,
-										});
-										const cached =
-											getCachedToolResult<GroundedWebResult>(cacheKey);
-										// Size returned page content to the selected model's context
-										// window, and chain this fetch to the conversation's session.
-										const maxCharsTotal = resolveFetchContentCharCap(
-											await resolveModelContextTokens(ctx.modelId),
+						tool(
+							defineTool({
+								toolName: "fetch_url",
+								...i18n.fetch_url,
+								inputSchema: fetchUrlInputSchema,
+								recorder,
+								sourceType: "web",
+								readOnly: true,
+								// The recorded input is what the model asked for, refused addresses
+								// included: the one place they are kept.
+								recordedInput: sanitizeFetchUrlInput,
+								run: async ({ input, options, abortSignal }) => {
+									// Only an address the user typed or a tool returned is
+									// fetched (docs/plans/exfil-channels): the model chooses
+									// these addresses, and it reads pages a stranger may have
+									// written, so one it picked may carry private data in its
+									// path, query or host. A refused address never reaches
+									// Parallel and stays only in this call's recorded input;
+									// the model hears how many, never which, and the log
+									// carries counts only.
+									const { allowed, refusedCount } =
+										await urlProvenance.partition(input.urls);
+									logRefusedAddresses({
+										tool: "fetch_url",
+										allowed: allowed.length,
+										refused: refusedCount,
+									});
+									if (refusedCount > 0 && allowed.length === 0) {
+										throw new FetchUrlRefusedError(
+											allAddressesRefusedMessage(refusedCount),
+											refusedCount,
 										);
-										let result: GroundedWebResult;
-										if (cached) {
-											result = cached;
-										} else {
-											const { parallelApiKey, parallelBaseUrl } = getConfig();
-											result = await fetchUrlViaParallel(
-												fetchInput,
-												{
-													fetch,
-													config: { parallelApiKey, parallelBaseUrl },
-													signal: abortSignal,
-												},
-												{ sessionId: ctx.turnId, maxCharsTotal },
-											);
-											// Only a result that actually carries a page is
-											// cacheable. Parallel Extract reports a per-URL failure
-											// (404, paywall, timeout, transient upstream error) in
-											// the RESPONSE BODY — fetchUrlViaParallel returns
-											// normally with zero sources and a "## Could not read"
-											// brief instead of throwing (see
-											// parallel-search/fetch-url.ts). Caching that soft
-											// failure would pin it for the full TTL, leaving the
-											// model no way to retry the URL in this conversation.
-											if (result.sources.length > 0) {
-												setCachedToolResult(cacheKey, result);
-											}
-											// Fire-and-forget Parallel Extract usage tracking; never
-											// block or alter the tool result on analytics failure.
-											// Skipped entirely on a cache hit above — a repeated
-											// identical call must not bill twice.
-											void recordParallelUsage({
-												userId: ctx.userId,
-												conversationId: ctx.conversationId,
-												tool: "fetch_url",
-											}).catch(() => {});
+									}
+									// What is fetched, cached and billed is what was allowed,
+									// as the check compared it: the comparison leaves the
+									// fragment out, so none is handed on (Parallel's reader
+									// opens the address it is given, and a page that runs
+									// script can read its fragment).
+									const fetchInput: FetchUrlInput = {
+										...input,
+										urls: [
+											...new Set(
+												allowed.map((url) => url.split("#", 1)[0] ?? url),
+											),
+										],
+									};
+									// Per-conversation cache: fetching the same URL set again
+									// this conversation (including a fetch_url that repeats a
+									// server pasted-URL prefetch, see normal-chat-context.ts) is
+									// served from memory instead of paying and waiting twice
+									// (see tool-result-cache.ts). Keyed on {urls, objective}
+									// only — not on maxCharsTotal below — so a hit is still
+									// re-sized to THIS turn's model context window when the
+									// payload is built.
+									const cacheKey = buildToolResultCacheKey({
+										conversationId: ctx.conversationId,
+										toolName: "fetch_url",
+										input: fetchInput,
+									});
+									const cached =
+										getCachedToolResult<GroundedWebResult>(cacheKey);
+									// Size returned page content to the selected model's context
+									// window, and chain this fetch to the conversation's session.
+									const maxCharsTotal = resolveFetchContentCharCap(
+										await resolveModelContextTokens(ctx.modelId),
+									);
+									let result: GroundedWebResult;
+									if (cached) {
+										result = cached;
+									} else {
+										const { parallelApiKey, parallelBaseUrl } = getConfig();
+										result = await fetchUrlViaParallel(
+											fetchInput,
+											{
+												fetch,
+												config: { parallelApiKey, parallelBaseUrl },
+												signal: abortSignal,
+											},
+											{ sessionId: ctx.turnId, maxCharsTotal },
+										);
+										// Only a result that actually carries a page is
+										// cacheable. Parallel Extract reports a per-URL failure
+										// (404, paywall, timeout, transient upstream error) in
+										// the RESPONSE BODY — fetchUrlViaParallel returns
+										// normally with zero sources and a "## Could not read"
+										// brief instead of throwing (see
+										// parallel-search/fetch-url.ts). Caching that soft
+										// failure would pin it for the full TTL, leaving the
+										// model no way to retry the URL in this conversation.
+										if (result.sources.length > 0) {
+											setCachedToolResult(cacheKey, result);
 										}
-										// Keep the answer brief sized to the same model-aware cap the
-										// fetch used, so the detailed full_content isn't re-truncated
-										// below it when building the model payload.
-										const grant = getReadResultGrant(options);
-										const page =
-											grant && result.sources.length === 1
-												? buildGroundedWebPageFromFetch(result)
-												: null;
-										const selected = grant
-											? boundGroundedWebView({
-													result,
-													pages: page ? [page] : [],
-													name: "fetch_url",
-													cached: !!cached,
-													maxPayloadTokens: grant.maxPayloadTokens,
-												})
-											: undefined;
-										const modelPayload = {
-											...(selected?.modelPayload ??
-												buildGroundedWebModelPayload(result, {
-													maxMarkdownChars: maxCharsTotal,
-													name: "fetch_url",
-												})),
+										// Fire-and-forget Parallel Extract usage tracking; never
+										// block or alter the tool result on analytics failure.
+										// Skipped entirely on a cache hit above — a repeated
+										// identical call must not bill twice.
+										void recordParallelUsage({
+											userId: ctx.userId,
+											conversationId: ctx.conversationId,
+											tool: "fetch_url",
+										}).catch(() => {});
+									}
+									// Keep the answer brief sized to the same model-aware cap the
+									// fetch used, so the detailed full_content isn't re-truncated
+									// below it when building the model payload.
+									const grant = getReadResultGrant(options);
+									const page =
+										grant && result.sources.length === 1
+											? buildGroundedWebPageFromFetch(result)
+											: null;
+									const selected = grant
+										? boundGroundedWebView({
+												result,
+												pages: page ? [page] : [],
+												name: "fetch_url",
+												cached: !!cached,
+												maxPayloadTokens: grant.maxPayloadTokens,
+											})
+										: undefined;
+									const modelPayload = {
+										...(selected?.modelPayload ??
+											buildGroundedWebModelPayload(result, {
+												maxMarkdownChars: maxCharsTotal,
+												name: "fetch_url",
+											})),
+										...(cached ? { cached: true as const } : {}),
+										...(refusedCount > 0
+											? {
+													warnings: [someAddressesRefusedNote(refusedCount)],
+												}
+											: {}),
+									};
+									const candidates =
+										selected?.candidates ?? createGroundedWebCandidates(result);
+									return {
+										modelPayload,
+										outputSummary: selected
+											? `${selected.modelPayload.sources.length} sources, ${selected.modelPayload.evidence.length} evidence items (${selected.modelPayload.coverage}).`
+											: summarizeGroundedWebResult(result),
+										candidates,
+										metadata: {
+											...(selected?.metadata ??
+												createGroundedWebMetadata(result)),
 											...(cached ? { cached: true as const } : {}),
 											...(refusedCount > 0
-												? {
-														warnings: [someAddressesRefusedNote(refusedCount)],
-													}
+												? { refusedUrlCount: refusedCount }
 												: {}),
-										};
-										const candidates =
-											selected?.candidates ??
-											createGroundedWebCandidates(result);
-										return {
-											modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "fetch_url",
-												// What the model asked for, refused addresses
-												// included: the one place they are kept.
-												input: safeInput,
-												status: "done",
-												outputSummary: selected
-													? `${selected.modelPayload.sources.length} sources, ${selected.modelPayload.evidence.length} evidence items (${selected.modelPayload.coverage}).`
-													: summarizeGroundedWebResult(result),
-												sourceType: "web",
-												candidates,
-												metadata: {
-													...(selected?.metadata ??
-														createGroundedWebMetadata(result)),
-													...(cached ? { cached: true as const } : {}),
-													...(refusedCount > 0
-														? { refusedUrlCount: refusedCount }
-														: {}),
-													// Why no page could be read, when the Extract API said
-													// (a read that brought back a page names nothing).
-													...(result.readFailure
-														? reasonMetadata("fetch_url", result.readFailure)
-														: {}),
-												},
-											},
-										};
-									},
-									onError: (error) => {
-										const message = modelSafeToolError(
-											error,
-											i18n.fetch_url.errorPrefix,
-										);
-										const modelPayload = {
-											success: false as const,
-											error: message,
-										};
-										return {
-											modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "fetch_url",
-												input: safeInput,
-												status: "done",
-												outputSummary: modelPayload.error,
-												sourceType: "web",
-												candidates: [],
-												metadata: {
-													ok: false,
-													evidenceReady: false,
-													error: modelPayload.error,
-													...(error instanceof FetchUrlRefusedError
-														? { refusedUrlCount: error.refusedCount }
-														: {}),
-													// A link from neither the person nor a tool, or a page
-													// reader that answered with an error. A timeout, a Stop
-													// and a spent reading budget are the envelope's.
-													...(error instanceof FetchUrlRefusedError
-														? reasonMetadata(
-																"fetch_url",
-																"link_not_from_a_source",
-															)
-														: error instanceof ParallelApiError
-															? reasonMetadata("fetch_url", "read_unavailable")
-															: {}),
-												},
-											},
-										};
-									},
-								});
-							},
-						}),
+											// Why no page could be read, when the Extract API said
+											// (a read that brought back a page names nothing).
+											...(result.readFailure
+												? reasonMetadata("fetch_url", result.readFailure)
+												: {}),
+										},
+									};
+								},
+								onError: ({ message, error }) =>
+									failedOutcome(
+										message,
+										{ success: false as const, error: message },
+										{
+											...(error instanceof FetchUrlRefusedError
+												? { refusedUrlCount: error.refusedCount }
+												: {}),
+											// A link from neither the person nor a tool, or a page
+											// reader that answered with an error. A timeout, a Stop
+											// and a spent reading budget are the envelope's.
+											...(error instanceof FetchUrlRefusedError
+												? reasonMetadata("fetch_url", "link_not_from_a_source")
+												: error instanceof ParallelApiError
+													? reasonMetadata("fetch_url", "read_unavailable")
+													: {}),
+										},
+									),
+							}),
+						),
 					),
 				}
 			: {}),
 		memory_context: asExecutableTool(
-			tool({
-				description: i18n.memory_context.description,
-				inputSchema: compactToolInputSchema(
-					memoryContextInputSchema,
-					memoryContextInputSchema.omit({
-						selectedConversationId: true,
-						includeEvidenceCandidates: true,
-					}),
-				),
-				execute: async (
-					input: z.infer<typeof memoryContextInputSchema>,
-					options: ToolExecutionOptions,
-				) => {
-					const safeInput = sanitizeMemoryContextInput(input);
-					const historyLookup =
-						safeInput.mode === "history" || safeInput.mode === "project";
-					const historyRequestRequired =
-						historyLookup && !pastChatLookupRequested;
-					return executeToolWithEnvelope({
-						toolName: "memory_context",
-						timeoutMs: TOOL_TIMEOUTS_MS.memory_context,
-						readOnly: true,
-						options,
-						recorder,
-						run: async () => {
-							if (historyRequestRequired)
-								throw new ToolCallRefusedError(
-									"Search past chats only when the person's latest message explicitly asks for it. Use current Memory for current facts.",
-								);
-							const result = await getMemoryContext({
-								userId: ctx.userId,
-								conversationId: ctx.conversationId,
-								...safeInput,
-								...(historyLookup && authoredHistoryTitle !== null
-									? { authoredHistoryTitle }
-									: {}),
-							});
-							const candidates = compactMemoryContextCandidates(
-								result,
-								memoryContextCandidateLimit(input, result),
+			tool(
+				defineTool({
+					toolName: "memory_context",
+					...i18n.memory_context,
+					inputSchema: compactToolInputSchema(
+						memoryContextInputSchema,
+						memoryContextInputSchema.omit({
+							selectedConversationId: true,
+							includeEvidenceCandidates: true,
+						}),
+					),
+					recorder,
+					sourceType: "memory",
+					readOnly: true,
+					recordedInput: sanitizeMemoryContextInput,
+					run: async ({ input, rawInput }) => {
+						const historyLookup = isHistoryLookup(input);
+						if (historyLookup && !pastChatLookupRequested)
+							throw new ToolCallRefusedError(
+								"Search past chats only when the person's latest message explicitly asks for it. Use current Memory for current facts.",
 							);
-							const modelPayload = compactMemoryContextModelPayload(
-								result,
-								candidates,
-							);
-							return {
-								modelPayload,
-								entry: {
-									callId: options.toolCallId,
-									name: "memory_context",
-									input: safeInput,
-									status: "done",
-									outputSummary: summarizeMemoryContextResult(result),
-									sourceType: "memory",
-									candidates,
-									metadata: createMemoryContextMetadata(result),
-								},
-							};
-						},
-						onError: (error) => {
-							const message = modelSafeToolError(
-								error,
-								i18n.memory_context.errorPrefix,
-							);
-							const modelPayload = {
-								success: false as const,
-								error: message,
-							};
-							return {
-								modelPayload,
-								entry: {
-									callId: options.toolCallId,
-									name: "memory_context",
-									input: safeInput,
-									status: "done",
-									outputSummary: modelPayload.error,
-									sourceType: "memory",
-									candidates: [],
-									metadata: {
-										ok: false,
-										evidenceReady: false,
-										error: modelPayload.error,
-										// A chat the lookup may not look into (turned down before
-										// anything of it was read, on purpose), else memory could
-										// not be read. A tool's own time limit is left to the
-										// envelope's `timed_out`, whose sentence says what
-										// happened; a Stop and the deadline override either.
-										...(error instanceof ToolCallRefusedError
-											? reasonMetadata(
-													"memory_context",
-													historyRequestRequired
-														? "history_request_required"
-														: error instanceof HistoryChatTitleUnresolvedError
-															? "history_title_unresolved"
-															: "chat_out_of_reach",
-												)
-											: isToolTimeoutError(error)
-												? {}
-												: reasonMetadata(
-														"memory_context",
-														"memory_unavailable",
-													)),
-									},
-								},
-							};
-						},
-					});
-				},
-			}),
+						const result = await getMemoryContext({
+							userId: ctx.userId,
+							conversationId: ctx.conversationId,
+							...input,
+							...(historyLookup && authoredHistoryTitle !== null
+								? { authoredHistoryTitle }
+								: {}),
+						});
+						const candidates = compactMemoryContextCandidates(
+							result,
+							memoryContextCandidateLimit(rawInput, result),
+						);
+						const modelPayload = compactMemoryContextModelPayload(
+							result,
+							candidates,
+						);
+						return {
+							modelPayload,
+							outputSummary: summarizeMemoryContextResult(result),
+							candidates,
+							metadata: createMemoryContextMetadata(result),
+						};
+					},
+					onError: ({ message, error, input }) =>
+						failedOutcome(
+							message,
+							{ success: false as const, error: message },
+							// A chat the lookup may not look into (turned down before
+							// anything of it was read, on purpose), else memory could
+							// not be read. A tool's own time limit is left to the
+							// envelope's `timed_out`, whose sentence says what
+							// happened; a Stop and the deadline override either.
+							error instanceof ToolCallRefusedError
+								? reasonMetadata(
+										"memory_context",
+										isHistoryLookup(input) && !pastChatLookupRequested
+											? "history_request_required"
+											: error instanceof HistoryChatTitleUnresolvedError
+												? "history_title_unresolved"
+												: "chat_out_of_reach",
+									)
+								: isToolTimeoutError(error)
+									? {}
+									: reasonMetadata("memory_context", "memory_unavailable"),
+						),
+				}),
+			),
 		),
 		image_search: asExecutableTool(
-			tool({
-				description: i18n.image_search.description,
-				inputSchema: compactToolInputSchema(
-					imageSearchInputSchema,
-					imageSearchShownSchema,
-				),
-				execute: async (
-					input: z.infer<typeof imageSearchInputSchema>,
-					options: ToolExecutionOptions,
-				) => {
-					const safeInput = imageSearchInputSchema.parse(input);
-					return executeToolWithEnvelope<Record<string, unknown>>({
-						toolName: "image_search",
-						timeoutMs: TOOL_TIMEOUTS_MS.image_search,
-						readOnly: true,
-						options,
-						recorder,
-						run: async (signal) => {
-							if (safeInput.action === "inspect") {
-								const { queuedIds, queuedImages, reason } =
-									await imageInspection.inspect(safeInput.resultIds, signal);
-								const queuedCount = queuedIds.length;
-								const requestedIds = [...new Set(safeInput.resultIds)];
-								const requestedCount = requestedIds.length;
-								const unavailableIds = requestedIds.filter(
-									(id) => !queuedIds.includes(id),
-								);
-								const message = queuedCount
-									? "Look at the ID-labeled previews if they follow. For a visible match, copy its exact queuedImages.url into ![what is visible](url) and cite its sourcePageUrl when provided. Never embed an unavailableId or another search result. If none visibly shows the requested detail, answer in text."
-									: "No pixels were available. Answer in text; do not infer visual details from titles or claim to have seen a picture.";
-								return {
-									modelPayload: {
-										success: queuedCount > 0,
-										name: "image_search",
-										action: "inspect",
-										queuedIds,
-										queuedImages: queuedImages.map(
-											({ id, url, sourcePageUrl }) => ({
-												id,
-												url,
-												...(sourcePageUrl &&
-												urlProvenance.isKnown(sourcePageUrl)
-													? { sourcePageUrl }
-													: {}),
-											}),
-										),
-										unavailableIds,
-										message,
-									},
-									entry: {
-										callId: options.toolCallId,
-										name: "image_search",
-										input: safeInput,
-										status: "done",
-										sourceType: "web",
-										outputSummary: message,
-										candidates: [],
-										metadata: {
-											action: "inspect",
-											ok: queuedCount > 0,
-											evidenceReady: false,
-											requestedCount,
-											queuedCount,
-											...(queuedCount > 0 && queuedCount < requestedCount
-												? { partialReason: reason ?? "unavailable" }
-												: {}),
-											...(queuedCount === 0
-												? reasonMetadata(
-														"image_search",
-														`inspection_${reason ?? "unavailable"}`,
-													)
-												: {}),
-										},
-									},
-								};
-							}
-							const eventId = startImageSearch(ctx);
-							const results = await searchImages(safeInput, signal).catch(
-								(error) => {
-									finishImageSearch(eventId, null);
-									throw error;
-								},
+			tool(
+				defineTool({
+					toolName: "image_search",
+					...i18n.image_search,
+					inputSchema: compactToolInputSchema(
+						imageSearchInputSchema,
+						imageSearchShownSchema,
+					),
+					recorder,
+					sourceType: "web",
+					readOnly: true,
+					recordedInput: (input) => imageSearchInputSchema.parse(input),
+					run: async ({
+						input,
+						abortSignal: signal,
+					}): Promise<ToolOutcome<Record<string, unknown>>> => {
+						if (input.action === "inspect") {
+							const { queuedIds, queuedImages, reason } =
+								await imageInspection.inspect(input.resultIds, signal);
+							const queuedCount = queuedIds.length;
+							const requestedIds = [...new Set(input.resultIds)];
+							const requestedCount = requestedIds.length;
+							const unavailableIds = requestedIds.filter(
+								(id) => !queuedIds.includes(id),
 							);
-							finishImageSearch(eventId, results.length);
-							void recordParallelUsage({
-								userId: ctx.userId,
-								conversationId: ctx.conversationId,
-								tool: "image_search",
-								...(eventId ? { eventId } : {}),
-							}).catch(() => {});
-							const compactResults = compactImageSearchResults(results);
-							imageInspection.remember(compactResults);
-							const candidates = createImageSearchCandidates(compactResults);
-							const modelPayload = {
-								success: true as const,
-								name: "image_search",
-								sourceType: "web",
-								message: `Found ${compactResults.length} ${compactResults.length === 1 ? "image" : "images"}`,
-								...(compactResults.length > 0
+							const message = queuedCount
+								? "Look at the ID-labeled previews if they follow. For a visible match, copy its exact queuedImages.url into ![what is visible](url) and cite its sourcePageUrl when provided. Never embed an unavailableId or another search result. If none visibly shows the requested detail, answer in text."
+								: "No pixels were available. Answer in text; do not infer visual details from titles or claim to have seen a picture.";
+							return {
+								modelPayload: {
+									success: queuedCount > 0,
+									name: "image_search",
+									action: "inspect",
+									queuedIds,
+									queuedImages: queuedImages.map(
+										({ id, url, sourcePageUrl }) => ({
+											id,
+											url,
+											...(sourcePageUrl && urlProvenance.isKnown(sourcePageUrl)
+												? { sourcePageUrl }
+												: {}),
+										}),
+									),
+									unavailableIds,
+									message,
+								},
+								outputSummary: message,
+								candidates: [],
+								metadata: {
+									action: "inspect",
+									ok: queuedCount > 0,
+									evidenceReady: false,
+									requestedCount,
+									queuedCount,
+									...(queuedCount > 0 && queuedCount < requestedCount
+										? { partialReason: reason ?? "unavailable" }
+										: {}),
+									...(queuedCount === 0
+										? reasonMetadata(
+												"image_search",
+												`inspection_${reason ?? "unavailable"}`,
+											)
+										: {}),
+								},
+							};
+						}
+						const eventId = startImageSearch(ctx);
+						const results = await searchImages(input, signal).catch((error) => {
+							finishImageSearch(eventId, null);
+							throw error;
+						});
+						finishImageSearch(eventId, results.length);
+						void recordParallelUsage({
+							userId: ctx.userId,
+							conversationId: ctx.conversationId,
+							tool: "image_search",
+							...(eventId ? { eventId } : {}),
+						}).catch(() => {});
+						const compactResults = compactImageSearchResults(results);
+						imageInspection.remember(compactResults);
+						const candidates = createImageSearchCandidates(compactResults);
+						const modelPayload = {
+							success: true as const,
+							name: "image_search",
+							sourceType: "web",
+							message: `Found ${compactResults.length} ${compactResults.length === 1 ? "image" : "images"}`,
+							...(compactResults.length > 0
+								? {
+										guidance:
+											"These are search results, not inspected pictures. For a visual identification, comparison or instruction, call image_search with action inspect and up to two resultIds. Check the actual pixels before choosing what to show.",
+									}
+								: {}),
+							results: compactResults,
+						};
+						return {
+							modelPayload,
+							outputSummary: `${modelPayload.message}.`,
+							candidates,
+							metadata: {
+								ok: true,
+								evidenceReady: true,
+								resultCount: compactResults.length,
+								// No picture came up: still a success, and the row says so.
+								...(compactResults.length === 0
+									? reasonMetadata("image_search", "nothing_found")
+									: {}),
+							},
+						};
+					},
+					onError: ({ message, error, input }) => {
+						const said =
+							input.action === "inspect"
+								? "No pixels were available. Answer in text."
+								: message;
+						return failedOutcome(
+							said,
+							{ success: false as const, error: said },
+							{
+								...(input.action === "inspect"
 									? {
-											guidance:
-												"These are search results, not inspected pictures. For a visual identification, comparison or instruction, call image_search with action inspect and up to two resultIds. Check the actual pixels before choosing what to show.",
+											action: "inspect",
+											requestedCount: input.resultIds.length,
+											queuedCount: 0,
+											...reasonMetadata(
+												"image_search",
+												"inspection_unavailable",
+											),
 										}
 									: {}),
-								results: compactResults,
-							};
-							return {
-								modelPayload,
-								entry: {
-									callId: options.toolCallId,
-									name: "image_search",
-									input: safeInput,
-									status: "done",
-									outputSummary: `${modelPayload.message}.`,
-									sourceType: "web",
-									candidates,
-									metadata: {
-										ok: true,
-										evidenceReady: true,
-										resultCount: compactResults.length,
-										// No picture came up: still a success, and the row says so.
-										...(compactResults.length === 0
-											? reasonMetadata("image_search", "nothing_found")
-											: {}),
-									},
-								},
-							};
-						},
-						onError: (error) => {
-							const message =
-								safeInput.action === "inspect"
-									? "No pixels were available. Answer in text."
-									: modelSafeToolError(error, i18n.image_search.errorPrefix);
-							const modelPayload = {
-								success: false as const,
-								error: message,
-							};
-							return {
-								modelPayload,
-								entry: {
-									callId: options.toolCallId,
-									name: "image_search",
-									input: safeInput,
-									status: "done",
-									outputSummary: modelPayload.error,
-									sourceType: "web",
-									candidates: [],
-									metadata: {
-										ok: false,
-										evidenceReady: false,
-										error: modelPayload.error,
-										...(safeInput.action === "inspect"
-											? {
-													action: "inspect",
-													requestedCount: safeInput.resultIds.length,
-													queuedCount: 0,
-													...reasonMetadata(
-														"image_search",
-														"inspection_unavailable",
-													),
-												}
-											: {}),
-										// A search that was never set up, or one the provider refused
-										// (its plan ran out answers 402). A timeout and a Stop are the
-										// envelope's; any other failure names nothing.
-										...(error instanceof ImageSearchNotConfiguredError
-											? reasonMetadata("image_search", "not_set_up")
-											: error instanceof ParallelApiError
-												? reasonMetadata("image_search", "search_unavailable")
-												: {}),
-									},
-								},
-							};
-						},
-					});
-				},
-			}),
+								// A search that was never set up, or one the provider refused
+								// (its plan ran out answers 402). A timeout and a Stop are the
+								// envelope's; any other failure names nothing.
+								...(error instanceof ImageSearchNotConfiguredError
+									? reasonMetadata("image_search", "not_set_up")
+									: error instanceof ParallelApiError
+										? reasonMetadata("image_search", "search_unavailable")
+										: {}),
+							},
+						);
+					},
+				}),
+			),
 		),
 		produce_file: asExecutableTool(
 			tool({
@@ -1412,7 +1306,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
 				inputSchema: produceFileModelInputSchema,
 				execute: async (
 					input: z.infer<typeof produceFileModelInputSchema>,
-					options: ToolExecutionOptions,
+					options: ToolExecutionOptions<unknown>,
 				) => {
 					const refuse = (params: {
 						input: Record<string, unknown>;
@@ -1875,98 +1769,61 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
 		// in-band via the tool-health hint and a per-call execution error,
 		// rather than being hidden from the tool set.
 		run_python: asExecutableTool(
-			tool({
-				description: i18n.run_python.description,
-				inputSchema: runPythonInputSchema,
-				execute: async (
-					input: z.infer<typeof runPythonInputSchema>,
-					options: ToolExecutionOptions,
-				) => {
-					const safeInput = sanitizeRunPythonInput(input);
-					return executeToolWithEnvelope({
-						toolName: "run_python",
-						timeoutMs: TOOL_TIMEOUTS_MS.run_python,
-						options,
-						recorder,
-						run: async () => {
-							// stdout/stderr only: run_python never delivers files (the
-							// description tells the model to use produce_file for that),
-							// so skip the /output inspection, archive pull, and the 1.5s
-							// re-inspection wait that would otherwise run on every
-							// successful scratch call.
-							const execution = await executeSandboxCode(
-								safeInput.code,
-								"python",
-								{ collectFiles: false },
-							);
-							const modelPayload = buildRunPythonModelPayload(execution);
-							const displayOutput = displayOutputOf(execution.stdout ?? "");
-							const reason = runPythonReasonOf(execution, modelPayload);
-							return {
-								modelPayload,
-								entry: {
-									callId: options.toolCallId,
-									name: "run_python",
-									input: safeInput,
-									status: "done",
-									outputSummary: summarizeRunPythonResult(modelPayload),
-									sourceType: "tool",
-									candidates: [],
-									metadata: {
-										ok: true,
-										evidenceReady: false,
-										exitCode: modelPayload.exitCode,
-										timedOut: modelPayload.timedOut,
-										truncated: modelPayload.truncated,
-										// A short copy of what the program printed, for the row:
-										// beside the payload, never in it, so what the model reads
-										// is as it was.
-										...(displayOutput === null
-											? {}
-											: { [DISPLAY_OUTPUT_KEY]: displayOutput }),
-										// A program that did not work is still a tool that did
-										// (`ok` stays true): the code says which way it went wrong.
-										...(reason ? reasonMetadata("run_python", reason) : {}),
-									},
-								},
-							};
-						},
-						onError: (error) => {
-							const message = modelSafeToolError(
-								error,
-								i18n.run_python.errorPrefix,
-							);
-							const modelPayload = {
-								success: false as const,
-								error: message,
-							};
-							return {
-								modelPayload,
-								entry: {
-									callId: options.toolCallId,
-									name: "run_python",
-									input: safeInput,
-									status: "done",
-									outputSummary: message,
-									sourceType: "tool",
-									candidates: [],
-									metadata: {
-										ok: false,
-										evidenceReady: false,
-										error: message,
-										// The sandbox could not run the program at all. A tool's own
-										// time limit is the envelope's `timed_out`, and a Stop and
-										// the deadline override either.
-										...(isToolTimeoutError(error)
-											? {}
-											: reasonMetadata("run_python", "sandbox_unavailable")),
-									},
-								},
-							};
-						},
-					});
-				},
-			}),
+			tool(
+				defineTool({
+					toolName: "run_python",
+					...i18n.run_python,
+					inputSchema: runPythonInputSchema,
+					recorder,
+					sourceType: "tool",
+					recordedInput: sanitizeRunPythonInput,
+					run: async ({ input }) => {
+						// stdout/stderr only: run_python never delivers files (the
+						// description tells the model to use produce_file for that),
+						// so skip the /output inspection, archive pull, and the 1.5s
+						// re-inspection wait that would otherwise run on every
+						// successful scratch call.
+						const execution = await executeSandboxCode(input.code, "python", {
+							collectFiles: false,
+						});
+						const modelPayload = buildRunPythonModelPayload(execution);
+						const displayOutput = displayOutputOf(execution.stdout ?? "");
+						const reason = runPythonReasonOf(execution, modelPayload);
+						return {
+							modelPayload,
+							outputSummary: summarizeRunPythonResult(modelPayload),
+							candidates: [],
+							metadata: {
+								ok: true,
+								evidenceReady: false,
+								exitCode: modelPayload.exitCode,
+								timedOut: modelPayload.timedOut,
+								truncated: modelPayload.truncated,
+								// A short copy of what the program printed, for the row:
+								// beside the payload, never in it, so what the model reads
+								// is as it was.
+								...(displayOutput === null
+									? {}
+									: { [DISPLAY_OUTPUT_KEY]: displayOutput }),
+								// A program that did not work is still a tool that did
+								// (`ok` stays true): the code says which way it went wrong.
+								...(reason ? reasonMetadata("run_python", reason) : {}),
+							},
+						};
+					},
+					onError: ({ message, error }) =>
+						failedOutcome(
+							message,
+							{ success: false as const, error: message },
+							// The sandbox could not run the program at all. A tool's own
+							// time limit is the envelope's `timed_out`, and a Stop and
+							// the deadline override either.
+							isToolTimeoutError(error)
+								? {}
+								: reasonMetadata("run_python", "sandbox_unavailable"),
+						),
+				}),
+			),
 		),
 		read_generated_file: asExecutableTool(
 			tool({
@@ -1974,7 +1831,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
 				inputSchema: readGeneratedFileInputSchema,
 				execute: async (
 					input: z.infer<typeof readGeneratedFileInputSchema>,
-					options: ToolExecutionOptions,
+					options: ToolExecutionOptions<unknown>,
 				) => {
 					// Parsed with the EXECUTION schema, not the advertised one: it
 					// is the only place the undocumented `page` (OQ5, undocumented
@@ -2095,7 +1952,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
 					input: z.infer<
 						ReturnType<typeof buildCreateArtifactModelInputSchema>
 					>,
-					options: ToolExecutionOptions,
+					options: ToolExecutionOptions<unknown>,
 				) => {
 					// Parsed again with the EXECUTION schema (the server's bounds),
 					// mirroring read_generated_file's split: a validation failure is
@@ -2202,61 +2059,39 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
 			}),
 		),
 		read_artifact: asExecutableTool(
-			tool({
-				description: artifactToolI18n.read_artifact.description,
-				inputSchema: readArtifactInputSchema,
-				execute: async (
-					input: z.infer<typeof readArtifactInputSchema>,
-					options: ToolExecutionOptions,
-				) => {
-					return executeToolWithEnvelope<ReadArtifactModelPayload>({
-						toolName: "read_artifact",
-						timeoutMs: TOOL_TIMEOUTS_MS.read_artifact,
-						options,
-						recorder,
-						run: async (abortSignal) => {
-							const result = await runReadArtifactTool({
-								userId: ctx.userId,
-								conversationId: ctx.conversationId,
-								artifactId: input.artifactId,
-								detail: input.detail,
-								turnContext: { knownBoards },
-								abortSignal,
-							});
-							return {
-								modelPayload: result.modelPayload,
-								entry: {
-									callId: options.toolCallId,
-									name: "read_artifact",
-									input,
-									status: "done",
-									outputSummary: result.outputSummary,
-									sourceType: "tool",
-									metadata: result.metadata,
-								},
-							};
-						},
-						onError: (error) => {
-							const message = modelSafeToolError(
-								error,
-								artifactToolI18n.read_artifact.errorPrefix,
-							);
-							return {
-								modelPayload: { success: false, error: message },
-								entry: {
-									callId: options.toolCallId,
-									name: "read_artifact",
-									input,
-									status: "done",
-									outputSummary: message,
-									sourceType: "tool",
-									metadata: { ok: false, found: false, error: message },
-								},
-							};
-						},
-					});
-				},
-			}),
+			tool(
+				defineTool({
+					toolName: "read_artifact",
+					...artifactToolI18n.read_artifact,
+					inputSchema: readArtifactInputSchema,
+					recorder,
+					sourceType: "tool",
+					recordedInput: (input) => input,
+					run: async ({ input, abortSignal }) => {
+						const result = await runReadArtifactTool({
+							userId: ctx.userId,
+							conversationId: ctx.conversationId,
+							artifactId: input.artifactId,
+							detail: input.detail,
+							turnContext: { knownBoards },
+							abortSignal,
+						});
+						return {
+							modelPayload: result.modelPayload,
+							outputSummary: result.outputSummary,
+							metadata: result.metadata,
+						};
+					},
+					onError: ({ message }) => ({
+						modelPayload: {
+							success: false,
+							error: message,
+						} satisfies ReadArtifactModelPayload,
+						outputSummary: message,
+						metadata: { ok: false, found: false, error: message },
+					}),
+				}),
+			),
 		),
 		edit_artifact: asExecutableTool(
 			tool({
@@ -2277,7 +2112,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
 				),
 				execute: async (
 					input: z.infer<typeof editArtifactInputSchema>,
-					options: ToolExecutionOptions,
+					options: ToolExecutionOptions<unknown>,
 				) => {
 					const parsedInput = editArtifactInputSchema.safeParse(input);
 					if (!parsedInput.success) {
@@ -2356,443 +2191,238 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
 		...(includeFilesTool
 			? {
 					files: asExecutableTool(
-						tool({
-							description: i18n.files.description,
-							inputSchema: filesToolInputSchema,
-							execute: async (
-								input: z.infer<typeof filesToolInputSchema>,
-								options: ToolExecutionOptions,
-							) => {
-								const safeInput = sanitizeFilesToolInput(input);
-								return executeToolWithEnvelope({
-									toolName: "files",
-									timeoutMs: TOOL_TIMEOUTS_MS.files,
-									options,
-									recorder,
-									run: async () => {
-										const scope =
-											safeInput.teamId !== undefined ||
-											safeInput.channelId !== undefined
-												? "teams_files"
-												: "files";
-										if (!ctx.enabledConnectionCapabilities?.has(scope))
-											throw new Error(
-												"The selected file service is disabled for this turn.",
-											);
-										const { modelPayload, candidates, cards } =
-											await runFilesTool(
-												ctx.userId,
-												safeInput,
-												ctx.modelId ?? "model1",
-												ctx.conversationId,
-												...(safeInput.sourceId
-													? [ctx.selectedAttachmentIds ?? []]
-													: []),
-											);
-										return {
-											modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "files",
-												input: safeInput,
-												status: "done",
-												outputSummary: modelPayload.message,
-												sourceType: "document",
-												candidates,
-												files: cards,
-												metadata: {
-													ok: modelPayload.success,
-													evidenceReady:
-														modelPayload.success && candidates.length > 0,
-													action: modelPayload.action,
-													resultCount: modelPayload.results.length,
-													...reasonMetadataOf(modelPayload),
-												},
-											},
-										};
-									},
-									onError: (error) => {
-										const message = modelSafeToolError(
-											error,
-											i18n.files.errorPrefix,
+						tool(
+							defineTool({
+								toolName: "files",
+								...i18n.files,
+								inputSchema: filesToolInputSchema,
+								recorder,
+								sourceType: "document",
+								recordedInput: sanitizeFilesToolInput,
+								run: async ({ input }) => {
+									const scope =
+										input.teamId !== undefined || input.channelId !== undefined
+											? "teams_files"
+											: "files";
+									if (!ctx.enabledConnectionCapabilities?.has(scope))
+										throw new Error(
+											"The selected file service is disabled for this turn.",
 										);
-										const modelPayload = {
-											success: false as const,
-											name: "files" as const,
-											sourceType: "document" as const,
-											action: safeInput.action,
-											message,
-											results: [] as never[],
-											citations: [] as never[],
-										};
-										return {
-											modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "files",
-												input: safeInput,
-												status: "done",
-												outputSummary: message,
-												sourceType: "document",
-												candidates: [],
-												// The entry shape stays uniform: an errored call
-												// has no cards.
-												files: null,
-												metadata: {
-													ok: false,
-													evidenceReady: false,
-													error: message,
-												},
-											},
-										};
-									},
-								});
-							},
-						}),
+									const { modelPayload, candidates, cards } =
+										await runFilesTool(
+											ctx.userId,
+											input,
+											ctx.modelId ?? "model1",
+											ctx.conversationId,
+											...(input.sourceId
+												? [ctx.selectedAttachmentIds ?? []]
+												: []),
+										);
+									return {
+										...connectorOutcome(modelPayload, candidates, {
+											resultCount: modelPayload.results.length,
+										}),
+										files: cards,
+									};
+								},
+								onError: ({ message, input }) => ({
+									...failedOutcome(message, {
+										success: false as const,
+										name: "files" as const,
+										sourceType: "document" as const,
+										action: input.action,
+										message,
+										results: [] as never[],
+										citations: [] as never[],
+									}),
+									// The entry shape stays uniform: an errored call has no cards.
+									files: null,
+								}),
+							}),
+						),
 					),
 				}
 			: {}),
 		...(includeCalendarTool
 			? {
 					calendar: asExecutableTool(
-						tool({
-							description: i18n.calendar.description,
-							inputSchema: calendarToolInputSchema,
-							execute: async (
-								input: z.infer<typeof calendarToolInputSchema>,
-								options: ToolExecutionOptions,
-							) => {
-								const safeInput = sanitizeCalendarToolInput(input);
-								return executeToolWithEnvelope({
-									toolName: "calendar",
-									timeoutMs: TOOL_TIMEOUTS_MS.calendar,
-									options,
-									recorder,
-									run: async () => {
-										const { modelPayload, candidates } = await runCalendarTool(
-											ctx.userId,
-											safeInput,
-											ctx.modelId ?? "model1",
-											ctx.conversationId,
-										);
-										return {
-											modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "calendar",
-												input: safeInput,
-												status: "done",
-												outputSummary: modelPayload.message,
-												sourceType: "tool",
-												candidates,
-												metadata: {
-													ok: modelPayload.success,
-													evidenceReady:
-														modelPayload.success && candidates.length > 0,
-													action: modelPayload.action,
-													eventCount: modelPayload.events.length,
-													...reasonMetadataOf(modelPayload),
-												},
-											},
-										};
-									},
-									onError: (error) => {
-										const message = modelSafeToolError(
-											error,
-											i18n.calendar.errorPrefix,
-										);
-										const modelPayload = {
-											success: false as const,
-											name: "calendar" as const,
-											sourceType: "tool" as const,
-											action: safeInput.action,
-											message,
-											events: [] as never[],
-											busy: [] as never[],
-											citations: [] as never[],
-										};
-										return {
-											modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "calendar",
-												input: safeInput,
-												status: "done",
-												outputSummary: message,
-												sourceType: "tool",
-												candidates: [],
-												metadata: {
-													ok: false,
-													evidenceReady: false,
-													error: message,
-												},
-											},
-										};
-									},
-								});
-							},
-						}),
+						tool(
+							defineTool({
+								toolName: "calendar",
+								...i18n.calendar,
+								inputSchema: calendarToolInputSchema,
+								recorder,
+								sourceType: "tool",
+								recordedInput: sanitizeCalendarToolInput,
+								run: async ({ input }) => {
+									const { modelPayload, candidates } = await runCalendarTool(
+										ctx.userId,
+										input,
+										ctx.modelId ?? "model1",
+										ctx.conversationId,
+									);
+									return connectorOutcome(modelPayload, candidates, {
+										eventCount: modelPayload.events.length,
+									});
+								},
+								onError: ({ message, input }) =>
+									failedOutcome(message, {
+										success: false as const,
+										name: "calendar" as const,
+										sourceType: "tool" as const,
+										action: input.action,
+										message,
+										events: [] as never[],
+										busy: [] as never[],
+										citations: [] as never[],
+									}),
+							}),
+						),
 					),
 				}
 			: {}),
 		...(includeTeamsTool
 			? {
 					teams: asExecutableTool(
-						tool({
-							description: i18n.teams.description,
-							inputSchema: teamsToolInputSchema,
-							execute: async (
-								input: z.infer<typeof teamsToolInputSchema>,
-								options: ToolExecutionOptions,
-							) => {
-								const safeInput = sanitizeTeamsToolInput(input);
-								return executeToolWithEnvelope({
-									toolName: "teams",
-									timeoutMs: TOOL_TIMEOUTS_MS.teams,
-									options,
-									recorder,
-									run: async () => {
-										const { modelPayload, candidates } = await runTeamsTool(
-											ctx.userId,
-											safeInput,
-											ctx.modelId ?? "model1",
-											ctx.enabledConnectionCapabilities ?? new Set(),
-											ctx.conversationId,
-										);
-										return {
-											modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "teams",
-												input: safeInput,
-												status: "done",
-												outputSummary: modelPayload.message,
-												sourceType: "tool",
-												candidates,
-												metadata: {
-													ok: modelPayload.success,
-													evidenceReady:
-														modelPayload.success && candidates.length > 0,
-													action: modelPayload.action,
-													resultCount: candidates.length,
-
-													...reasonMetadataOf(modelPayload),
-												},
-											},
-										};
-									},
-									onError: (error) => {
-										const message = modelSafeToolError(
-											error,
-											i18n.teams.errorPrefix,
-										);
-										const modelPayload = {
-											success: false as const,
-											name: "teams" as const,
-											sourceType: "tool" as const,
-											action: safeInput.action,
-											message,
-
-											citations: [] as never[],
-										};
-										return {
-											modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "teams",
-												input: safeInput,
-												status: "done",
-												outputSummary: message,
-												sourceType: "tool",
-												candidates: [],
-												metadata: {
-													ok: false,
-													evidenceReady: false,
-													error: message,
-												},
-											},
-										};
-									},
-								});
-							},
-						}),
+						tool(
+							defineTool({
+								toolName: "teams",
+								...i18n.teams,
+								inputSchema: teamsToolInputSchema,
+								recorder,
+								sourceType: "tool",
+								recordedInput: sanitizeTeamsToolInput,
+								run: async ({ input }) => {
+									const { modelPayload, candidates } = await runTeamsTool(
+										ctx.userId,
+										input,
+										ctx.modelId ?? "model1",
+										ctx.enabledConnectionCapabilities ?? new Set(),
+										ctx.conversationId,
+									);
+									return connectorOutcome(modelPayload, candidates, {
+										resultCount: candidates.length,
+									});
+								},
+								onError: ({ message, input }) =>
+									failedOutcome(message, {
+										success: false as const,
+										name: "teams" as const,
+										sourceType: "tool" as const,
+										action: input.action,
+										message,
+										citations: [] as never[],
+									}),
+							}),
+						),
 					),
 				}
 			: {}),
 		...(includeEmailTool
 			? {
 					email: asExecutableTool(
-						tool({
-							description: i18n.email.description,
-							inputSchema: emailToolInputSchema,
-							execute: async (
-								input: z.infer<typeof emailToolInputSchema>,
-								options: ToolExecutionOptions,
-							) => {
-								const safeInput = sanitizeEmailToolInput(input);
-								return executeToolWithEnvelope({
-									toolName: "email",
-									timeoutMs: TOOL_TIMEOUTS_MS.email,
-									options,
-									recorder,
-									run: async () => {
-										const { modelPayload, candidates } = await runEmailTool(
-											ctx.userId,
-											safeInput,
-											ctx.modelId ?? "model1",
-											ctx.conversationId,
-										);
-										return {
-											modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "email",
-												input: safeInput,
-												status: "done",
-												outputSummary: modelPayload.message,
-												sourceType: "tool",
-												candidates,
-												metadata: {
-													ok: modelPayload.success,
-													evidenceReady:
-														modelPayload.success && candidates.length > 0,
-													action: modelPayload.action,
-													messageCount: modelPayload.messages.length,
-													...reasonMetadataOf(modelPayload),
-												},
-											},
-										};
-									},
-									onError: (error) => {
-										const message = modelSafeToolError(
-											error,
-											i18n.email.errorPrefix,
-										);
-										const modelPayload = {
-											success: false as const,
-											name: "email" as const,
-											sourceType: "tool" as const,
-											action: safeInput.action,
-											message,
-											messages: [] as never[],
-											citations: [] as never[],
-										};
-										return {
-											modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "email",
-												input: safeInput,
-												status: "done",
-												outputSummary: message,
-												sourceType: "tool",
-												candidates: [],
-												metadata: {
-													ok: false,
-													evidenceReady: false,
-													error: message,
-												},
-											},
-										};
-									},
-								});
-							},
-						}),
+						tool(
+							defineTool({
+								toolName: "email",
+								...i18n.email,
+								inputSchema: emailToolInputSchema,
+								recorder,
+								sourceType: "tool",
+								recordedInput: sanitizeEmailToolInput,
+								run: async ({ input }) => {
+									const { modelPayload, candidates } = await runEmailTool(
+										ctx.userId,
+										input,
+										ctx.modelId ?? "model1",
+										ctx.conversationId,
+									);
+									return connectorOutcome(modelPayload, candidates, {
+										messageCount: modelPayload.messages.length,
+									});
+								},
+								onError: ({ message, input }) =>
+									failedOutcome(message, {
+										success: false as const,
+										name: "email" as const,
+										sourceType: "tool" as const,
+										action: input.action,
+										message,
+										messages: [] as never[],
+										citations: [] as never[],
+									}),
+							}),
+						),
 					),
 				}
 			: {}),
 		...(includeMakeImageTool
 			? {
 					make_image: asExecutableTool(
-						tool({
-							description:
-								ctx.explicitPictureFilter === false
-									? i18n.make_image.description
-									: `${i18n.make_image.description} ${MAKE_IMAGE_EXPLICIT_LINE}`,
-							inputSchema: makeImageInputSchema,
-							execute: async (
-								input: MakeImageInput,
-								options: ToolExecutionOptions,
-							) => {
-								return executeToolWithEnvelope<MakeImagePayload>({
-									toolName: "make_image",
-									timeoutMs: TOOL_TIMEOUTS_MS.make_image,
-									options,
-									recorder,
-									run: async (abortSignal) => {
-										const result = await runMakeImageTool({
-											userId: ctx.userId,
-											conversationId: ctx.conversationId,
-											turnId: ctx.turnId,
-											toolCallId: options.toolCallId,
-											input,
-											turnPictures: ctx.turnPictures ?? null,
-											turnTakes,
-											requestText: ctx.requestText ?? "",
-											signal: abortSignal,
-											onTick: ctx.onToolActivity,
-											stepImages: ctx.stepImages,
-											modelCanSee: await modelIdCanSeeImages(
-												ctx.modelId as ModelId | undefined,
-											),
-										});
-										const ok = result.modelPayload.ok;
-										return {
-											modelPayload: result.modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "make_image",
-												input,
-												status: "done",
-												outputSummary: !ok
-													? result.modelPayload.message
-													: result.modelPayload.status === "running"
-														? "Picture still being made"
-														: result.modelPayload.retried
-															? "Picture made (retried once)"
-															: "Picture made",
-												sourceType: "tool",
-												metadata: result.metadata,
-											},
-										};
+						tool(
+							defineTool({
+								toolName: "make_image",
+								description:
+									ctx.explicitPictureFilter === false
+										? i18n.make_image.description
+										: `${i18n.make_image.description} ${MAKE_IMAGE_EXPLICIT_LINE}`,
+								errorPrefix: i18n.make_image.errorPrefix,
+								inputSchema: makeImageInputSchema,
+								recorder,
+								sourceType: "tool",
+								recordedInput: (input: MakeImageInput) => input,
+								run: async ({ input, options, abortSignal }) => {
+									const result = await runMakeImageTool({
+										userId: ctx.userId,
+										conversationId: ctx.conversationId,
+										turnId: ctx.turnId,
+										toolCallId: options.toolCallId,
+										input,
+										turnPictures: ctx.turnPictures ?? null,
+										turnTakes,
+										requestText: ctx.requestText ?? "",
+										signal: abortSignal,
+										onTick: ctx.onToolActivity,
+										stepImages: ctx.stepImages,
+										modelCanSee: await modelIdCanSeeImages(
+											ctx.modelId as ModelId | undefined,
+										),
+									});
+									const ok = result.modelPayload.ok;
+									return {
+										modelPayload: result.modelPayload,
+										outputSummary: !ok
+											? result.modelPayload.message
+											: result.modelPayload.status === "running"
+												? "Picture still being made"
+												: result.modelPayload.retried
+													? "Picture made (retried once)"
+													: "Picture made",
+										metadata: result.metadata,
+									};
+								},
+								onError: ({ message, error, options }) => ({
+									modelPayload: {
+										ok: false,
+										errorCode: "image_error",
+										message,
+									} satisfies MakeImagePayload,
+									outputSummary: message,
+									// The row is made from the code, never from the model's words;
+									// a timeout may still land its picture on the card.
+									metadata: {
+										ok: false,
+										// Only a call that already queued a take can say the
+										// picture is still coming; a timeout while the inputs were
+										// prepared made nothing.
+										imageError:
+											isToolTimeoutError(error) &&
+											turnTakes.hasTakeForCall(options.toolCallId)
+												? "image_tool_timeout"
+												: "image_error",
 									},
-									onError: (error) => {
-										const message = modelSafeToolError(
-											error,
-											i18n.make_image.errorPrefix,
-										);
-										return {
-											modelPayload: {
-												ok: false,
-												errorCode: "image_error",
-												message,
-											},
-											entry: {
-												callId: options.toolCallId,
-												name: "make_image",
-												input,
-												status: "done",
-												outputSummary: message,
-												sourceType: "tool",
-												// The row is made from the code, never from the model's words;
-												// a timeout may still land its picture on the card.
-												metadata: {
-													ok: false,
-													// Only a call that already queued a take can say the
-													// picture is still coming; a timeout while the inputs were
-													// prepared made nothing.
-													imageError:
-														isToolTimeoutError(error) &&
-														turnTakes.hasTakeForCall(options.toolCallId)
-															? "image_tool_timeout"
-															: "image_error",
-												},
-											},
-										};
-									},
-								});
-							},
-						}),
+								}),
+							}),
+						),
 					),
 				}
 			: {}),
@@ -2807,7 +2437,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
 							inputSchema: makeVideoInputSchema,
 							execute: async (
 								input: MakeVideoInput,
-								options: ToolExecutionOptions,
+								options: ToolExecutionOptions<unknown>,
 							) => {
 								// What this call has queued, for a timeout that must still say
 								// the clip is on its way.
@@ -2906,593 +2536,280 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
 		...(includePhotosTool
 			? {
 					photos: asExecutableTool(
-						tool({
-							description: i18n.photos.description,
-							inputSchema: photosToolInputSchema,
-							execute: async (
-								input: z.infer<typeof photosToolInputSchema>,
-								options: ToolExecutionOptions,
-							) => {
-								const safeInput = sanitizePhotosToolInput(input);
-								return executeToolWithEnvelope({
-									toolName: "photos",
-									timeoutMs: TOOL_TIMEOUTS_MS.photos,
-									options,
-									recorder,
-									run: async (signal) => {
-										const { modelPayload, candidates, viewedCount } =
-											await runPhotosTool(
-												ctx.userId,
-												safeInput,
-												ctx.modelId ?? "model1",
-												ctx.conversationId,
-												// The call's own signal: a call the envelope gave up on
-												// (timed out, or the turn was stopped) queues nothing.
-												{ queue: ctx.stepImages, signal },
-											);
-										return {
-											modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "photos",
-												input: safeInput,
-												status: "done",
-												outputSummary: modelPayload.message,
-												sourceType: "tool",
-												candidates,
-												metadata: {
-													ok: modelPayload.success,
-													evidenceReady:
-														modelPayload.success && candidates.length > 0,
-													action: modelPayload.action,
-													resultCount: modelPayload.results.length,
-													// How many photos the model was shown (the activity row
-													// reads "Looked at 6 photos"). Only when it asked to look.
-													...(viewedCount !== undefined ? { viewedCount } : {}),
-													...reasonMetadataOf(modelPayload),
-												},
-											},
-										};
-									},
-									onError: (error) => {
-										const message = modelSafeToolError(
-											error,
-											i18n.photos.errorPrefix,
+						tool(
+							defineTool({
+								toolName: "photos",
+								...i18n.photos,
+								inputSchema: photosToolInputSchema,
+								recorder,
+								sourceType: "tool",
+								recordedInput: sanitizePhotosToolInput,
+								run: async ({ input, abortSignal }) => {
+									const { modelPayload, candidates, viewedCount } =
+										await runPhotosTool(
+											ctx.userId,
+											input,
+											ctx.modelId ?? "model1",
+											ctx.conversationId,
+											// The call's own signal: a call the envelope gave up on
+											// (timed out, or the turn was stopped) queues nothing.
+											{ queue: ctx.stepImages, signal: abortSignal },
 										);
-										const modelPayload = {
-											success: false as const,
-											name: "photos" as const,
-											sourceType: "tool" as const,
-											action: safeInput.action,
-											message,
-											results: [] as never[],
-											citations: [] as never[],
-										};
-										return {
-											modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "photos",
-												input: safeInput,
-												status: "done",
-												outputSummary: message,
-												sourceType: "tool",
-												candidates: [],
-												metadata: {
-													ok: false,
-													evidenceReady: false,
-													error: message,
-												},
-											},
-										};
-									},
-								});
-							},
-						}),
+									return connectorOutcome(modelPayload, candidates, {
+										resultCount: modelPayload.results.length,
+										// How many photos the model was shown (the activity row
+										// reads "Looked at 6 photos"). Only when it asked to look.
+										...(viewedCount !== undefined ? { viewedCount } : {}),
+									});
+								},
+								onError: ({ message, input }) =>
+									failedOutcome(message, {
+										success: false as const,
+										name: "photos" as const,
+										sourceType: "tool" as const,
+										action: input.action,
+										message,
+										results: [] as never[],
+										citations: [] as never[],
+									}),
+							}),
+						),
 					),
 				}
 			: {}),
 		...(includeMediaTool
 			? {
 					media: asExecutableTool(
-						tool({
-							description: i18n.media.description,
-							inputSchema: mediaToolInputSchema,
-							execute: async (
-								input: z.infer<typeof mediaToolInputSchema>,
-								options: ToolExecutionOptions,
-							) => {
-								const safeInput = sanitizeMediaToolInput(input);
-								return executeToolWithEnvelope({
-									toolName: "media",
-									timeoutMs: TOOL_TIMEOUTS_MS.media,
-									options,
-									recorder,
-									run: async () => {
-										const { modelPayload, candidates } = await runMediaTool(
-											ctx.userId,
-											safeInput,
-											ctx.modelId ?? "model1",
-										);
-										return {
-											modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "media",
-												input: safeInput,
-												status: "done",
-												outputSummary: modelPayload.message,
-												sourceType: "tool",
-												candidates,
-												metadata: {
-													ok: modelPayload.success,
-													evidenceReady:
-														modelPayload.success && candidates.length > 0,
-													action: modelPayload.action,
-													resultCount:
-														modelPayload.results.length +
-														modelPayload.libraries.length +
-														modelPayload.onDeck.length +
-														modelPayload.librarySearch.length,
-													...reasonMetadataOf(modelPayload),
-												},
-											},
-										};
-									},
-									onError: (error) => {
-										const message = modelSafeToolError(
-											error,
-											i18n.media.errorPrefix,
-										);
-										const modelPayload = {
-											success: false as const,
-											name: "media" as const,
-											sourceType: "tool" as const,
-											action: safeInput.action,
-											message,
-											results: [] as never[],
-											libraries: [] as never[],
-											citations: [] as never[],
-										};
-										return {
-											modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "media",
-												input: safeInput,
-												status: "done",
-												outputSummary: message,
-												sourceType: "tool",
-												candidates: [],
-												metadata: {
-													ok: false,
-													evidenceReady: false,
-													error: message,
-												},
-											},
-										};
-									},
-								});
-							},
-						}),
+						tool(
+							defineTool({
+								toolName: "media",
+								...i18n.media,
+								inputSchema: mediaToolInputSchema,
+								recorder,
+								sourceType: "tool",
+								recordedInput: sanitizeMediaToolInput,
+								run: async ({ input }) => {
+									const { modelPayload, candidates } = await runMediaTool(
+										ctx.userId,
+										input,
+										ctx.modelId ?? "model1",
+									);
+									return connectorOutcome(modelPayload, candidates, {
+										resultCount:
+											modelPayload.results.length +
+											modelPayload.libraries.length +
+											modelPayload.onDeck.length +
+											modelPayload.librarySearch.length,
+									});
+								},
+								onError: ({ message, input }) =>
+									failedOutcome(message, {
+										success: false as const,
+										name: "media" as const,
+										sourceType: "tool" as const,
+										action: input.action,
+										message,
+										results: [] as never[],
+										libraries: [] as never[],
+										citations: [] as never[],
+									}),
+							}),
+						),
 					),
 				}
 			: {}),
 		...(includeLocationTool
 			? {
 					location: asExecutableTool(
-						tool({
-							description: i18n.location.description,
-							inputSchema: locationToolInputSchema,
-							execute: async (
-								input: z.infer<typeof locationToolInputSchema>,
-								options: ToolExecutionOptions,
-							) => {
-								const safeInput = sanitizeLocationToolInput(input);
-								return executeToolWithEnvelope({
-									toolName: "location",
-									timeoutMs: TOOL_TIMEOUTS_MS.location,
-									options,
-									recorder,
-									run: async () => {
-										const { modelPayload, candidates } = await runLocationTool(
-											ctx.userId,
-											safeInput,
-											ctx.modelId ?? "model1",
-										);
-										return {
-											modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "location",
-												input: safeInput,
-												status: "done",
-												outputSummary: modelPayload.message,
-												sourceType: "tool",
-												candidates,
-												metadata: {
-													ok: modelPayload.success,
-													evidenceReady:
-														modelPayload.success && candidates.length > 0,
-													action: modelPayload.action,
-													resultCount: modelPayload.results.length,
-													...reasonMetadataOf(modelPayload),
-												},
-											},
-										};
-									},
-									onError: (error) => {
-										const message = modelSafeToolError(
-											error,
-											i18n.location.errorPrefix,
-										);
-										const modelPayload = {
-											success: false as const,
-											name: "location" as const,
-											sourceType: "tool" as const,
-											action: safeInput.action,
-											message,
-											results: [] as never[],
-											citations: [] as never[],
-										};
-										return {
-											modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "location",
-												input: safeInput,
-												status: "done",
-												outputSummary: message,
-												sourceType: "tool",
-												candidates: [],
-												metadata: {
-													ok: false,
-													evidenceReady: false,
-													error: message,
-												},
-											},
-										};
-									},
-								});
-							},
-						}),
+						tool(
+							defineTool({
+								toolName: "location",
+								...i18n.location,
+								inputSchema: locationToolInputSchema,
+								recorder,
+								sourceType: "tool",
+								recordedInput: sanitizeLocationToolInput,
+								run: async ({ input }) => {
+									const { modelPayload, candidates } = await runLocationTool(
+										ctx.userId,
+										input,
+										ctx.modelId ?? "model1",
+									);
+									return connectorOutcome(modelPayload, candidates, {
+										resultCount: modelPayload.results.length,
+									});
+								},
+								onError: ({ message, input }) =>
+									failedOutcome(message, {
+										success: false as const,
+										name: "location" as const,
+										sourceType: "tool" as const,
+										action: input.action,
+										message,
+										results: [] as never[],
+										citations: [] as never[],
+									}),
+							}),
+						),
 					),
 				}
 			: {}),
 		...(includeContactsTool
 			? {
 					contacts: asExecutableTool(
-						tool({
-							description: i18n.contacts.description,
-							inputSchema: contactsToolInputSchema,
-							execute: async (
-								input: z.infer<typeof contactsToolInputSchema>,
-								options: ToolExecutionOptions,
-							) => {
-								const safeInput = sanitizeContactsToolInput(input);
-								return executeToolWithEnvelope({
-									toolName: "contacts",
-									timeoutMs: TOOL_TIMEOUTS_MS.contacts,
-									options,
-									recorder,
-									run: async () => {
-										const { modelPayload, candidates } = await runContactsTool(
-											ctx.userId,
-											safeInput,
-											ctx.modelId ?? "model1",
-										);
-										return {
-											modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "contacts",
-												input: safeInput,
-												status: "done",
-												outputSummary: modelPayload.message,
-												sourceType: "tool",
-												candidates,
-												metadata: {
-													ok: modelPayload.success,
-													evidenceReady:
-														modelPayload.success && candidates.length > 0,
-													action: modelPayload.action,
-													contactCount: modelPayload.contacts.length,
-													...reasonMetadataOf(modelPayload),
-												},
-											},
-										};
-									},
-									onError: (error) => {
-										const message = modelSafeToolError(
-											error,
-											i18n.contacts.errorPrefix,
-										);
-										const modelPayload = {
-											success: false as const,
-											name: "contacts" as const,
-											sourceType: "tool" as const,
-											action: safeInput.action,
-											message,
-											contacts: [] as never[],
-											citations: [] as never[],
-										};
-										return {
-											modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "contacts",
-												input: safeInput,
-												status: "done",
-												outputSummary: message,
-												sourceType: "tool",
-												candidates: [],
-												metadata: {
-													ok: false,
-													evidenceReady: false,
-													error: message,
-												},
-											},
-										};
-									},
-								});
-							},
-						}),
+						tool(
+							defineTool({
+								toolName: "contacts",
+								...i18n.contacts,
+								inputSchema: contactsToolInputSchema,
+								recorder,
+								sourceType: "tool",
+								recordedInput: sanitizeContactsToolInput,
+								run: async ({ input }) => {
+									const { modelPayload, candidates } = await runContactsTool(
+										ctx.userId,
+										input,
+										ctx.modelId ?? "model1",
+									);
+									return connectorOutcome(modelPayload, candidates, {
+										contactCount: modelPayload.contacts.length,
+									});
+								},
+								onError: ({ message, input }) =>
+									failedOutcome(message, {
+										success: false as const,
+										name: "contacts" as const,
+										sourceType: "tool" as const,
+										action: input.action,
+										message,
+										contacts: [] as never[],
+										citations: [] as never[],
+									}),
+							}),
+						),
 					),
 				}
 			: {}),
 		...(includeCyclingTool
 			? {
 					cycling: asExecutableTool(
-						tool({
-							description: i18n.cycling.description,
-							inputSchema: cyclingToolInputSchema,
-							execute: async (
-								input: z.infer<typeof cyclingToolInputSchema>,
-								options: ToolExecutionOptions,
-							) => {
-								const safeInput = input;
-								return executeToolWithEnvelope({
-									toolName: "cycling",
-									timeoutMs: TOOL_TIMEOUTS_MS.cycling,
-									options,
-									recorder,
-									run: async () => {
-										const { modelPayload, candidates } = await runCyclingTool(
-											ctx.userId,
-											safeInput,
-											ctx.modelId ?? "model1",
-										);
-										return {
-											modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "cycling",
-												input: safeInput,
-												status: "done",
-												outputSummary: modelPayload.message,
-												// The detailed response is for the current question; keep only its status in history.
-												...(modelPayload.detail
-													? { resultDigest: modelPayload.message }
-													: {}),
-												sourceType: "tool",
-												candidates,
-												metadata: {
-													ok: modelPayload.success,
-													evidenceReady:
-														modelPayload.success && candidates.length > 0,
-													action: modelPayload.action,
-													resultCount: candidates.length,
-													...reasonMetadataOf(modelPayload),
-												},
-											},
-										};
-									},
-									onError: (error) => {
-										const message = modelSafeToolError(
-											error,
-											i18n.cycling.errorPrefix,
-										);
-										const modelPayload = {
-											success: false as const,
-											name: "cycling" as const,
-											sourceType: "tool" as const,
-											action: safeInput.action,
-											message,
-											citations: [] as never[],
-										};
-										return {
-											modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "cycling",
-												input: safeInput,
-												status: "done",
-												outputSummary: message,
-												sourceType: "tool",
-												candidates: [],
-												metadata: {
-													ok: false,
-													evidenceReady: false,
-													error: message,
-												},
-											},
-										};
-									},
-								});
-							},
-						}),
+						tool(
+							defineTool({
+								toolName: "cycling",
+								...i18n.cycling,
+								inputSchema: cyclingToolInputSchema,
+								recorder,
+								sourceType: "tool",
+								recordedInput: (input) => input,
+								run: async ({ input }) => {
+									const { modelPayload, candidates } = await runCyclingTool(
+										ctx.userId,
+										input,
+										ctx.modelId ?? "model1",
+									);
+									return {
+										...connectorOutcome(modelPayload, candidates, {
+											resultCount: candidates.length,
+										}),
+										// The detailed response is for the current question; keep only its status in history.
+										...(modelPayload.detail
+											? { resultDigest: modelPayload.message }
+											: {}),
+									};
+								},
+								onError: ({ message, input }) =>
+									failedOutcome(message, {
+										success: false as const,
+										name: "cycling" as const,
+										sourceType: "tool" as const,
+										action: input.action,
+										message,
+										citations: [] as never[],
+									}),
+							}),
+						),
 					),
 				}
 			: {}),
 		...(includeReposTool
 			? {
 					repos: asExecutableTool(
-						tool({
-							description: i18n.repos.description,
-							inputSchema: reposToolInputSchema,
-							execute: async (
-								input: z.infer<typeof reposToolInputSchema>,
-								options: ToolExecutionOptions,
-							) => {
-								const safeInput = sanitizeReposToolInput(input);
-								return executeToolWithEnvelope({
-									toolName: "repos",
-									timeoutMs: TOOL_TIMEOUTS_MS.repos,
-									options,
-									recorder,
-									run: async () => {
-										const { modelPayload, candidates } = await runReposTool(
-											ctx.userId,
-											safeInput,
-											ctx.modelId ?? "model1",
-										);
-										return {
-											modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "repos",
-												input: safeInput,
-												status: "done",
-												outputSummary: modelPayload.message,
-												sourceType: "tool",
-												candidates,
-												metadata: {
-													ok: modelPayload.success,
-													evidenceReady:
-														modelPayload.success && candidates.length > 0,
-													action: modelPayload.action,
-													repoCount: modelPayload.repos.length,
-													...reasonMetadataOf(modelPayload),
-												},
-											},
-										};
-									},
-									onError: (error) => {
-										const message = modelSafeToolError(
-											error,
-											i18n.repos.errorPrefix,
-										);
-										const modelPayload = {
-											success: false as const,
-											name: "repos" as const,
-											sourceType: "tool" as const,
-											action: safeInput.action,
-											message,
-											repos: [] as never[],
-											issues: [] as never[],
-											prs: [] as never[],
-											commits: [] as never[],
-											ciRuns: [] as never[],
-											codeResults: [] as never[],
-											citations: [] as never[],
-										};
-										return {
-											modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "repos",
-												input: safeInput,
-												status: "done",
-												outputSummary: message,
-												sourceType: "tool",
-												candidates: [],
-												metadata: {
-													ok: false,
-													evidenceReady: false,
-													error: message,
-												},
-											},
-										};
-									},
-								});
-							},
-						}),
+						tool(
+							defineTool({
+								toolName: "repos",
+								...i18n.repos,
+								inputSchema: reposToolInputSchema,
+								recorder,
+								sourceType: "tool",
+								recordedInput: sanitizeReposToolInput,
+								run: async ({ input }) => {
+									const { modelPayload, candidates } = await runReposTool(
+										ctx.userId,
+										input,
+										ctx.modelId ?? "model1",
+									);
+									return connectorOutcome(modelPayload, candidates, {
+										repoCount: modelPayload.repos.length,
+									});
+								},
+								onError: ({ message, input }) =>
+									failedOutcome(message, {
+										success: false as const,
+										name: "repos" as const,
+										sourceType: "tool" as const,
+										action: input.action,
+										message,
+										repos: [] as never[],
+										issues: [] as never[],
+										prs: [] as never[],
+										commits: [] as never[],
+										ciRuns: [] as never[],
+										codeResults: [] as never[],
+										citations: [] as never[],
+									}),
+							}),
+						),
 					),
 				}
 			: {}),
 		...(includeTasksTool
 			? {
 					tasks: asExecutableTool(
-						tool({
-							description: i18n.tasks.description,
-							inputSchema: tasksToolInputSchema,
-							execute: async (
-								input: z.infer<typeof tasksToolInputSchema>,
-								options: ToolExecutionOptions,
-							) => {
-								const safeInput = sanitizeTasksToolInput(input);
-								return executeToolWithEnvelope({
-									toolName: "tasks",
-									timeoutMs: TOOL_TIMEOUTS_MS.tasks,
-									options,
-									recorder,
-									run: async () => {
-										const { modelPayload, candidates } = await runTasksTool(
-											ctx.userId,
-											safeInput,
-											ctx.modelId ?? "model1",
-											ctx.conversationId,
-										);
-										return {
-											modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "tasks",
-												input: safeInput,
-												status: "done",
-												outputSummary: modelPayload.message,
-												sourceType: "tool",
-												candidates,
-												metadata: {
-													ok: modelPayload.success,
-													evidenceReady:
-														modelPayload.success && candidates.length > 0,
-													action: modelPayload.action,
-													taskCount:
-														modelPayload.action === "list_task_lists"
-															? modelPayload.projects.length
-															: modelPayload.tasks.length,
-													...reasonMetadataOf(modelPayload),
-												},
-											},
-										};
-									},
-									onError: (error) => {
-										const message = modelSafeToolError(
-											error,
-											i18n.tasks.errorPrefix,
-										);
-										const modelPayload = {
-											success: false as const,
-											name: "tasks" as const,
-											sourceType: "tool" as const,
-											action: safeInput.action,
-											message,
-											tasks: [] as never[],
-											projects: [] as never[],
-											citations: [] as never[],
-										};
-										return {
-											modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "tasks",
-												input: safeInput,
-												status: "done",
-												outputSummary: message,
-												sourceType: "tool",
-												candidates: [],
-												metadata: {
-													ok: false,
-													evidenceReady: false,
-													error: message,
-												},
-											},
-										};
-									},
-								});
-							},
-						}),
+						tool(
+							defineTool({
+								toolName: "tasks",
+								...i18n.tasks,
+								inputSchema: tasksToolInputSchema,
+								recorder,
+								sourceType: "tool",
+								recordedInput: sanitizeTasksToolInput,
+								run: async ({ input }) => {
+									const { modelPayload, candidates } = await runTasksTool(
+										ctx.userId,
+										input,
+										ctx.modelId ?? "model1",
+										ctx.conversationId,
+									);
+									return connectorOutcome(modelPayload, candidates, {
+										taskCount:
+											modelPayload.action === "list_task_lists"
+												? modelPayload.projects.length
+												: modelPayload.tasks.length,
+									});
+								},
+								onError: ({ message, input }) =>
+									failedOutcome(message, {
+										success: false as const,
+										name: "tasks" as const,
+										sourceType: "tool" as const,
+										action: input.action,
+										message,
+										tasks: [] as never[],
+										projects: [] as never[],
+										citations: [] as never[],
+									}),
+							}),
+						),
 					),
 				}
 			: {}),
@@ -3503,241 +2820,130 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
 		...(orsConfigured
 			? {
 					map_route: asExecutableTool(
-						tool({
-							description: mapRouteDescription,
-							inputSchema: compactToolInputSchema(
-								routingToolInputSchema,
-								routingToolModelSchema as unknown as JSONSchema7,
-							),
-							execute: async (
-								input: z.infer<typeof routingToolInputSchema>,
-								options: ToolExecutionOptions,
-							) => {
-								const safeInput = sanitizeRoutingToolInput(input);
-								return executeToolWithEnvelope({
-									toolName: "map_route",
-									timeoutMs: TOOL_TIMEOUTS_MS.map_route,
-									options,
-									recorder,
-									run: async (abortSignal) => {
-										const {
-											orsBaseUrl,
-											geocoderBaseUrl,
-											orsCoverageLabel,
-											routingOnDemandEnabled,
-										} = getConfig();
-										const providerDeps = {
-											fetch,
-											signal: abortSignal,
-											timeoutMs: TOOL_TIMEOUTS_MS.map_route,
-										};
-										const provider = routingOnDemandEnabled
-											? await (async () => {
-													const manager = getRoutingRegionManager();
-													const ready = await manager.listReadyRegions();
-													return createRegionalRoutingProvider({
-														manager,
-														onDemandEnabled: true,
-														requestedBy: ctx.userId ?? null,
-														readyRegionNames: ready.map((row) => row.name),
-														transitRegionNames: ready
-															.filter((row) => row.transitStatus === "ready")
-															.map((row) =>
-																transitCoverageLabelFor(
-																	row.id,
-																	row.name,
-																	loadedGtfsFeedIds(row.gtfsFeeds),
-																),
+						tool(
+							defineTool({
+								toolName: "map_route",
+								description: mapRouteDescription,
+								errorPrefix: i18n.map_route.errorPrefix,
+								inputSchema: compactToolInputSchema(
+									routingToolInputSchema,
+									routingToolModelSchema as unknown as JSONSchema7,
+								),
+								recorder,
+								sourceType: "tool",
+								recordedInput: sanitizeRoutingToolInput,
+								run: async ({ input, abortSignal }) => {
+									const {
+										orsBaseUrl,
+										geocoderBaseUrl,
+										orsCoverageLabel,
+										routingOnDemandEnabled,
+									} = getConfig();
+									const providerDeps = {
+										fetch,
+										signal: abortSignal,
+										timeoutMs: TOOL_TIMEOUTS_MS.map_route,
+									};
+									const provider = routingOnDemandEnabled
+										? await (async () => {
+												const manager = getRoutingRegionManager();
+												const ready = await manager.listReadyRegions();
+												return createRegionalRoutingProvider({
+													manager,
+													onDemandEnabled: true,
+													requestedBy: ctx.userId ?? null,
+													readyRegionNames: ready.map((row) => row.name),
+													transitRegionNames: ready
+														.filter((row) => row.transitStatus === "ready")
+														.map((row) =>
+															transitCoverageLabelFor(
+																row.id,
+																row.name,
+																loadedGtfsFeedIds(row.gtfsFeeds),
 															),
-														geocoder: createOrsProvider(
-															{ orsBaseUrl, geocoderBaseUrl },
+														),
+													geocoder: createOrsProvider(
+														{ orsBaseUrl, geocoderBaseUrl },
+														providerDeps,
+													),
+													createProvider: (baseUrl) =>
+														createOrsProvider(
+															{ orsBaseUrl: baseUrl, geocoderBaseUrl },
 															providerDeps,
 														),
-														createProvider: (baseUrl) =>
-															createOrsProvider(
-																{ orsBaseUrl: baseUrl, geocoderBaseUrl },
-																providerDeps,
-															),
-													});
-												})()
-											: createOrsProvider(
-													{
-														orsBaseUrl,
-														geocoderBaseUrl,
-														coverageLabel: orsCoverageLabel,
-													},
-													providerDeps,
-												);
-										const {
-											modelPayload,
-											candidates,
-											map,
-											reason,
-											reasonPlace,
-										} = await runRoutingTool(safeInput, { provider });
-										return {
-											modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "map_route",
-												input: safeInput,
-												status: "done",
-												outputSummary: modelPayload.message,
-												sourceType: "tool",
-												candidates,
-												metadata: {
-													ok: modelPayload.success,
-													evidenceReady:
-														modelPayload.success && candidates.length > 0,
-													action: modelPayload.action,
-													attribution: modelPayload.attribution,
-													// Why a call did not work, and the place words that did not
-													// resolve: beside the payload, never in it.
-													...(reason
-														? reasonMetadata("map_route", reason)
-														: {}),
-													...(reasonPlace !== undefined
-														? { [REASON_PLACE_KEY]: reasonPlace }
-														: {}),
+												});
+											})()
+										: createOrsProvider(
+												{
+													orsBaseUrl,
+													geocoderBaseUrl,
+													coverageLabel: orsCoverageLabel,
 												},
-												...(map ? { map } : {}),
-											},
-										};
-									},
-									onError: (error) => {
-										const message = modelSafeToolError(
-											error,
-											i18n.map_route.errorPrefix,
-										);
-										const modelPayload = {
-											success: false as const,
-											name: "map_route" as const,
-											sourceType: "tool" as const,
-											action: safeInput.action,
-											message,
-											attribution: OSM_ATTRIBUTION,
-										};
-										return {
-											modelPayload,
-											entry: {
-												callId: options.toolCallId,
-												name: "map_route",
-												input: safeInput,
-												status: "done",
-												outputSummary: message,
-												sourceType: "tool",
-												candidates: [],
-												metadata: {
-													ok: false,
-													evidenceReady: false,
-													error: message,
-													// An error thrown on the way carries no cause the app can name, so it
-													// names no code and the row says the route's own fallback. Only the
-													// provider saying so (`provider_error`, routing.ts) is "the route service
-													// did not answer"; a Stop, the working deadline and the tool's own time
-													// limit are the envelope's codes.
-												},
-											},
-										};
-									},
-								});
-							},
-						}),
+												providerDeps,
+											);
+									const { modelPayload, candidates, map, reason, reasonPlace } =
+										await runRoutingTool(input, { provider });
+									return {
+										modelPayload,
+										outputSummary: modelPayload.message,
+										candidates,
+										metadata: {
+											ok: modelPayload.success,
+											evidenceReady:
+												modelPayload.success && candidates.length > 0,
+											action: modelPayload.action,
+											attribution: modelPayload.attribution,
+											// Why a call did not work, and the place words that did not
+											// resolve: beside the payload, never in it.
+											...(reason ? reasonMetadata("map_route", reason) : {}),
+											...(reasonPlace !== undefined
+												? { [REASON_PLACE_KEY]: reasonPlace }
+												: {}),
+										},
+										...(map ? { map } : {}),
+									};
+								},
+								onError: ({ message, input }) =>
+									// An error thrown on the way carries no cause the app can name, so it
+									// names no code and the row says the route's own fallback. Only the
+									// provider saying so (`provider_error`, routing.ts) is "the route service
+									// did not answer"; a Stop, the working deadline and the tool's own time
+									// limit are the envelope's codes.
+									failedOutcome(message, {
+										success: false as const,
+										name: "map_route" as const,
+										sourceType: "tool" as const,
+										action: input.action,
+										message,
+										attribution: OSM_ATTRIBUTION,
+									}),
+							}),
+						),
 					),
 				}
 			: {}),
 		use_skill: asExecutableTool(
-			tool({
-				description: i18n.use_skill.description,
-				inputSchema: useSkillInputSchema,
-				execute: async (
-					input: z.infer<typeof useSkillInputSchema>,
-					options: ToolExecutionOptions,
-				) => {
-					const safeInput = { name: input.name.trim() };
-					return executeToolWithEnvelope<UseSkillModelPayload>({
-						toolName: "use_skill",
-						timeoutMs: TOOL_TIMEOUTS_MS.use_skill,
-						options,
-						recorder,
-						run: async () => {
-							const result = await resolveSkillInstructionsForUse({
-								userId: ctx.userId,
-								name: safeInput.name,
-								requestText: ctx.requestText ?? "",
-							});
-							if (!result.ok) {
-								const message =
-									result.reason === "disabled"
-										? `Skill "${safeInput.name}" is not currently enabled.`
-										: `No skill named "${safeInput.name}" was found. Only call use_skill with a name from "## Skills available".`;
-								return {
-									modelPayload: {
-										found: false as const,
-										error: message,
-										displayName: null,
-										instructions: null,
-									},
-									entry: {
-										callId: options.toolCallId,
-										name: "use_skill",
-										input: safeInput,
-										status: "done",
-										outputSummary: message,
-										sourceType: "tool",
-										metadata: {
-											ok: false,
-											evidenceReady: false,
-											found: false,
-											error: message,
-											skillId: null,
-											skillOwnership: null,
-											skillDisplayName: null,
-											// No such skill, or one the person turned off.
-											...reasonMetadata(
-												"use_skill",
-												result.reason === "disabled"
-													? "skill_turned_off"
-													: "skill_not_found",
-											),
-										},
-									},
-								};
-							}
-							return {
-								modelPayload: {
-									found: true as const,
-									error: null,
-									displayName: result.displayName,
-									instructions: result.envelope,
-								},
-								entry: {
-									callId: options.toolCallId,
-									name: "use_skill",
-									input: safeInput,
-									status: "done",
-									outputSummary: `Loaded skill "${result.displayName}"`,
-									sourceType: "tool",
-									metadata: {
-										ok: true,
-										evidenceReady: false,
-										found: true,
-										error: null,
-										skillId: result.skillId,
-										skillOwnership: result.skillOwnership,
-										// Analytics overhaul (backend half) — carried through so
-										// recordToolCallActivityEvents can record a skill_use
-										// event named after the skill rather than the tool.
-										skillDisplayName: result.displayName,
-									},
-								},
-							};
-						},
-						onError: (error) => {
-							const message = modelSafeToolError(
-								error,
-								i18n.use_skill.errorPrefix,
-							);
+			tool(
+				defineTool({
+					toolName: "use_skill",
+					...i18n.use_skill,
+					inputSchema: useSkillInputSchema,
+					recorder,
+					sourceType: "tool",
+					recordedInput: ({ name }) => ({ name: name.trim() }),
+					run: async ({
+						input,
+					}): Promise<ToolOutcome<UseSkillModelPayload>> => {
+						const result = await resolveSkillInstructionsForUse({
+							userId: ctx.userId,
+							name: input.name,
+							requestText: ctx.requestText ?? "",
+						});
+						if (!result.ok) {
+							const message =
+								result.reason === "disabled"
+									? `Skill "${input.name}" is not currently enabled.`
+									: `No skill named "${input.name}" was found. Only call use_skill with a name from "## Skills available".`;
 							return {
 								modelPayload: {
 									found: false as const,
@@ -3745,28 +2951,67 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
 									displayName: null,
 									instructions: null,
 								},
-								entry: {
-									callId: options.toolCallId,
-									name: "use_skill",
-									input: safeInput,
-									status: "done",
-									outputSummary: message,
-									sourceType: "tool",
-									metadata: {
-										ok: false,
-										evidenceReady: false,
-										found: false,
-										error: message,
-										skillId: null,
-										skillOwnership: null,
-										skillDisplayName: null,
-									},
+								outputSummary: message,
+								metadata: {
+									ok: false,
+									evidenceReady: false,
+									found: false,
+									error: message,
+									skillId: null,
+									skillOwnership: null,
+									skillDisplayName: null,
+									// No such skill, or one the person turned off.
+									...reasonMetadata(
+										"use_skill",
+										result.reason === "disabled"
+											? "skill_turned_off"
+											: "skill_not_found",
+									),
 								},
 							};
+						}
+						return {
+							modelPayload: {
+								found: true as const,
+								error: null,
+								displayName: result.displayName,
+								instructions: result.envelope,
+							},
+							outputSummary: `Loaded skill "${result.displayName}"`,
+							metadata: {
+								ok: true,
+								evidenceReady: false,
+								found: true,
+								error: null,
+								skillId: result.skillId,
+								skillOwnership: result.skillOwnership,
+								// Analytics overhaul (backend half) — carried through so
+								// recordToolCallActivityEvents can record a skill_use
+								// event named after the skill rather than the tool.
+								skillDisplayName: result.displayName,
+							},
+						};
+					},
+					onError: ({ message }) => ({
+						modelPayload: {
+							found: false,
+							error: message,
+							displayName: null,
+							instructions: null,
+						} satisfies UseSkillModelPayload,
+						outputSummary: message,
+						metadata: {
+							ok: false,
+							evidenceReady: false,
+							found: false,
+							error: message,
+							skillId: null,
+							skillOwnership: null,
+							skillDisplayName: null,
 						},
-					});
-				},
-			}),
+					}),
+				}),
+			),
 		),
 		// The offer is registered for the whole conversation, never gated per
 		// turn: it renders inside the cached prompt prefix, and a turn-varying
@@ -3781,7 +3026,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
 				inputSchema: suggestInstructionInputSchema,
 				execute: async (
 					input: z.infer<typeof suggestInstructionInputSchema>,
-					options: ToolExecutionOptions,
+					options: ToolExecutionOptions<unknown>,
 				) => {
 					// What the tool call records as its input. Bounded, because
 					// the refused case is exactly the one where the text is a

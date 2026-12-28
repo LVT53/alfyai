@@ -28,6 +28,7 @@ vi.mock("./make-video", async (importOriginal) => ({
 vi.mock("./video-request", () => ({ askedForVideo: hoisted.asked }));
 
 import { createNormalChatTools } from "./index";
+import { toolCallOptions } from "./tool-options.test-helpers";
 
 type RunParams = { askedForVideo?: () => Promise<boolean | null> };
 
@@ -61,7 +62,7 @@ async function callMakeVideo(extra: Record<string, unknown> = {}) {
 	expect(makeVideo).toBeDefined();
 	await makeVideo.execute(
 		{ prompt: "the waves roll in" },
-		{ toolCallId: "call-1", messages: [] },
+		toolCallOptions("call-1"),
 	);
 	return hoisted.run.mock.lastCall?.[0] as RunParams;
 }

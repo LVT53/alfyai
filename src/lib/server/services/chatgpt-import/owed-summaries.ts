@@ -43,6 +43,7 @@ import {
 	getCurrentMemoryResetGeneration,
 	isCurrentMemoryResetGeneration,
 } from "$lib/server/services/memory-profile/reset-generation";
+import { errorForLog } from "../error-cause";
 import { summarizeConversation } from "./summarizer";
 
 /** How long this process leaves a conversation it tried before trying it again. */
@@ -183,7 +184,7 @@ async function writeOwedSummary(
 		console.error(
 			"[CHATGPT_IMPORT] Summarization failed for conversation",
 			conversation.id,
-			error,
+			errorForLog(error),
 		);
 		return false;
 	}

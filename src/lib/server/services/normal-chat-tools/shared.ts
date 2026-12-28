@@ -2,12 +2,12 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash } from "node:crypto";
 import type { JSONSchema7 } from "@ai-sdk/provider";
 import { asSchema } from "@ai-sdk/provider-utils";
-import type { Tool, ToolExecutionOptions } from "ai";
-import { jsonSchema } from "ai";
+import type { FlexibleSchema, Tool, ToolExecutionOptions } from "ai";
+import { AISDKError, jsonSchema } from "ai";
 import { z } from "zod";
-
 import { SANDBOX_TIMEOUT_MS } from "$lib/server/sandbox/config";
 import { UserStopReason } from "$lib/server/services/chat-turn/active-streams";
+import { errorLabelForLog } from "$lib/server/services/error-cause";
 import type { ToolCallEntry } from "$lib/server/services/messages-types";
 import { ToolCallRefusedError } from "$lib/server/utils/tool-refusal";
 import { abortedByTurnDeadline } from "$lib/server/utils/turn-deadline-reason";
@@ -20,6 +20,7 @@ import {
 	type ToolWithReasons,
 } from "$lib/shared/tool-reasons";
 import { estimateTokenCount } from "$lib/utils/tokens";
+import { CALL_NOT_STARTED_ERROR } from "./call-not-started";
 import {
 	boundedWebReadFailure,
 	capModelPayload,
@@ -342,6 +343,9 @@ const QUOTED_IN_MESSAGE =
 const LOGGED_MESSAGE_MAX_CHARS = 200;
 
 function redactedErrorForLog(error: unknown): string {
+	// A model call a tool made: the message is the provider's text or the
+	// model's, and taking the quoted spans out of it is not enough.
+	if (AISDKError.isInstance(error)) return errorLabelForLog(error);
 	const errorClass =
 		error instanceof Error
 			? error.constructor?.name || error.name || "Error"
@@ -664,7 +668,7 @@ export function sharedReasonFor(
 }
 
 /**
- * The same three outcomes, read from the text of a `tool_error` event, which
+ * The same outcomes, read from the text of a `tool_error` event, which
  * carries a message and no error. The completion engine's wrapper throws
  * `user_stop` and `deadline` to the SDK before or while a call runs (the SDK
  * words an Error as "Error: <message>"), and a tool's own time limit is the
@@ -675,6 +679,7 @@ export function sharedReasonForToolError(
 	message: string,
 ): SharedReasonCode | null {
 	const text = message.replace(/^Error:\s*/, "").trim();
+	if (text === CALL_NOT_STARTED_ERROR) return "not_started";
 	if (text === "user_stop") return "stopped";
 	if (text === "deadline") return "out_of_time";
 	return isToolTimeoutError(new Error(text)) ? "timed_out" : null;
@@ -808,7 +813,7 @@ export async function executeToolWithEnvelope<
 >(params: {
 	toolName: string;
 	timeoutMs: number;
-	options: Pick<ToolExecutionOptions, "toolCallId" | "abortSignal">;
+	options: Pick<ToolExecutionOptions<unknown>, "toolCallId" | "abortSignal">;
 	recorder: ToolCallRecorder;
 	/**
 	 * The tool only reads, searches or fetches: running it again changes nothing
@@ -1149,4 +1154,131 @@ export function asExecutableTool<TInput, TOutput>(
 	toolDefinition: Tool<TInput, TOutput>,
 ): RequiredExecuteTool<TInput, TOutput> {
 	return toolDefinition as RequiredExecuteTool<TInput, TOutput>;
+}
+
+// ── The plain tool ───────────────────────────────────────────────
+//
+// A tool that goes straight into the envelope: it has nothing to refuse or check
+// again first. Its time limit is its `TOOL_TIMEOUTS_MS` row, and every call it
+// records carries its name, its call id, what it was asked and "done".
+// `defineTool` gives the definition and the caller hands it to the SDK's
+// `tool()`, which can type a tool's output only where it is a concrete type.
+
+/** What a plain tool's `run` or `onError` answers with: the model's payload, and the rest of the recorded call. */
+export type ToolOutcome<TPayload> = { modelPayload: TPayload } & Omit<
+	ToolCallEntry,
+	"callId" | "name" | "input" | "status" | "sourceType"
+>;
+
+export function defineTool<
+	TInput,
+	TRecorded extends Record<string, unknown>,
+	TPayload,
+	TFailure = TPayload,
+>(definition: {
+	toolName: string;
+	description: string;
+	inputSchema: FlexibleSchema<TInput>;
+	recorder: ToolCallRecorder;
+	sourceType: ToolCallEntry["sourceType"];
+	/** What the model reads for a thrown error that has no message of its own. */
+	errorPrefix: string;
+	/** See `executeToolWithEnvelope`. */
+	readOnly?: boolean;
+	/** The input as the call records it and `run` gets it, made before the envelope. */
+	recordedInput: (input: TInput) => TRecorded;
+	run: (call: {
+		input: TRecorded;
+		rawInput: TInput;
+		options: ToolExecutionOptions<unknown>;
+		abortSignal: AbortSignal;
+	}) => Promise<ToolOutcome<TPayload>>;
+	onError: (failure: {
+		/** `modelSafeToolError` of the error: safe for the model to read. */
+		message: string;
+		error: unknown;
+		input: TRecorded;
+		options: ToolExecutionOptions<unknown>;
+	}) => ToolOutcome<TFailure>;
+}) {
+	const { toolName, recorder, sourceType } = definition;
+	const execute = async (
+		rawInput: TInput,
+		options: ToolExecutionOptions<unknown>,
+	): Promise<TPayload | TFailure> => {
+		const input = definition.recordedInput(rawInput);
+		const recorded = <T>({ modelPayload, ...said }: ToolOutcome<T>) => {
+			const entry: ToolCallEntry = {
+				callId: options.toolCallId,
+				name: toolName,
+				input,
+				status: "done",
+				sourceType,
+				...said,
+			};
+			return { modelPayload, entry };
+		};
+		return executeToolWithEnvelope<TPayload | TFailure>({
+			toolName,
+			timeoutMs: TOOL_TIMEOUTS_MS[toolName],
+			readOnly: definition.readOnly,
+			options,
+			recorder,
+			run: async (abortSignal) =>
+				recorded(
+					await definition.run({ input, rawInput, options, abortSignal }),
+				),
+			onError: (error) =>
+				recorded(
+					definition.onError({
+						message: modelSafeToolError(error, definition.errorPrefix),
+						error,
+						input,
+						options,
+					}),
+				),
+		});
+	};
+	return {
+		description: definition.description,
+		inputSchema: definition.inputSchema,
+		execute,
+	};
+}
+
+/** The outcome of a call that threw: the message is the row's summary and its recorded error. */
+export function failedOutcome<TPayload>(
+	message: string,
+	modelPayload: TPayload,
+	metadata?: ToolCallEntry["metadata"],
+): ToolOutcome<TPayload> {
+	return {
+		modelPayload,
+		outputSummary: message,
+		candidates: [],
+		metadata: { ok: false, evidenceReady: false, error: message, ...metadata },
+	};
+}
+
+/** The outcome of an account tool's call that returned, whether or not the account could answer. */
+export function connectorOutcome<
+	TPayload extends { success: boolean; message: string; action: string },
+>(
+	modelPayload: TPayload,
+	candidates: NonNullable<ToolCallEntry["candidates"]>,
+	/** The tool's own counts. */
+	counts: ToolCallEntry["metadata"],
+): ToolOutcome<TPayload> {
+	return {
+		modelPayload,
+		outputSummary: modelPayload.message,
+		candidates,
+		metadata: {
+			ok: modelPayload.success,
+			evidenceReady: modelPayload.success && candidates.length > 0,
+			action: modelPayload.action,
+			...counts,
+			...reasonMetadataOf(modelPayload),
+		},
+	};
 }

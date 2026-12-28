@@ -27,6 +27,7 @@ import { dedupeById } from "$lib/server/utils/prompt-context";
 import { clipText, normalizeWhitespace } from "$lib/server/utils/text";
 import { estimateTokenCount } from "$lib/utils/tokens";
 import { computeCrossConversationDecay } from "../utils/artifact-decay";
+import { errorForLog } from "./error-cause";
 import { collapseArtifactsByFamily } from "./evidence-family";
 import { queueTaskStateSemanticEmbeddingRefresh } from "./semantic-embedding-refresh";
 import { shortlistSemanticMatchesBySubject } from "./semantic-ranking";
@@ -397,6 +398,7 @@ function extractFactCandidates(text: string): string[] {
 }
 
 async function summarizeTaskStateUpdate(params: {
+	conversationId: string;
 	existing: TaskState | null;
 	message: string;
 	assistantResponse: string;
@@ -481,8 +483,12 @@ async function summarizeTaskStateUpdate(params: {
 	} catch (error) {
 		// Non-fatal: summarizer unavailable, fall back to deterministic update
 		console.warn(
-			"[TASK_STATE] Summarizer unavailable, using deterministic update:",
-			error,
+			"[TASK_STATE] Summarizer unavailable, using deterministic update",
+			{
+				conversationId: params.conversationId,
+				taskId: params.existing?.taskId ?? null,
+				error: errorForLog(error),
+			},
 		);
 		return null;
 	}
@@ -1458,6 +1464,7 @@ export async function updateTaskStateCheckpoint(params: {
 	if (!existing) return null;
 
 	const llmUpdate = await summarizeTaskStateUpdate({
+		conversationId: params.conversationId,
 		existing,
 		message: params.message,
 		assistantResponse: params.assistantResponse,

@@ -149,37 +149,38 @@ function duringWayOut(
 	return () => call;
 }
 
-describe("what was taken away stays away once its message is learned again", () => {
-	/** From now on Hindsight says it otherwise, and puts all it learned in one entry. */
-	const learnsOtherwise = (c: SteadyAccount) => {
-		const native = c.f.fetcher.getMockImplementation();
-		c.f.fetcher.mockImplementation(async (url, init) => {
-			const before = new Set(c.f.hindsight.facts.keys());
-			const response = (await native?.(url, init)) ?? new Response("{}");
-			if (init?.method !== "POST" || !String(url).endsWith("/memories"))
-				return response;
-			for (const [id, fact] of c.f.hindsight.facts)
-				if (!before.has(id))
-					fact.text = fact.text.replace(
-						/Owns a (\w+)/g,
-						"There is a $1 among their things",
-					);
-			const held = [...c.f.hindsight.facts].filter(([, { text }]) =>
-				/Owns|among/.test(text),
-			);
-			c.f.hindsight.observations = [
-				...c.f.hindsight.observations.filter(
-					({ facts }) => !facts.some((id) => held.some(([own]) => own === id)),
-				),
-				{
-					id: `all-${held.length}-${before.size}`,
-					facts: held.map(([id]) => id),
-					text: held.map(([, { text }]) => text).join(" and "),
-				},
-			];
+/** From now on Hindsight says it otherwise, and puts all it learned in one entry. */
+const learnsOtherwise = (c: SteadyAccount) => {
+	const native = c.f.fetcher.getMockImplementation();
+	c.f.fetcher.mockImplementation(async (url, init) => {
+		const before = new Set(c.f.hindsight.facts.keys());
+		const response = (await native?.(url, init)) ?? new Response("{}");
+		if (init?.method !== "POST" || !String(url).endsWith("/memories"))
 			return response;
-		});
-	};
+		for (const [id, fact] of c.f.hindsight.facts)
+			if (!before.has(id))
+				fact.text = fact.text.replace(
+					/Owns a (\w+)/g,
+					"There is a $1 among their things",
+				);
+		const held = [...c.f.hindsight.facts].filter(([, { text }]) =>
+			/Owns|among/.test(text),
+		);
+		c.f.hindsight.observations = [
+			...c.f.hindsight.observations.filter(
+				({ facts }) => !facts.some((id) => held.some(([own]) => own === id)),
+			),
+			{
+				id: `all-${held.length}-${before.size}`,
+				facts: held.map(([id]) => id),
+				text: held.map(([, { text }]) => text).join(" and "),
+			},
+		];
+		return response;
+	});
+};
+
+describe("what was taken away stays away once its message is learned again", () => {
 	const recalled = async () => {
 		const { recallMemory } = await import("../memory-context/native");
 		return JSON.stringify(
@@ -728,4 +729,255 @@ it("records nothing of an account that began anew since", async () => {
 	await c.tick();
 	expect(messageRows(c)).toHaveLength(recorded);
 	expect(error).not.toHaveBeenCalled();
+});
+
+/**
+ * Every try of any action, as it was meant, stops at call `at.step` while that
+ * is set, and `during` is told of each call once the action ends another way.
+ */
+async function stopEach(
+	c: SteadyAccount,
+	at: { step: number; code: string },
+	during: (call: number) => unknown = () => {},
+) {
+	const { NativeMemoryError } = await import("./contracts");
+	let attempt = "";
+	let calls = 0;
+	let after = 0;
+	const count = async () => {
+		const running = c.f.db
+			.select()
+			.from(c.f.s.memoryDeliveryJobs)
+			.all()
+			.find((job) => job.status === "running");
+		if (running?.kind !== "action") return;
+		const action = c.f.db
+			.select()
+			.from(c.f.s.memoryActions)
+			.where(eq(c.f.s.memoryActions.id, running.actionId ?? ""))
+			.get();
+		if (JSON.parse(action?.intentJson ?? "{}").wayOut) {
+			await during(++after);
+			return;
+		}
+		const now = `${running.id}:${running.attemptCount}`;
+		if (now !== attempt) calls = 0;
+		attempt = now;
+		if (at.step && ++calls >= at.step)
+			throw new NativeMemoryError(at.code, at.code.startsWith("native_"));
+	};
+	const native = c.f.fetcher.getMockImplementation();
+	c.f.fetcher.mockImplementation(async (url, init) => {
+		await count();
+		return native?.(url, init) ?? new Response("{}");
+	});
+	const judge = c.f.model.getMockImplementation();
+	c.f.model.mockImplementation(async (prompt, payload) => {
+		await count();
+		return judge?.(prompt, payload);
+	});
+	return () => after;
+}
+
+describe.each<[string, string[]]>([
+	["which said nothing else", []],
+	["which said more", ["bell"]],
+])(
+	"what a Remove took of a message another one rebuilt first, %s",
+	(_what, more) => {
+		it.each(Array.from({ length: 40 }, (_, n) => n + 1))(
+			"stopped at step %i",
+			async (step) => {
+				const c = await steadyAccount(h);
+				await c.send("first", ["mug", "vase"]);
+				await c.send("second", ["lamp", ...more]);
+				await c.send("third", ["drum"]);
+				const at = { step, code: "native_consolidation_incomplete" };
+				const outs = await stopEach(c, at);
+				await c.change("remove", "lamp");
+				at.step = 0;
+				expect((await c.change("remove", "mug")).status).toBe("applied");
+				await c.wait();
+				expect(c.jobs()).toEqual([]);
+				expect(new Set(c.page())).toEqual(new Set(["vase", "drum", ...more]));
+				Object.assign(at, { step: 2, code: OWN });
+				await c.change("remove", "vase");
+				await c.wait();
+				expect(outs()).toBeGreaterThan(0);
+				expect(inHindsight(c)).not.toContain("lamp");
+				await c.ended(["drum", ...more]);
+			},
+		);
+	},
+);
+
+describe("an entry of five messages", () => {
+	const TAKEN = ["cup", "jug", "pan", "pot", "tray"];
+	const LEFT = ["bed", "desk", "sofa", "shelf", "chair"];
+	const values = (c: SteadyAccount, texts: string[]) =>
+		new Set(
+			texts
+				.flatMap(c.valuesIn)
+				.filter((value) => [...TAKEN, ...LEFT].includes(value)),
+		);
+	/** Each says one thing of the entry and one of its own; learned again, in other words. */
+	const five = async () => {
+		const c = await steadyAccount(h);
+		for (const value of [...TAKEN, ...LEFT]) c.things.set(value, null);
+		for (const [n, value] of TAKEN.entries())
+			await c.send(`chat-${n}`, [value, LEFT[n]]);
+		c.join(TAKEN.slice(1), TAKEN.slice(0, 1));
+		await c.send("last", ["rug"]);
+		const row = c.f.pub
+			.readPublishedMemory(h.userId, c.f.bank.id)
+			.find(({ text }) => text.includes("cup"));
+		expect(values(c, [row?.text ?? ""])).toEqual(new Set(TAKEN));
+		return { c, rowId: row?.nativeId ?? "" };
+	};
+
+	it("a Remove leaves out of each what it took, and nothing else", async () => {
+		const { c, rowId } = await five();
+		const outs = await stopEach(c, { step: HALFWAY, code: OWN });
+		learnsOtherwise(c);
+		await c.f.act({ kind: "remove", rowId });
+		await c.wait();
+		await c.wait();
+		expect(outs()).toBeGreaterThan(0);
+		expect(c.jobs()).toEqual([]);
+		expect(values(c, c.f.shown())).toEqual(new Set(LEFT));
+		expect(
+			values(
+				c,
+				[...c.f.hindsight.facts.values()].map(({ text }) => text),
+			),
+		).toEqual(new Set(LEFT));
+	});
+
+	it("an Edit that took one of them away leaves out that one only", async () => {
+		const { c, rowId } = await five();
+		const now = TAKEN.slice(1).map((value) => `Owns a ${value}`);
+		expect(
+			(await c.f.act({ kind: "edit", rowId, text: now.join("; ") })).status,
+		).toBe("applied");
+		const outs = await stopEach(c, { step: 4, code: OWN });
+		learnsOtherwise(c);
+		await c.change("remove", "rug");
+		const bed = c.f.pub
+			.readPublishedMemory(h.userId, c.f.bank.id)
+			.find(({ text }) => text.includes("bed"));
+		await c.f.act({ kind: "remove", rowId: bed?.nativeId ?? "" });
+		await c.wait();
+		await c.wait();
+		expect(outs()).toBeGreaterThan(0);
+		expect(c.jobs()).toEqual([]);
+		expect(values(c, c.f.shown())).toEqual(
+			new Set([...TAKEN.slice(1), ...LEFT.slice(1)]),
+		);
+	});
+});
+
+describe("the same without the way out: what a Remove took stays away once its message", () => {
+	/** "lamp" is taken away by a Remove that another one overtook, and nothing else was said there. */
+	const overtaken = async () => {
+		const c = await history();
+		const at = { step: HALFWAY, code: "native_consolidation_incomplete" };
+		await stopEach(c, at);
+		await c.change("remove", "lamp");
+		at.step = 0;
+		await c.change("remove", "mug");
+		await c.wait();
+		expect(new Set(c.page())).toEqual(new Set(["vase", "drum"]));
+		learnsOtherwise(c);
+		return { c, at };
+	};
+	const gone = (c: SteadyAccount, left: string[]) => {
+		expect(inHindsight(c)).not.toContain("lamp");
+		expect(new Set(c.page())).toEqual(new Set(left));
+	};
+
+	it("is learned beside another Remove", async () => {
+		const { c } = await overtaken();
+		expect((await c.change("remove", "vase")).status).toBe("applied");
+		gone(c, ["drum"]);
+	});
+
+	it("is changed", async () => {
+		const { c } = await overtaken();
+		await c.write("changed", ["lamp", "bell"], "second");
+		await c.wait();
+		gone(c, ["vase", "bell", "drum"]);
+	});
+
+	it.each(["tick", "retry", "repair"] as const)(
+		"is changed twice, the first time in vain, and %s takes it up",
+		async (what) => {
+			const { c } = await overtaken();
+			const judge = c.f.model.getMockImplementation();
+			c.f.model.mockRejectedValue(new Error("away"));
+			await c.write("changed", ["lamp"], "second");
+			await c.f.drain();
+			await c.write("again", ["lamp", "bell"], "changed");
+			await c.f.drain();
+			c.f.model.mockImplementation(async (...asked) => judge?.(...asked));
+			if (what !== "tick") {
+				const { runMemoryHealthAction } = await import(
+					"./admin-health-actions"
+				);
+				await runMemoryHealthAction({
+					userId: h.userId,
+					action: what,
+					by: h.userId,
+				});
+				await c.f.drain();
+			}
+			await c.wait();
+			gone(c, ["vase", "bell", "drum"]);
+		},
+	);
+});
+
+describe("what a Remove took stays away when its message, learned again, is rebuilt", () => {
+	it.each<[string, (c: SteadyAccount) => Promise<unknown>, string[]]>([
+		["by another Remove", (c) => c.change("remove", "vase"), ["mug", "drum"]],
+		["by an Edit", (c) => c.change("edit", "mug"), ["bell", "vase", "drum"]],
+		[
+			"by the deletion of a message before it",
+			async () => {
+				await deleteMessage("first");
+			},
+			["drum"],
+		],
+	])("%s", async (_what, then, left) => {
+		const c = await history();
+		const at = { step: HALFWAY, code: OWN };
+		const after = await stopEach(c, at);
+		await c.change("remove", "lamp");
+		await c.wait();
+		expect(after()).toBeGreaterThan(0);
+		at.step = 0;
+		learnsOtherwise(c);
+		// Each of these learns anew what was learned beside what it changes.
+		await then(c);
+		await c.f.drain();
+		await c.wait();
+		expect(inHindsight(c)).not.toContain("lamp");
+		expect(new Set(c.page())).toEqual(new Set(left));
+	});
+});
+
+it("does a standing Edit again when its message, learned again, is rebuilt", async () => {
+	const c = await history();
+	expect((await c.change("edit", "lamp", "bell")).status).toBe("applied");
+	const at = { step: HALFWAY, code: OWN };
+	const after = await stopEach(c, at);
+	await c.change("remove", "mug");
+	await c.wait();
+	expect(after()).toBeGreaterThan(0);
+	at.step = 0;
+	expect(new Set(c.page())).toEqual(new Set(["bell", "vase", "drum"]));
+	learnsOtherwise(c);
+	await c.change("remove", "vase");
+	await c.wait();
+	expect(inHindsight(c)).not.toContain("lamp");
+	expect(new Set(c.page())).toEqual(new Set(["bell", "drum"]));
 });

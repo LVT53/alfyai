@@ -8,7 +8,7 @@
 // which here builds history to the target it is handed, as the real one does
 // when a conversation is long enough to fill it.
 import type { ModelMessage } from "ai";
-import { MockLanguageModelV3 } from "ai/test";
+import { MockLanguageModelV4 } from "ai/test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	deriveModelContextLimits,
@@ -238,7 +238,7 @@ async function fixture(window: Window) {
 		streaming
 			? {
 					stream: new ReadableStream<
-						import("@ai-sdk/provider").LanguageModelV3StreamPart
+						import("@ai-sdk/provider").LanguageModelV4StreamPart
 					>({
 						start(c) {
 							c.enqueue({ type: "stream-start", warnings: [] });
@@ -271,7 +271,7 @@ async function fixture(window: Window) {
 					},
 					warnings: [],
 				};
-	const model = new MockLanguageModelV3({
+	const model = new MockLanguageModelV4({
 		doGenerate: async (call) => {
 			requests.push(call.maxOutputTokens);
 			return answer(false) as never;

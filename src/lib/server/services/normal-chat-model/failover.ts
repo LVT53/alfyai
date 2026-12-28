@@ -7,6 +7,7 @@ import {
 	isRetryableErrorCause,
 	isTerminalErrorCause,
 	readErrorHttpStatus,
+	unwrapBrokenReplyError,
 } from "$lib/server/services/error-cause";
 import { normalizeOpenAICompatibleBaseUrl } from "../openai-compatible-url";
 import {
@@ -155,9 +156,10 @@ export function isModelRateLimitError(error: unknown): boolean {
 }
 
 export function isRetryableNormalChatFallbackError(
-	error: unknown,
+	thrown: unknown,
 	options: NormalChatFallbackClassificationOptions = {},
 ): boolean {
+	const error = unwrapBrokenReplyError(thrown);
 	if (isModelTimeoutError(error) || isModelRateLimitError(error)) {
 		return true;
 	}

@@ -90,6 +90,12 @@ import {
 	withoutExcludedEvidence,
 } from "./publication";
 import {
+	isLearnedAgainUnchanged,
+	pageChangesOn,
+	RELEARNED_FACTS,
+	recordRelearnedFacts,
+} from "./relearned-facts";
+import {
 	acceptedCorrectionSources,
 	assertMemoryActionOriginCurrent,
 	assertMemoryBankFence,
@@ -3002,6 +3008,7 @@ function removalReviewFromEvidence(
 
 async function replayRedactedRemoval(
 	actionId: string,
+	source: Source,
 	facts: ActionIntentRecord["facts"],
 	sourceIds: string[],
 	message: { earlier: string; now: string },
@@ -3034,7 +3041,8 @@ async function replayRedactedRemoval(
 	// The old words are gone: only a judge can say whether an unfamiliar
 	// extraction says them again. What it cannot tell stays out.
 	const repeated = unfamiliar.length
-		? await repeatsTakenAway(
+		? await repeatsOf(
+				source,
 				{
 					earlier: [message.earlier],
 					kept: accepted.map(factWords),
@@ -3048,35 +3056,6 @@ async function replayRedactedRemoval(
 		id,
 		text: oldHashes.has(memoryTextHash(text)) || repeated.has(id) ? "" : text,
 	}));
-}
-
-/**
- * The person's own Edits and Removes on the Memory page that rest on these
- * chats, and the Edits these were found to contradict (`overruledFacts`).
- */
-function pageChangesOf(source: Source, sourceIds: ReadonlySet<string>) {
-	return db
-		.select()
-		.from(memoryActions)
-		.where(
-			and(
-				eq(memoryActions.bankId, source.bankId),
-				eq(memoryActions.epoch, source.epoch),
-				inArray(memoryActions.kind, ["edit", "remove"]),
-			),
-		)
-		.all()
-		.flatMap((action) => {
-			const intent = parseActionIntent(action.intentJson);
-			const applies =
-				intent.outcome === "accepted" || action.exclusionAcknowledged;
-			const isOf = ({ sourceId }: { sourceId: string }) =>
-				sourceIds.has(sourceId);
-			const overrules = intent.overruledFacts?.some(isOf) ?? false;
-			return applies && (overrules || intent.facts.some(isOf))
-				? [{ action, intent, overrules }]
-				: [];
-		});
 }
 
 /**
@@ -3101,21 +3080,17 @@ function rememberedFacts(lineage: Source[]) {
 /**
  * Before a message learned again is judged or published: what the person took
  * away on the Memory page must not come back with it, under a new id or in
- * other words. All three ways of learning again come through here:
+ * other words. Every way of learning a message again comes through here: a
+ * changed one, one learned on its own (`resendStandsAlone`) and a repair
+ * (`inRepair`), also where that way has done the person's changes over again
+ * itself, for it goes by the versions those name. Publication accepts no fact
+ * of such a message that was not let in here (`relearned-facts.ts`).
  *
- * - a changed message. An edit of an accepted version checks its own Edits and
- *   Removes itself (`earlier` in `checkSourceDependencyCuration`), except for a
- *   Remove whose words are gone;
- * - a message learned on its own (`resendStandsAlone`), which has nothing else
- *   to check it;
- * - a repair (`inRepair`), which has just done its own Edits and Removes over
- *   again (`replaySourceCuration`), and consolidates afterwards.
- *
- * In each, an Edit of what another chat said may have corrected this one too.
- * So one question decides which of its facts repeat something taken away. Those
- * are left out, for good, and nothing is refused: the rest of the message is
- * learned. A fact in words that are still remembered is not asked about, and
- * what the judge cannot tell stays out until the person says it again.
+ * One question decides which of its facts repeat something taken away, or none
+ * is asked and all in new words do (`RELEARNED_FACTS`). Those are left out, for
+ * good, and nothing is refused: the rest of the message is learned. A fact in
+ * words that are still remembered is let in, and what the judge cannot tell
+ * stays out until the person says it again.
  */
 export async function leaveOutTakenAway(
 	ctx: Context,
@@ -3131,14 +3106,12 @@ export async function leaveOutTakenAway(
 		...memorySourcePredecessors(tx, source),
 	]);
 	const earlierIds = new Set(lineage.map(({ id }) => id));
-	const ofLineage = pageChangesOf(source, earlierIds);
-	const changes = ofLineage.filter(
-		({ intent, overrules }) =>
-			overrules ||
-			standsAlone ||
-			(native !== "inRepair" &&
-				intent.redactedRemoval &&
-				!removalReviewFromEvidence(intent, lineage)),
+	const changes = db.transaction((tx) =>
+		pageChangesOn(
+			tx,
+			{ id: source.bankId, epoch: source.epoch },
+			new Set([source.id, ...earlierIds]),
+		),
 	);
 	if (!changes.length) return new Set();
 	const before = db
@@ -3212,7 +3185,7 @@ export async function leaveOutTakenAway(
 					!takenHashes.has(memoryTextHash(fact.text)),
 			)
 			.map(factWords),
-		...ofLineage.flatMap(({ action, intent }) =>
+		...changes.flatMap(({ action, intent }) =>
 			action.kind === "edit" && !intent.ended && action.text
 				? [action.text]
 				: [],
@@ -3224,7 +3197,8 @@ export async function leaveOutTakenAway(
 	);
 	if (unfamiliar.length)
 		try {
-			for (const id of await repeatsTakenAway(
+			for (const id of await repeatsOf(
+				source,
 				{
 					// From a version that never was on the page nothing was taken away.
 					earlier: lineage.flatMap(({ text, acceptedGeneration }) =>
@@ -3274,11 +3248,35 @@ export async function leaveOutTakenAway(
 			reason: "Taken away by the user on their Memory page",
 		});
 	}
+	const left = new Set(leaving.map(({ id }) => id));
+	if (
+		!(await ctx.write((tx) => {
+			actionFence(tx, ctx);
+			recordRelearnedFacts(
+				tx,
+				source.id,
+				changes.map(({ action }) => action.id),
+				own.filter(({ id }) => !left.has(id)),
+			);
+		}))
+	)
+		throw new NativeMemoryError("memory_cancelled", false);
 	if (leaving.length && native !== "inRepair") {
 		await fence(ctx);
 		await native.settle(client, [await client.consolidate()], ctx.signal);
 	}
-	return new Set(leaving.map(({ id }) => id));
+	return left;
+}
+
+/** Which of these unfamiliar facts repeat something taken away: by the rule in force. */
+async function repeatsOf(
+	source: Source,
+	...[input, model]: Parameters<typeof repeatsTakenAway>
+) {
+	return RELEARNED_FACTS === "ask" ||
+		!db.transaction((tx) => isLearnedAgainUnchanged(tx, source))
+		? repeatsTakenAway(input, model)
+		: new Set(input.facts.map(({ id }) => id));
 }
 
 /**
@@ -3481,6 +3479,7 @@ export async function replaySourceCuration(
 			(intent.redactedRemoval && !recovered
 				? await replayRedactedRemoval(
 						intent.replayOriginActionId ?? action.id,
+						source,
 						originals,
 						intent.sourceIds,
 						{

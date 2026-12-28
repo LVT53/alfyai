@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import type { LanguageModelV3StreamPart } from "@ai-sdk/provider";
-import { MockLanguageModelV3 } from "ai/test";
+import type { LanguageModelV4StreamPart } from "@ai-sdk/provider";
+import { MockLanguageModelV4 } from "ai/test";
 import { describe, expect, it } from "vitest";
 import { createOutputEventWriter } from "$lib/server/services/chat-turn/output-event-writer";
 import {
@@ -38,7 +38,7 @@ async function overflowPoint(
 	const segmentId = createHash("sha256")
 		.update(JSON.stringify(["user", "conversation", "stream"]))
 		.digest("hex");
-	const parts: LanguageModelV3StreamPart[] = [];
+	const parts: LanguageModelV4StreamPart[] = [];
 	if (reasoningTokens) {
 		parts.push({ type: "reasoning-start", id: "reasoning-0" });
 		for (let i = 0; i < reasoningTokens; i++)
@@ -104,9 +104,9 @@ async function overflowPoint(
 			},
 		},
 		{
-			model: new MockLanguageModelV3({
+			model: new MockLanguageModelV4({
 				doStream: async () => ({
-					stream: new ReadableStream<LanguageModelV3StreamPart>({
+					stream: new ReadableStream<LanguageModelV4StreamPart>({
 						start(controller) {
 							for (const part of parts) controller.enqueue(part);
 							controller.close();

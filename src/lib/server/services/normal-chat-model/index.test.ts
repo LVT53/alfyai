@@ -1,10 +1,4 @@
-import {
-	generateText,
-	NoSuchToolError,
-	streamText,
-	type ToolResultPart,
-	tool,
-} from "ai";
+import { generateText, NoSuchToolError, streamText, tool } from "ai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import {
@@ -14,19 +8,16 @@ import {
 import { setModelImageInput } from "$lib/model-image-input";
 import type { ModelId } from "$lib/model-types";
 import { resultLookLabel } from "$lib/server/services/images/result-look";
-import { estimateTokenCount } from "$lib/utils/tokens";
 import {
 	createFixtureEventStreamResponse,
 	type ProviderStreamFixture,
 	providerStreamFixtures,
 } from "../../../../../tests/fixtures/ai/openai-compatible-stream-fixtures";
 import { createAskUserTool as createRealAskUserTool } from "../normal-chat-tools/ask-user";
-import { TOOL_RESULT_MAX_TOKENS } from "../normal-chat-tools/model-payload-budget";
 import {
 	createToolCallRecorder,
 	executeToolWithEnvelope,
 } from "../normal-chat-tools/shared";
-import { stableStringify } from "../normal-chat-tools/stable-stringify";
 import {
 	createStepImageQueue,
 	type StepImageQueue,
@@ -71,6 +62,7 @@ import {
 	createOpenAICompatibleProviderForNormalChatModelRun,
 	mapNormalChatModelRunUsageToProviderSnapshot,
 	mapUsage,
+	prepareNormalChatCompletionRun,
 	resolveNormalChatModelRunProvider,
 	runPlainNormalChatModelRun,
 	runStreamingNormalChatModelRun,
@@ -361,6 +353,26 @@ async function collectStreamingEvents(args: StreamRunArgs) {
 		events.push(event);
 	}
 	return events;
+}
+
+/** The same run as chat makes it: through the completion engine, bound like a prepared turn. */
+function onCompletionEngine(args: StreamRunArgs): StreamRunArgs {
+	return {
+		...args,
+		// The engine sends nothing it cannot prove to fit, so it needs a cap.
+		maxOutputTokens: 1000,
+		completionPolicy: {
+			turnId: "turn",
+			segmentId: "segment",
+			deadlineAt: Date.now() + 300_000,
+			totalTimeoutMs: 300_000,
+			forAttempt: () => ({
+				tools: args.tools,
+				classifyExecution: () => "succeeded" as const,
+				projectContext: ({ system, messages }) => ({ system, messages }),
+			}),
+		},
+	};
 }
 
 function expectedUsageEvent(fixture: ProviderStreamFixture) {
@@ -1261,7 +1273,7 @@ describe("Normal Chat Model Run OpenAI-compatible provider factory", () => {
 			model,
 			prompt: "Hello",
 			maxRetries: 0,
-		}).fullStream) {
+		}).stream) {
 			// Consume the stream so the AI SDK sends the request.
 		}
 
@@ -2560,9 +2572,21 @@ describe("Plain Normal Chat Model Run", () => {
 								index: 0,
 								message: {
 									role: "assistant",
-									content: "Queued the report.",
+									content: null,
+									tool_calls: [
+										{
+											id: "call-1",
+											type: "function",
+											function: {
+												name: "produce_file",
+												arguments: JSON.stringify({
+													title: "Quarterly report",
+												}),
+											},
+										},
+									],
 								},
-								finish_reason: "stop",
+								finish_reason: "tool_calls",
 							},
 						],
 						usage: {
@@ -2597,6 +2621,8 @@ describe("Plain Normal Chat Model Run", () => {
 				produce_file: createProduceFileTool(),
 			},
 			toolChoice: { type: "tool", toolName: "produce_file" },
+			// The forced call is made once; a second step would have to make it again.
+			maxToolSteps: 1,
 			fetch,
 		});
 
@@ -2629,9 +2655,21 @@ describe("Plain Normal Chat Model Run", () => {
 								index: 0,
 								message: {
 									role: "assistant",
-									content: "Queued the report.",
+									content: null,
+									tool_calls: [
+										{
+											id: "call-1",
+											type: "function",
+											function: {
+												name: "produce_file",
+												arguments: JSON.stringify({
+													title: "Quarterly report",
+												}),
+											},
+										},
+									],
 								},
-								finish_reason: "stop",
+								finish_reason: "tool_calls",
 							},
 						],
 					}),
@@ -2658,6 +2696,8 @@ describe("Plain Normal Chat Model Run", () => {
 				produce_file: createProduceFileTool(),
 			},
 			toolChoice: { type: "tool", toolName: "produce_file" },
+			// The forced call is made once; a second step would have to make it again.
+			maxToolSteps: 1,
 			fetch,
 		});
 
@@ -2734,21 +2774,34 @@ describe("Plain Normal Chat Model Run", () => {
 					JSON.stringify({
 						id: "chatcmpl-2",
 						model: "provider-returned-model",
-						created: 1_717_171_718,
+						created: 1_717_171_717,
 						choices: [
 							{
 								index: 0,
 								message: {
 									role: "assistant",
-									content: "Queued the report.",
+									content: null,
+									reasoning_content: "I should create the requested file.",
+									tool_calls: [
+										{
+											id: "call-2",
+											type: "function",
+											function: {
+												name: "produce_file",
+												arguments: JSON.stringify({
+													title: "Quarterly report",
+												}),
+											},
+										},
+									],
 								},
-								finish_reason: "stop",
+								finish_reason: "tool_calls",
 							},
 						],
 						usage: {
-							prompt_tokens: 12,
-							completion_tokens: 4,
-							total_tokens: 16,
+							prompt_tokens: 11,
+							completion_tokens: 7,
+							total_tokens: 18,
 						},
 					}),
 					{
@@ -2774,6 +2827,8 @@ describe("Plain Normal Chat Model Run", () => {
 				produce_file: createProduceFileTool(toolExecute),
 			},
 			toolChoice: { type: "tool", toolName: "produce_file" },
+			// Both steps make the forced call; the run ends after the second.
+			maxToolSteps: 2,
 			fetch,
 		});
 
@@ -2804,116 +2859,6 @@ describe("Plain Normal Chat Model Run", () => {
 				}),
 			]),
 		);
-	});
-
-	it("forces firstStepToolChoice on the first step only, leaving later steps automatic", async () => {
-		const researchExecute = vi.fn(async () => ({ answerBrief: "Brief" }));
-		const fetch = vi
-			.fn()
-			.mockResolvedValueOnce(
-				new Response(
-					JSON.stringify({
-						id: "chatcmpl-1",
-						model: "provider-returned-model",
-						created: 1_717_171_717,
-						choices: [
-							{
-								index: 0,
-								message: {
-									role: "assistant",
-									content: null,
-									tool_calls: [
-										{
-											id: "call-1",
-											type: "function",
-											function: {
-												name: "research_web",
-												arguments: JSON.stringify({ query: "today" }),
-											},
-										},
-									],
-								},
-								finish_reason: "tool_calls",
-							},
-						],
-						usage: {
-							prompt_tokens: 11,
-							completion_tokens: 7,
-							total_tokens: 18,
-						},
-					}),
-					{
-						status: 200,
-						headers: { "Content-Type": "application/json" },
-					},
-				),
-			)
-			.mockResolvedValueOnce(
-				new Response(
-					JSON.stringify({
-						id: "chatcmpl-2",
-						model: "provider-returned-model",
-						created: 1_717_171_718,
-						choices: [
-							{
-								index: 0,
-								message: {
-									role: "assistant",
-									content: "Here is what changed today.",
-								},
-								finish_reason: "stop",
-							},
-						],
-						usage: {
-							prompt_tokens: 12,
-							completion_tokens: 4,
-							total_tokens: 16,
-						},
-					}),
-					{
-						status: 200,
-						headers: { "Content-Type": "application/json" },
-					},
-				),
-			);
-
-		await runPlainNormalChatModelRun({
-			provider: {
-				id: "provider-1",
-				name: "fireworks",
-				displayName: "Fireworks",
-				baseUrl: "https://api.fireworks.ai/inference/v1",
-				modelName: "accounts/fireworks/models/kimi-k2p6",
-				apiKey: "plain-secret",
-			},
-			messages: [
-				{
-					role: "user",
-					content: [{ type: "text", text: "What changed today?" }],
-				},
-			],
-			tools: {
-				research_web: createResearchWebTool(researchExecute),
-			},
-			// No top-level `toolChoice` — only the FIRST step is forced.
-			firstStepToolChoice: { type: "tool", toolName: "research_web" },
-			fetch,
-		});
-
-		expect(fetch).toHaveBeenCalledTimes(2);
-
-		const firstBody = parseRequestBody(fetch, 0);
-		expect(firstBody.tool_choice).toEqual({
-			type: "function",
-			function: { name: "research_web" },
-		});
-
-		const secondBody = parseRequestBody(fetch, 1);
-		expect(secondBody.tool_choice).not.toEqual({
-			type: "function",
-			function: { name: "research_web" },
-		});
-		expect(researchExecute).toHaveBeenCalledTimes(1);
 	});
 
 	it("does not retry required tool-choice runs without tools", async () => {
@@ -3734,13 +3679,13 @@ describe("Streaming Normal Chat Model Run", () => {
 				},
 				{
 					type: "tool_call",
-					callId: "call_compat_0",
+					callId: expect.stringMatching(/^call_compat_/),
 					toolName: "produce_file",
 					input: { title: "MiMo report" },
 				},
 				{
 					type: "tool_result",
-					callId: "call_compat_0",
+					callId: expect.stringMatching(/^call_compat_/),
 					toolName: "produce_file",
 					output: {
 						jobId: "job-xiaomi-mimo",
@@ -3793,13 +3738,13 @@ describe("Streaming Normal Chat Model Run", () => {
 			expectedEvents: [
 				{
 					type: "tool_call",
-					callId: "call_compat_0",
+					callId: expect.stringMatching(/^call_compat_/),
 					toolName: "memory_context",
 					input: {},
 				},
 				{
 					type: "tool_result",
-					callId: "call_compat_0",
+					callId: expect.stringMatching(/^call_compat_/),
 					toolName: "memory_context",
 					output: {
 						memories: [],
@@ -3847,6 +3792,10 @@ describe("Streaming Normal Chat Model Run", () => {
 
 			expect(events).toHaveLength(expected.length);
 			expect(events).toMatchObject(expected);
+			// A call and its result carry the same id.
+			expect(
+				new Set(events.flatMap((e) => ("callId" in e ? [e.callId] : []))).size,
+			).toBeLessThanOrEqual(1);
 			expect(events.map((event) => event.type)).toEqual(
 				expected.map((event) => event.type),
 			);
@@ -3876,16 +3825,18 @@ describe("Streaming Normal Chat Model Run", () => {
 			maxRetries: 0,
 		});
 
+		const callId = (events[0] as { callId: string }).callId;
+		expect(callId).toMatch(/^call_compat_./);
 		expect(events).toMatchObject([
 			{
 				type: "tool_call",
-				callId: "call_compat_0",
+				callId,
 				toolName: "memory_context",
 				input: {},
 			},
 			{
 				type: "tool_error",
-				callId: "call_compat_0",
+				callId,
 				toolName: "memory_context",
 				error: "memory unavailable",
 			},
@@ -3933,20 +3884,24 @@ describe("Streaming Normal Chat Model Run", () => {
 			type: "reasoning_delta",
 			text: "Need a file-producing tool. ",
 		});
+		const callId = (
+			events.find((event) => event.type === "tool_call") as { callId: string }
+		).callId;
+		expect(callId).toMatch(/^call_compat_./);
 		expect(events).toContainEqual({
 			type: "tool_call",
-			callId: "call_compat_0",
+			callId,
 			toolName: "produce_file",
 			input: { title: "MiMo report" },
 		});
 		expect(events).toContainEqual({
 			type: "tool_result",
-			callId: "call_compat_0",
+			callId,
 			toolName: "produce_file",
 			output: {
 				jobId: "job-mimo",
 				title: "MiMo report",
-				toolCallId: "call_compat_0",
+				toolCallId: callId,
 			},
 		});
 		expect(events).toContainEqual({
@@ -3955,9 +3910,14 @@ describe("Streaming Normal Chat Model Run", () => {
 		});
 		expect(toolExecute).toHaveBeenCalledWith(
 			{ title: "MiMo report" },
-			expect.objectContaining({ toolCallId: "call_compat_0" }),
+			expect.objectContaining({ toolCallId: callId }),
 		);
 		expect(fetch).toHaveBeenCalledTimes(2);
+		expect(
+			JSON.parse(String(fetch.mock.calls[1][1]?.body)).messages,
+		).toContainEqual(
+			expect.objectContaining({ role: "tool", tool_call_id: callId }),
+		);
 	});
 
 	it("does not request streaming usage when usage reporting is unsupported", async () => {
@@ -4861,7 +4821,8 @@ describe("Streaming Normal Chat Model Run", () => {
 				expect.objectContaining({
 					role: "tool",
 					tool_call_id: "call-habit",
-					content: sdkError,
+					// D5: AI SDK 7 puts the error's class before its message.
+					content: `AI_NoSuchToolError: ${sdkError}`,
 				}),
 			);
 
@@ -5041,89 +5002,6 @@ describe("Streaming Normal Chat Model Run", () => {
 			type: "function",
 			function: { name: "produce_file" },
 		});
-	});
-
-	it("forces firstStepToolChoice on the first streaming step only, leaving later steps automatic", async () => {
-		const researchExecute = vi.fn(async () => ({ answerBrief: "Brief" }));
-		const fetch = vi
-			.fn<typeof globalThis.fetch>()
-			.mockResolvedValueOnce(
-				createStreamResponse([
-					{
-						toolCalls: [
-							{
-								id: "call-1",
-								name: "research_web",
-								arguments: JSON.stringify({ query: "today" }),
-							},
-						],
-					},
-					{
-						model: "stream-model",
-						finishReason: "tool_calls",
-						usage: {
-							prompt_tokens: 11,
-							completion_tokens: 7,
-							total_tokens: 18,
-						},
-					},
-				]),
-			)
-			.mockResolvedValueOnce(
-				createStreamResponse([
-					{
-						model: "stream-model",
-						content: "Here is what changed today.",
-					},
-					{
-						model: "stream-model",
-						finishReason: "stop",
-						usage: {
-							prompt_tokens: 12,
-							completion_tokens: 4,
-							total_tokens: 16,
-						},
-					},
-				]),
-			);
-
-		await collectStreamingEvents({
-			provider: {
-				id: "provider-1",
-				name: "fireworks",
-				displayName: "Fireworks",
-				baseUrl: "https://api.fireworks.ai/inference/v1",
-				modelName: "accounts/fireworks/models/kimi-k2p6",
-				apiKey: "plain-secret",
-			},
-			messages: [
-				{
-					role: "user",
-					content: [{ type: "text", text: "What changed today?" }],
-				},
-			],
-			tools: {
-				research_web: createResearchWebTool(researchExecute),
-			},
-			// No top-level `toolChoice` — only the FIRST step is forced.
-			firstStepToolChoice: { type: "tool", toolName: "research_web" },
-			fetch,
-		});
-
-		expect(fetch).toHaveBeenCalledTimes(2);
-
-		const firstBody = parseRequestBody(fetch, 0);
-		expect(firstBody.tool_choice).toEqual({
-			type: "function",
-			function: { name: "research_web" },
-		});
-
-		const secondBody = parseRequestBody(fetch, 1);
-		expect(secondBody.tool_choice).not.toEqual({
-			type: "function",
-			function: { name: "research_web" },
-		});
-		expect(researchExecute).toHaveBeenCalledTimes(1);
 	});
 });
 
@@ -5692,9 +5570,9 @@ describe("Normal Chat Model Run thumbnails a tool asked the model to see", () =>
 
 		async function run(args: StreamRunArgs) {
 			if (path === "plain") {
-				await runPlainNormalChatModelRun(args);
+				await runPlainNormalChatModelRun(onCompletionEngine(args));
 			} else {
-				await collectStreamingEvents(args);
+				await collectStreamingEvents(onCompletionEngine(args));
 			}
 		}
 
@@ -5893,58 +5771,6 @@ describe("Normal Chat Model Run thumbnails a tool asked the model to see", () =>
 			// Nothing took the pictures.
 			expect(queue.drain()).toHaveLength(1);
 		});
-
-		it("keeps forcing the first step's tool and adds the pictures to the next", async () => {
-			const queue = createStepImageQueue();
-			const fetch = toolThenAnswer();
-
-			await run({
-				provider: seeingProvider,
-				messages: [buildCurrentUserMessage(question, [])],
-				tools: { photos: createPhotosTool(queue) },
-				firstStepToolChoice: { type: "tool", toolName: "photos" },
-				stepImages: queue,
-				fetch,
-			});
-
-			const first = parseRequestBody(fetch, 0) as Body;
-			expect(first.tool_choice).toEqual({
-				type: "function",
-				function: { name: "photos" },
-			});
-			const second = parseRequestBody(fetch, 1) as Body;
-			expect(second.tool_choice).not.toEqual({
-				type: "function",
-				function: { name: "photos" },
-			});
-			expect(JSON.stringify(second.messages.at(-1))).toContain("image_url");
-		});
-
-		it("applies both steps when they land on the same one: the forced tool and the pictures", async () => {
-			const queue = createStepImageQueue();
-			// Pictures already waiting when the run starts, so the first step has both
-			// a tool to force and pictures to add.
-			queue.push({ label: LABEL, images: thumbnails });
-			const fetch = vi
-				.fn<typeof globalThis.fetch>()
-				.mockResolvedValueOnce(answerResponse());
-
-			await run({
-				provider: seeingProvider,
-				messages: [buildCurrentUserMessage(question, [])],
-				tools: { photos: createPhotosTool(queue) },
-				firstStepToolChoice: { type: "tool", toolName: "photos" },
-				stepImages: queue,
-				fetch,
-			});
-
-			const first = parseRequestBody(fetch, 0) as Body;
-			expect(first.tool_choice).toEqual({
-				type: "function",
-				function: { name: "photos" },
-			});
-			expect(JSON.stringify(first.messages.at(-1))).toContain("image_url");
-		});
 	});
 
 	// A failover starts the attempt over, and the step is built for the model it
@@ -5998,36 +5824,38 @@ describe("Normal Chat Model Run thumbnails a tool asked the model to see", () =>
 				fetch.mockResolvedValueOnce(response);
 			}
 
-			await runPlainNormalChatModelRun({
-				provider: seeingProvider,
-				modelId: "model1",
-				runtimeConfig: failoverConfig("model2"),
-				messages: [buildCurrentUserMessage(question, [])],
-				tools: { photos: createPhotosTool(queue) },
-				stepImages: queue,
-				fetch,
-				maxRetries: 0,
-			});
+			await runPlainNormalChatModelRun(
+				onCompletionEngine({
+					provider: seeingProvider,
+					modelId: "model1",
+					runtimeConfig: failoverConfig("model2"),
+					messages: [buildCurrentUserMessage(question, [])],
+					tools: { photos: createPhotosTool(queue) },
+					stepImages: queue,
+					fetch,
+					maxRetries: 0,
+				}),
+			);
 			return { fetch, queue };
 		}
 
 		it("gives the fallback that cannot see the label and the note, though the primary was handed the pictures", async () => {
-			const { fetch } = await failOverAfterTheToolRan(() => [
-				plainToolCall(),
-				plainAnswer(),
-			]);
+			// The engine never runs a tool a second time: its fallback closes the reply
+			// from what the primary's run already read, pictures included.
+			const { fetch } = await failOverAfterTheToolRan(() => [plainAnswer()]);
 
-			expect(fetch).toHaveBeenCalledTimes(4);
+			expect(fetch).toHaveBeenCalledTimes(3);
 			// The primary's second step carried the pictures ...
 			expect(JSON.stringify(parseRequestBody(fetch, 1))).toContain("image_url");
 			expect(fetch.mock.calls[2]?.[0]).toBe(
 				"https://model-two.example/v1/chat/completions",
 			);
 			// ... the fallback's, which cannot see, did not.
-			const fallbackSecond = parseRequestBody(fetch, 3) as Body;
+			const fallbackSecond = parseRequestBody(fetch, 2) as Body;
 			expect(JSON.stringify(fallbackSecond)).not.toContain("image_url");
 			expect(JSON.stringify(fallbackSecond)).not.toContain("QUFBQQ==");
-			expect(fallbackSecond.messages.at(-1)).toEqual({
+			// The engine's closing request ends with its own instruction.
+			expect(fallbackSecond.messages.at(-2)).toEqual({
 				role: "user",
 				content: [
 					{ type: "text", text: LABEL },
@@ -6053,9 +5881,9 @@ describe("Normal Chat Model Run thumbnails a tool asked the model to see", () =>
 
 		async function run(args: StreamRunArgs) {
 			if (path === "plain") {
-				await runPlainNormalChatModelRun(args);
+				await runPlainNormalChatModelRun(onCompletionEngine(args));
 			} else {
-				await collectStreamingEvents(args);
+				await collectStreamingEvents(onCompletionEngine(args));
 			}
 		}
 
@@ -6227,28 +6055,30 @@ describe("Normal Chat Model Run thumbnails a tool asked the model to see", () =>
 				// The local primary asks for the photos, and its next request fails ...
 				.mockResolvedValueOnce(plainToolCall())
 				.mockRejectedValueOnce(timeout)
-				// ... the cloud model asks for them too, and then answers.
-				.mockResolvedValueOnce(plainToolCall())
+				// ... and the cloud model takes over: the engine never runs a tool a
+				// second time, so it only answers.
 				.mockResolvedValueOnce(plainAnswer());
 
-			await runPlainNormalChatModelRun({
-				provider: localPrimary,
-				modelId: "model1",
-				runtimeConfig: failoverConfig("provider:provider-1:model-b"),
-				messages: [buildCurrentUserMessage(question, [])],
-				tools: { photos: createPhotosTool(queue, { localOnly: true }) },
-				stepImages: queue,
-				fetch,
-				maxRetries: 0,
-			});
+			await runPlainNormalChatModelRun(
+				onCompletionEngine({
+					provider: localPrimary,
+					modelId: "model1",
+					runtimeConfig: failoverConfig("provider:provider-1:model-b"),
+					messages: [buildCurrentUserMessage(question, [])],
+					tools: { photos: createPhotosTool(queue, { localOnly: true }) },
+					stepImages: queue,
+					fetch,
+					maxRetries: 0,
+				}),
+			);
 			return fetch;
 		}
 
 		it("sends the cloud model no picture, no bytes and no file name", async () => {
 			const fetch = await failOverToTheCloud();
 
-			expect(fetch).toHaveBeenCalledTimes(4);
-			const cloudRequests = [2, 3].map((call) => {
+			expect(fetch).toHaveBeenCalledTimes(3);
+			const cloudRequests = [2].map((call) => {
 				expect(fetch.mock.calls[call]?.[0]).toBe(
 					"https://cloud.example/v1/chat/completions",
 				);
@@ -6262,8 +6092,8 @@ describe("Normal Chat Model Run thumbnails a tool asked the model to see", () =>
 				expect(wire).not.toContain("beach.jpg");
 				expect(wire).not.toContain("dunes.jpg");
 			}
-			const cloudSecond = parseRequestBody(fetch, 3) as Body;
-			expect(cloudSecond.messages.at(-1)).toEqual({
+			const cloudSecond = parseRequestBody(fetch, 2) as Body;
+			expect(cloudSecond.messages.at(-2)).toEqual({
 				role: "user",
 				content: [
 					{ type: "text", text: LABEL_WITHOUT_NAMES },
@@ -6311,16 +6141,18 @@ describe("Normal Chat Model Run thumbnails a tool asked the model to see", () =>
 					.mockResolvedValueOnce(streamedToolCall())
 					.mockResolvedValueOnce(streamedAnswer());
 
-				await collectStreamingEvents({
-					provider: localPrimary,
-					modelId: "model1",
-					runtimeConfig: failoverConfig("provider:provider-1:model-b"),
-					messages: [buildCurrentUserMessage(question, [])],
-					tools: { photos: createPhotosTool(queue, { localOnly: true }) },
-					stepImages: queue,
-					fetch,
-					maxRetries: 0,
-				});
+				await collectStreamingEvents(
+					onCompletionEngine({
+						provider: localPrimary,
+						modelId: "model1",
+						runtimeConfig: failoverConfig("provider:provider-1:model-b"),
+						messages: [buildCurrentUserMessage(question, [])],
+						tools: { photos: createPhotosTool(queue, { localOnly: true }) },
+						stepImages: queue,
+						fetch,
+						maxRetries: 0,
+					}),
+				);
 				return fetch;
 			}
 
@@ -6427,21 +6259,6 @@ describe("Normal Chat Model Run asking the user", () => {
 						id: "call-ask",
 						name: "ask_user",
 						arguments: JSON.stringify(askInput),
-					},
-				],
-			},
-			{ finishReason: "tool_calls", usage },
-		]);
-	}
-
-	function researchStep() {
-		return createStreamResponse([
-			{
-				toolCalls: [
-					{
-						id: "call-research",
-						name: "research_web",
-						arguments: JSON.stringify({ query: "Saturday plans" }),
 					},
 				],
 			},
@@ -6561,7 +6378,6 @@ describe("Normal Chat Model Run asking the user", () => {
 			.mockResolvedValueOnce(
 				answeringStep("Then I will plan a slow Saturday."),
 			);
-		const onStepMessages = vi.fn();
 
 		const events = await collectStreamingEvents({
 			provider,
@@ -6578,7 +6394,7 @@ describe("Normal Chat Model Run asking the user", () => {
 					},
 				}).tool,
 			},
-			onStepMessages,
+
 			fetch,
 			maxRetries: 0,
 		});
@@ -6601,9 +6417,6 @@ describe("Normal Chat Model Run asking the user", () => {
 		).find((message) => message.role === "tool");
 		expect(toolMessage?.tool_call_id).toBe("call-bad-ask");
 		expect(String(toolMessage?.content)).toMatch(/invalid/i);
-		// What was captured holds no pause marker, so nothing would be paused.
-		const captured = onStepMessages.mock.calls.at(-1)?.[0] as ChatRunMessage[];
-		expect(JSON.stringify(captured)).not.toContain("waiting_for_user");
 	});
 
 	// Owner, 2026-11-05, after the real-model measurement: one refusal names every problem of a
@@ -6715,42 +6528,50 @@ describe("Normal Chat Model Run asking the user", () => {
 		});
 	});
 
-	it("hands onStepMessages the attempt's cumulative response messages, the ask's result in full", async () => {
-		const onStepMessages = vi.fn();
+	// A pause is carried on from what the engine captured of the segment (the
+	// prepared turn reads each step's response off the snapshot).
+	it("captures a paused reply's messages step by step, the ask's result in full", async () => {
 		const fetch = vi
 			.fn<typeof globalThis.fetch>()
-			.mockResolvedValueOnce(researchStep())
+			.mockResolvedValueOnce(
+				createStreamResponse([
+					{
+						toolCalls: [
+							{
+								id: "call-research",
+								name: "research_web",
+								arguments: JSON.stringify({ query: "Saturday plans" }),
+							},
+						],
+					},
+					{ finishReason: "tool_calls", usage },
+				]),
+			)
 			.mockResolvedValueOnce(
 				askingStep("The biggest fork is the shape of the day itself."),
 			);
 
-		// The turn reads the capture when `finish` arrives, so both steps' messages
-		// must be handed over by then.
-		const handedOverAtFinish: number[] = [];
-		for await (const event of runStreamingNormalChatModelRun({
-			provider,
-			messages: [userTextMessage("Plan my Saturday")],
-			tools: {
-				research_web: createResearchWebTool(async () => ({
-					answerBrief: "Brief",
-				})),
-				ask_user: createAskUserTool(),
-			},
-			onStepMessages,
-			fetch,
-			maxRetries: 0,
-		})) {
-			if (event.type === "finish") {
-				handedOverAtFinish.push(onStepMessages.mock.calls.length);
-			}
+		const run = prepareNormalChatCompletionRun(
+			onCompletionEngine({
+				provider,
+				messages: [userTextMessage("Plan my Saturday")],
+				tools: {
+					research_web: createResearchWebTool(async () => ({
+						answerBrief: "Brief",
+					})),
+					ask_user: createAskUserTool(),
+				},
+				fetch,
+				maxRetries: 0,
+			}) as Parameters<typeof prepareNormalChatCompletionRun>[0],
+		);
+		for await (const _event of run.stream()) {
+			// Drain to the pause.
 		}
 
-		expect(handedOverAtFinish).toEqual([2]);
-		expect(onStepMessages).toHaveBeenCalledTimes(2);
-		// After the first step: the research call and its result.
-		expect(onStepMessages.mock.calls[0]?.[0]).toHaveLength(2);
-		// After the last: all the attempt said and read, the ask's result whole.
-		expect(onStepMessages.mock.calls[1]?.[0]).toEqual([
+		const captured = run.getSnapshot()?.steps.flatMap((step) => step.response);
+		expect(fetch).toHaveBeenCalledTimes(2);
+		expect(captured).toMatchObject([
 			{
 				role: "assistant",
 				content: [
@@ -6800,6 +6621,7 @@ describe("Normal Chat Model Run asking the user", () => {
 				],
 			},
 		]);
+		expect(captured).toHaveLength(4);
 	});
 
 	describe("a resume under the context guard and the tool-result ceiling", () => {
@@ -6953,13 +6775,10 @@ describe("Normal Chat Model Run asking the user", () => {
 			expect(wire.length).toBeLessThan(50_000);
 		});
 
-		it("pauses again on a resume with the ask's result captured whole, under the ceiling and the guard", async () => {
+		it("pauses again on a resume, under the tool-result ceiling and the guard", async () => {
 			// 6,000 files are well over the envelope's 32k-token ceiling. The ceiling
 			// cuts what the model is handed, the guard shrinks the next request to
-			// fit the window, and neither may touch what the run is captured as: the
-			// cut result stays as the ceiling left it and the ask's result is the
-			// pause marker, whole, so the next resume can answer it.
-			const onStepMessages = vi.fn();
+			// fit the window, and the run still stops at the second ask.
 			const fetch = vi
 				.fn<typeof globalThis.fetch>()
 				.mockResolvedValueOnce(
@@ -7026,7 +6845,7 @@ describe("Normal Chat Model Run asking the user", () => {
 					}).tool,
 				},
 				maxOutputTokens: 512,
-				onStepMessages,
+
 				fetch,
 				maxRetries: 0,
 			});
@@ -7041,51 +6860,6 @@ describe("Normal Chat Model Run asking the user", () => {
 			expect(JSON.stringify(parseRequestBody(fetch, 1).messages)).toContain(
 				"[truncated to fit the context window]",
 			);
-
-			const captured = onStepMessages.mock.calls.at(
-				-1,
-			)?.[0] as ChatRunMessage[];
-			const toolResults = captured.flatMap((message) =>
-				message.role === "tool"
-					? message.content.filter(
-							(part): part is ToolResultPart => part.type === "tool-result",
-						)
-					: [],
-			);
-			// The listing is as the envelope's ceiling left it: a result with its
-			// list cut short and the notice, never the guard's digest text.
-			const listing = toolResults.find(
-				(part) => part.toolCallId === "call-read-again",
-			);
-			if (!listing) throw new Error("expected the read-again tool result");
-			expect(listing?.output.type).toBe("json");
-			const listed = (listing.output as { value: unknown }).value as ReturnType<
-				typeof fileListing
-			> & {
-				truncated?: boolean;
-				omitted?: Record<string, number>;
-			};
-			expect(listed.truncated).toBe(true);
-			expect(listed.omitted?.results).toBeGreaterThan(0);
-			expect(listed.results.length).toBeGreaterThan(0);
-			expect(estimateTokenCount(stableStringify(listed))).toBeLessThanOrEqual(
-				TOOL_RESULT_MAX_TOKENS,
-			);
-			// The ask's result is the pause marker, whole.
-			expect(
-				toolResults.find((part) => part.toolCallId === "call-ask"),
-			).toEqual({
-				type: "tool-result",
-				toolCallId: "call-ask",
-				toolName: "ask_user",
-				output: {
-					type: "json",
-					value: {
-						status: "waiting_for_user",
-						note: "Asked. The reply pauses here until the user chooses.",
-					},
-				},
-			});
 		});
 	});
 
@@ -7145,78 +6919,122 @@ describe("Normal Chat Model Run asking the user", () => {
 			});
 		}
 
-		function expectEachAttemptGated(
-			gate: ReturnType<typeof createGate>,
-			fetch: FetchMock,
-		) {
-			// Once per attempt, with the provider that attempt runs on ...
-			expect(gate).toHaveBeenCalledTimes(2);
-			expect(gate.mock.calls[0]?.[1]).toBe(primary);
-			expect(gate.mock.calls[1]?.[1]).toMatchObject({
-				id: "model2",
-				modelName: "model-two",
-			});
-			// ... each time from the original messages, never the last gate's output ...
-			expect(gate.mock.calls[0]?.[0]).toEqual([userTextMessage("Hello")]);
-			expect(gate.mock.calls[1]?.[0]).toEqual([userTextMessage("Hello")]);
-			// ... and each request carries what its own attempt's gate returned.
-			const wires = [0, 1].map((call) =>
-				JSON.stringify(parseRequestBody(fetch, call)),
-			);
-			expect(wires[0]).toContain("gated for model1");
-			expect(wires[0]).not.toContain("gated for model2");
-			expect(wires[1]).toContain("gated for model2");
-			expect(wires[1]).not.toContain("gated for model1");
+		it.each([
+			["a streaming run", "streaming"],
+			["a plain run", "plain"],
+		] as const)(
+			"gates every request the completion engine makes, with that attempt's provider (%s)",
+			async (_label, path) => {
+				const fetch = vi
+					.fn<typeof globalThis.fetch>()
+					.mockRejectedValueOnce(timeoutError())
+					.mockResolvedValueOnce(
+						path === "streaming"
+							? answeringStep("Model 2 answer")
+							: createMockChatCompletionResponse({
+									message: { role: "assistant", content: "Model 2 answer" },
+								}),
+					);
+				const gate = createGate();
+				const args = onCompletionEngine({
+					provider: primary,
+					modelId: "model1",
+					runtimeConfig: failoverConfig(),
+					messages: [userTextMessage("Hello")],
+					gateMessagesForAttempt: gate,
+					fetch,
+					maxRetries: 0,
+				});
+
+				if (path === "streaming") {
+					expect(await collectStreamingEvents(args)).toContainEqual({
+						type: "text_delta",
+						text: "Model 2 answer",
+					});
+				} else {
+					expect((await runPlainNormalChatModelRun(args)).text).toBe(
+						"Model 2 answer",
+					);
+				}
+
+				// The engine gates each time it projects a request, so more than once
+				// an attempt: always from the original messages, never a gate's own
+				// output, for the primary first and then only for the fallback.
+				const providers = gate.mock.calls.map((call) => call[1].id);
+				const firstFallback = providers.indexOf("model2");
+				expect(firstFallback).toBeGreaterThan(0);
+				expect(providers).toEqual(
+					providers.map((_, index) =>
+						index < firstFallback ? "model1" : "model2",
+					),
+				);
+				for (const [messages] of gate.mock.calls)
+					expect(messages).toEqual([userTextMessage("Hello")]);
+				expect(fetch).toHaveBeenCalledTimes(2);
+				const wires = [0, 1].map((call) =>
+					JSON.stringify(parseRequestBody(fetch, call)),
+				);
+				expect(wires[0]).toContain("gated for model1");
+				expect(wires[0]).not.toContain("gated for model2");
+				expect(wires[1]).toContain("gated for model2");
+				expect(wires[1]).not.toContain("gated for model1");
+			},
+		);
+	});
+});
+
+// The turn's gate decides what may leave the person's machine, and the queued
+// pictures are held back per attempt. Only the completion engine does either,
+// so a run without it must refuse them rather than drop them without a word.
+describe("Normal Chat Model Run options only the completion engine applies", () => {
+	const provider = {
+		id: "provider-1",
+		name: "local",
+		displayName: "Local",
+		baseUrl: "https://vllm.example/v1",
+		modelName: "flash-next",
+		apiKey: "plain-secret",
+	};
+
+	describe.each([
+		[
+			"gateMessagesForAttempt",
+			() => ({
+				gateMessagesForAttempt: (messages: StreamRunArgs["messages"]) =>
+					messages,
+			}),
+		],
+		["stepImages", () => ({ stepImages: createStepImageQueue() })],
+	] as const)("%s without a completionPolicy", (_option, option) => {
+		function args(fetch: typeof globalThis.fetch): StreamRunArgs {
+			return {
+				provider,
+				messages: [{ role: "user", content: "Hello" }],
+				fetch,
+				maxRetries: 0,
+				...option(),
+			};
 		}
 
-		it("rebuilds each attempt's messages through gateMessagesForAttempt, with that attempt's provider", async () => {
-			// The primary fails before any output, so the stream may fail over.
-			const fetch = vi
-				.fn<typeof globalThis.fetch>()
-				.mockRejectedValueOnce(timeoutError())
-				.mockResolvedValueOnce(answeringStep("Model 2 answer"));
-			const gate = createGate();
+		it("is refused by the plain run before any request", async () => {
+			const fetch = vi.fn<typeof globalThis.fetch>();
 
-			const events = await collectStreamingEvents({
-				provider: primary,
-				modelId: "model1",
-				runtimeConfig: failoverConfig(),
-				messages: [userTextMessage("Hello")],
-				gateMessagesForAttempt: gate,
-				fetch,
-				maxRetries: 0,
-			});
-
-			expect(events).toContainEqual({
-				type: "text_delta",
-				text: "Model 2 answer",
-			});
-			expectEachAttemptGated(gate, fetch);
+			await expect(runPlainNormalChatModelRun(args(fetch))).rejects.toThrow(
+				"need a completionPolicy",
+			);
+			expect(fetch).not.toHaveBeenCalled();
 		});
 
-		it("passes the plain run's attempts through the gate too", async () => {
-			const fetch = vi
-				.fn<typeof globalThis.fetch>()
-				.mockRejectedValueOnce(timeoutError())
-				.mockResolvedValueOnce(
-					createMockChatCompletionResponse({
-						message: { role: "assistant", content: "Model 2 answer" },
-					}),
-				);
-			const gate = createGate();
+		it("is refused by the streaming run at the call, before anything reads the stream", async () => {
+			const fetch = vi.fn<typeof globalThis.fetch>();
 
-			const result = await runPlainNormalChatModelRun({
-				provider: primary,
-				modelId: "model1",
-				runtimeConfig: failoverConfig(),
-				messages: [userTextMessage("Hello")],
-				gateMessagesForAttempt: gate,
-				fetch,
-				maxRetries: 0,
-			});
-
-			expect(result.text).toBe("Model 2 answer");
-			expectEachAttemptGated(gate, fetch);
+			expect(() => runStreamingNormalChatModelRun(args(fetch))).toThrow(
+				"need a completionPolicy",
+			);
+			await expect(collectStreamingEvents(args(fetch))).rejects.toThrow(
+				"need a completionPolicy",
+			);
+			expect(fetch).not.toHaveBeenCalled();
 		});
 	});
 });

@@ -143,6 +143,7 @@ const NATIVE_ERRORS = [
 	"memory_predecessor_invalid",
 	"memory_predecessor_missing",
 	"memory_rejected_cleanup_pending",
+	"memory_relearned_fact_unasked",
 	"memory_source_control_changed",
 	"memory_source_edit_protected_fact",
 	"memory_source_missing",

@@ -23,6 +23,7 @@ import type {
 	MemoryHealthReport,
 	MemoryProblem,
 	MemoryProblemKind,
+	MemoryWaitCause,
 } from "$lib/memory-health-types";
 import { MEMORY_ACCOUNT_STATES } from "$lib/memory-health-types";
 import { getConfig } from "$lib/server/config-store";
@@ -43,6 +44,8 @@ import { peopleWithFailures, readRepairOutlook } from "./bank-retry-rules";
 import { deadDeliveries } from "./dead-deliveries";
 import { deletionsGoingOn, WAITS_FOR_MEMORY } from "./deletion-retry";
 import {
+	BANK_BUSY_WAITING,
+	BANK_REPAIR_WAITING,
 	countedDeliveryAttempt,
 	NATIVE_WAIT_CODES,
 	UNPUBLISHED_CHAT_FACTS,
@@ -84,6 +87,13 @@ const REPAIR_KIND = "bank_repair";
 /** What `retry_state_json` says that repair already did with a job (`RepairTries`). Missing: nothing. */
 const REPAIR_TRY_FIELD = "repair.tried";
 const REPAIR_OUTAGES_FIELD = "repair.outages";
+/** All of them: a person's Retry sets them back to nothing. */
+const REPAIR_FIELDS = [
+	REPAIR_TRY_FIELD,
+	REPAIR_OUTAGES_FIELD,
+	"repair.proven",
+	"repair.tests",
+];
 
 /** How many problems an account's detail lists. */
 const PROBLEMS_SHOWN = 200;
@@ -129,6 +139,11 @@ export interface MemoryJobFacts {
 	/** A deletion asked for over `idleMs` ago, queued, running, or tried again by itself. */
 	lateDeletion: boolean;
 	/**
+	 * First tried over `idleMs` ago, not over, and nothing self-repair is at: a
+	 * person's Retry put it back. One that repair had set aside held nobody up.
+	 */
+	unfinished: boolean;
+	/**
 	 * An edited message's old wording, to be cleaned up only if the new one has
 	 * not done it by then. Any other queued job with a late time is waiting.
 	 */
@@ -146,6 +161,8 @@ export interface MemoryJobGroup extends MemoryJobFacts {
 	endedAt: number;
 	/** When the current attempt of the first running one began. */
 	runningAt: number | null;
+	/** When the first of them was first tried, however often it was put back since. */
+	startedAt: number | null;
 }
 
 export interface MemoryAccountFacts {
@@ -240,10 +257,10 @@ function readRepairs(tx: Tx, userId: string | null): RepairReading {
 		} catch {
 			continue;
 		}
-		const goesOn = new Set(outlook.goesOn);
+		const goesOn = new Set([...outlook.goesOn, ...reading.goesOn]);
 		reading.retry.push(...outlook.retry.map(({ jobId }) => jobId));
 		reading.repair.push(...outlook.repair.map(({ jobId }) => jobId));
-		reading.goesOn.push(...goesOn);
+		reading.goesOn.push(...outlook.goesOn);
 		if (outlook.hindsightSince !== null) away(person, outlook.hindsightSince);
 		for (const { why, jobId } of outlook.blockers) {
 			if (why === "bank_closed") reading.closed.add(person);
@@ -304,6 +321,20 @@ function openJobs(
 				AND NOT (repaired.native_submitted = 1 AND repaired.state IN ('pending', 'staged'))`)} AS moot,
 			${flag(sql`(j.status IN ('queued', 'running') OR ${named(repairs.goesOn)}) AND j.created_at < ${late}
 				AND (j.kind IN ('cleanup', 'source_cleanup') OR action.kind = 'remove')`)} AS lateDeletion,
+			${flag(
+				// CASE: SQLite would look for the repair of every job otherwise.
+				sql`CASE WHEN j.status IN ('queued', 'running') AND j.started_at < ${late} THEN
+				NOT (${sql.join(
+					REPAIR_FIELDS.map((field) =>
+						flag(sql`(${json(sql`j.retry_state_json`, field)}) NOT IN (0, '')`),
+					),
+					sql` OR `,
+				)})
+				AND NOT EXISTS (SELECT 1 FROM memory_delivery_jobs repair
+					WHERE repair.user_id = j.user_id AND repair.kind = ${REPAIR_KIND}
+						AND repair.status = 'succeeded' AND repair.cleanup_settled = 1
+						AND ${repairedChat(sql`repair`)} = j.source_id) END`,
+			)} AS unfinished,
 			${flag(sql`j.kind = 'source_cleanup' AND j.status = 'queued' AND j.run_after > ${soon}`)} AS reserved,
 			j.created_at AS createdAt,
 			max(j.updated_at, coalesce(j.run_after, 0)) AS dueAt,
@@ -329,7 +360,7 @@ function openJobs(
 
 /** The columns of `openJobs` that are facts: what equal jobs are grouped by. */
 const FACT_COLUMNS = sql.raw(
-	"owner, bankId, kind, status, code, actionKind, cleanupPending, sourceState, sent, current, setAside, repairTried, retryNow, repairNow, clearNow, blocks, goesOn, longOutage, moot, lateDeletion, reserved",
+	"owner, bankId, kind, status, code, actionKind, cleanupPending, sourceState, sent, current, setAside, repairTried, retryNow, repairNow, clearNow, blocks, goesOn, longOutage, moot, lateDeletion, unfinished, reserved",
 );
 
 type Flags =
@@ -346,6 +377,7 @@ type Flags =
 	| "longOutage"
 	| "moot"
 	| "lateDeletion"
+	| "unfinished"
 	| "reserved";
 /** A row as SQLite gives it: flags are 0 or 1, times are seconds. */
 type FactRow = Omit<MemoryJobFacts, Flags> &
@@ -372,6 +404,7 @@ function factsOf(row: FactRow): MemoryJobFacts {
 		longOutage: row.longOutage === 1,
 		moot: row.moot === 1,
 		lateDeletion: row.lateDeletion === 1,
+		unfinished: row.unfinished === 1,
 		reserved: row.reserved === 1,
 	};
 }
@@ -391,11 +424,13 @@ function readJobGroups(
 		dueAt: number;
 		endedAt: number;
 		runningAt: number | null;
+		startedAt: number | null;
 	};
 	const groups = new Map<string | null, MemoryJobGroup[]>();
 	for (const row of reader.all<Row>(sql`
 		SELECT ${FACT_COLUMNS}, count(*) AS count, min(createdAt) AS createdAt,
-			min(dueAt) AS dueAt, min(endedAt) AS endedAt, min(runningAt) AS runningAt
+			min(dueAt) AS dueAt, min(endedAt) AS endedAt, min(runningAt) AS runningAt,
+			min(startedAt) AS startedAt
 		FROM (${openJobs(now, userId, repairs)}) GROUP BY ${FACT_COLUMNS}`)) {
 		const of = groups.get(row.owner) ?? [];
 		of.push({
@@ -405,6 +440,7 @@ function readJobGroups(
 			dueAt: row.dueAt * 1000,
 			endedAt: row.endedAt * 1000,
 			runningAt: row.runningAt === null ? null : row.runningAt * 1000,
+			startedAt: row.startedAt === null ? null : row.startedAt * 1000,
 		});
 		groups.set(row.owner, of);
 	}
@@ -701,6 +737,8 @@ export interface MemoryAccountSituation {
 	draining: boolean;
 	/** When an attempt of any of the account's jobs last began or ended. */
 	movedAt: number | null;
+	/** When something of the account was last learned, changed or cleaned up. */
+	doneAt: number | null;
 	/** When repair set aside the chat that made it stop, while that still shows. */
 	setAsidesAt: number | null;
 	/** A repair found more than it may touch and closed one of the banks. */
@@ -722,7 +760,7 @@ const total = (jobs: readonly MemoryJobGroup[]) =>
 /** The earliest of one time over some jobs, as a finding; none, nothing found. */
 function first(
 	jobs: readonly MemoryJobGroup[],
-	time: "createdAt" | "dueAt" | "endedAt" | "runningAt",
+	time: "createdAt" | "dueAt" | "endedAt" | "runningAt" | "startedAt",
 	reason?: MemoryAccountReason,
 ): Finding | null {
 	if (!jobs.length) return null;
@@ -806,6 +844,28 @@ function lateDeletion({
 		account.erasingSince !== null &&
 		account.erasingSince < patience
 		? { since: account.erasingSince, reason: "deletion_waiting" }
+		: null;
+}
+
+/**
+ * Work that was tried hours ago, put back, and nothing of the account is done
+ * since: neither a Retry nor an attempt that begins or ends is progress.
+ */
+function neverDone({
+	account,
+	jobs,
+	doneAt,
+	now,
+}: MemoryAccountSituation): Finding | null {
+	const behind = behindBlock(jobs);
+	const begun = first(
+		jobs.filter((job) => job.unfinished && !behind(job)),
+		"startedAt",
+	);
+	if (begun?.since == null) return null;
+	const since = Math.max(begun.since, doneAt ?? 0, account.openSince);
+	return now - since > MEMORY_HEALTH_LIMITS.idleMs
+		? { since, reason: "waiting_too_long" }
 		: null;
 }
 
@@ -906,11 +966,10 @@ const STATE_RULES: Readonly<
 			if (!workerOn || draining) return null;
 			const late = lateDeletion(situation);
 			if (late) return late;
-			if (
-				account.pausedAt !== null ||
-				jobs.some((job) => job.runningAt !== null)
-			)
-				return null;
+			if (account.pausedAt !== null) return null;
+			const undone = neverDone(situation);
+			if (undone) return undone;
+			if (jobs.some((job) => job.runningAt !== null)) return null;
 			// What waits behind a block does not wait for the worker: then the block
 			// is what there is to say.
 			const behind = behindBlock(jobs);
@@ -1054,21 +1113,25 @@ export function memoryAccountState(situation: MemoryAccountSituation): {
 interface Movement {
 	learnedAt: number | null;
 	movedAt: number | null;
+	doneAt: number | null;
 }
 
 /**
- * When each person last learned and last had anything run: an erased bank's
- * cleanup, which belongs to their tenant, is theirs too.
+ * When each person last learned, last had anything run and last had anything
+ * done: an erased bank's cleanup, which belongs to their tenant, is theirs too.
  */
 function readMovement(userId: string | null): Map<string, Movement> {
 	const rows = db.all<{
 		owner: string;
 		learnedAt: number | null;
 		movedAt: number | null;
+		doneAt: number | null;
 	}>(sql`
 		SELECT coalesce(tenant.user_id, j.user_id) AS owner,
 			max(CASE WHEN j.kind = 'source' AND j.status = 'succeeded' THEN j.completed_at END) AS learnedAt,
-			max(CASE WHEN j.attempt_count > 0 AND j.status <> 'cancelled' THEN j.updated_at END) AS movedAt
+			max(CASE WHEN j.attempt_count > 0 AND j.status <> 'cancelled' THEN j.updated_at END) AS movedAt,
+			max(CASE WHEN j.status = 'succeeded' AND j.kind <> 'provision'
+				AND (j.kind <> ${REPAIR_KIND} OR j.cleanup_settled = 1) THEN j.completed_at END) AS doneAt
 		FROM memory_delivery_jobs j
 		LEFT JOIN memory_accounts tenant ON j.kind = 'cleanup' AND tenant.tenant_id = j.user_id
 		${userId === null ? sql`` : sql`WHERE ${ofPerson(userId)}`}
@@ -1079,6 +1142,7 @@ function readMovement(userId: string | null): Map<string, Movement> {
 			{
 				learnedAt: row.learnedAt === null ? null : row.learnedAt * 1000,
 				movedAt: row.movedAt === null ? null : row.movedAt * 1000,
+				doneAt: row.doneAt === null ? null : row.doneAt * 1000,
 			},
 		]),
 	);
@@ -1199,6 +1263,7 @@ function readHealth(userId: string | null): Read {
 			workerSince,
 			draining: worker.draining,
 			movedAt: moved?.movedAt ?? null,
+			doneAt: moved?.doneAt ?? null,
 			setAsidesAt: learns(account)
 				? (setAsides.get(account.userId) ?? null)
 				: null,
@@ -1343,6 +1408,83 @@ function problemStatus(
 		: null;
 }
 
+/** What a job that is not done waits for. */
+function waitsFor(
+	job: MemoryJob,
+	{ pausedAt }: MemoryAccountFacts,
+): MemoryWaitCause {
+	if (job.status === "running") return "running";
+	if (pausedAt !== null && !isDeletion(job)) return "resume";
+	if (job.code === null) return "turn";
+	if (job.code === BANK_REPAIR_WAITING) return "repair";
+	const { group } = describeMemoryCode(job.code);
+	if (job.code === BANK_BUSY_WAITING || group === "blocked")
+		return "other_work";
+	return group === "too_slow"
+		? "hindsight"
+		: group === "unreachable"
+			? "answer"
+			: "next_try";
+}
+
+/**
+ * The oldest work not done, for an account that needs a look though nothing of
+ * it failed: a deletion, where that is what takes too long.
+ */
+function oldestUnfinished(
+	{ now, repairs }: Read,
+	facts: MemoryAccountFacts,
+	{ reason }: MemoryAccountHealth,
+): MemoryProblem[] {
+	const jobs = countedJobs(
+		facts,
+		readJobRows(
+			db,
+			now,
+			facts.userId,
+			repairs,
+			sql`WHERE status IN ('queued', 'running')`,
+		),
+	);
+	const job =
+		(reason === "deletion_waiting"
+			? jobs.find(({ lateDeletion }) => lateDeletion)
+			: undefined) ?? jobs[0];
+	return job
+		? [
+				{
+					...problemOf(job, "unfinished", now),
+					waitsFor: waitsFor(job, facts),
+				},
+			]
+		: [];
+}
+
+function problemOf(
+	job: MemoryJob,
+	status: MemoryProblem["status"],
+	now: number,
+): MemoryProblem {
+	const since = {
+		failed: job.endedAt,
+		set_aside: job.endedAt,
+		retrying: job.startedAt ?? job.createdAt,
+		running_too_long: job.runningAt,
+		unfinished: job.createdAt,
+	}[status];
+	return {
+		jobId: job.id,
+		kind: problemKind(job),
+		status,
+		...describeMemoryCode(job.code),
+		attempts: job.attempts,
+		since: iso(since),
+		retryable: job.retryNow,
+		nextTryAt:
+			job.runAfter !== null && job.runAfter > now ? iso(job.runAfter) : null,
+	};
+}
+
 /** One account and its problems one by one, or null when there is no such account. */
 export function readMemoryAccountHealth(
 	userId: string,
@@ -1363,33 +1505,20 @@ export function readMemoryAccountHealth(
 			sql`WHERE NOT (status = 'queued' AND code IS NULL AND attemptCount = 0)`,
 		),
 	);
-	const problems = (read.moving.has(userId) ? rows : left(rows))
+	const found = (read.moving.has(userId) ? rows : left(rows))
 		.flatMap((job): MemoryProblem[] => {
 			const status = problemStatus(job, read.now);
-			if (!status) return [];
-			return [
-				{
-					jobId: job.id,
-					kind: problemKind(job),
-					status,
-					...describeMemoryCode(job.code),
-					attempts: job.attempts,
-					since: iso(
-						status === "running_too_long"
-							? job.runningAt
-							: status === "retrying"
-								? (job.startedAt ?? job.createdAt)
-								: job.endedAt,
-					),
-					retryable: job.retryNow,
-					nextTryAt:
-						job.runAfter !== null && job.runAfter > read.now
-							? iso(job.runAfter)
-							: null,
-				},
-			];
+			return status ? [problemOf(job, status, read.now)] : [];
 		})
 		.sort((a, b) => (a.since ?? "").localeCompare(b.since ?? ""));
+	// One that is only tried again, and no longer says what stopped it, names no cause.
+	const named = found.some(
+		({ status, code }) => status !== "retrying" || code !== null,
+	);
+	const problems =
+		account.needsAttention && !named
+			? oldestUnfinished(read, facts, account)
+			: found;
 	return {
 		account,
 		problems: problems.slice(0, PROBLEMS_SHOWN),

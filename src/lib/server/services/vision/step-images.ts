@@ -1,4 +1,4 @@
-import type { PrepareStepFunction, ToolSet } from "ai";
+import type { ModelMessage } from "ai";
 import {
 	buildStepImagesMessage,
 	STRIPPED_IMAGE_NOTE,
@@ -29,7 +29,7 @@ export type StepImageEntry = {
 	 * the person keeps connector data local (local summarising on). The tool
 	 * decided that for the model the turn started on; an attempt can be on another
 	 * host (a failover to a cloud model that is ticked as seeing), and that attempt
-	 * is sent neither the pictures nor the names (see `buildVisionPrepareStep`).
+	 * is sent neither the pictures nor the names (see `projectStepImageEntries`).
 	 */
 	localOnly?: true;
 	/** The label with no file name in it: what an attempt that may not have the names is told. */
@@ -101,12 +101,12 @@ function textMessage(...texts: string[]) {
 }
 
 /**
- * The `prepareStep` that hands the queued pictures to the model: one user
- * message per drained entry, appended after everything the step would send (so
- * after the tool result the pictures belong to), holding the label and then each
- * picture. The model run builds one for each attempt, from that attempt's own
- * provider, because the primary model may see and the fallback it fails over to
- * not, and the primary may run on the person's box and the fallback elsewhere:
+ * The messages that hand queued pictures to the model: one user message per
+ * entry, holding the label and then each picture. The completion engine places
+ * them after the tool result the pictures belong to, and builds them again for
+ * each attempt from that attempt's own provider, because the primary model may
+ * see and the fallback it fails over to not, and the primary may run on the
+ * person's box and the fallback elsewhere:
  *
  * - an attempt on a model that cannot see gets the label and `STRIPPED_IMAGE_NOTE`
  *   in place of the pictures, and their bytes never leave;
@@ -114,41 +114,22 @@ function textMessage(...texts: string[]) {
  *   on the box (`providerIsLocal` not true, so also when it is not said), sent
  *   a label with no file name in it and `STRIPPED_IMAGE_NOTE`, whatever the
  *   model can see: neither the pictures nor the names leave the box.
- *
- * An entry is handed over once. In `ai` 6.0.193 the `messages` a step function
- * returns are that step's alone (each step is built again from the original
- * messages and the responses so far), so the pictures ride in the one step after
- * the call that asked for them, and the model's own words carry what it saw into
- * the steps after. An SDK that keeps a returned list for later steps would keep
- * them longer and nothing here would double them: the entry is gone from the
- * queue. Nothing is returned when the queue is empty, so a step without pictures
- * is left exactly as the SDK built it (and the other step functions keep their
- * say).
  */
-export function buildVisionPrepareStep(params: {
-	queue: StepImageQueue;
+export function projectStepImageEntries(params: {
+	entries: StepImageEntry[];
 	providerCanSee: boolean;
 	providerIsLocal?: boolean;
-}): PrepareStepFunction<ToolSet> {
-	const { queue, providerCanSee, providerIsLocal } = params;
-	return ({ messages }) => {
-		const entries = queue.drain();
-		if (entries.length === 0) return undefined;
-		return {
-			messages: [
-				...messages,
-				...entries.map((entry) => {
-					if (entry.localOnly === true && providerIsLocal !== true) {
-						return textMessage(
-							entry.labelWithoutNames ?? NAMELESS_FALLBACK_LABEL,
-							STRIPPED_IMAGE_NOTE,
-						);
-					}
-					return providerCanSee
-						? buildStepImagesMessage(entry.label, entry.images)
-						: textMessage(entry.label, STRIPPED_IMAGE_NOTE);
-				}),
-			],
-		};
-	};
+}): ModelMessage[] {
+	const { entries, providerCanSee, providerIsLocal } = params;
+	return entries.map((entry) => {
+		if (entry.localOnly === true && providerIsLocal !== true) {
+			return textMessage(
+				entry.labelWithoutNames ?? NAMELESS_FALLBACK_LABEL,
+				STRIPPED_IMAGE_NOTE,
+			);
+		}
+		return providerCanSee
+			? buildStepImagesMessage(entry.label, entry.images)
+			: textMessage(entry.label, STRIPPED_IMAGE_NOTE);
+	});
 }

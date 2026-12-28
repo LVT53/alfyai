@@ -30,8 +30,8 @@ import { normalizeVisibleAssistantText } from "./thinking-normalizer";
  * `messages` follows the person's message in the model input. It is what the run
  * was given after that message (`continuationGiven`: the page the server fetched
  * before the model ran and, on a later segment, the earlier segments and their
- * answers) and then what the run said and read (`responseMessages`, the SDK's
- * cumulative `response.messages`, tool results whole).
+ * answers) and then what the run said and read (`responseMessages`, each
+ * step's `response.messages` in order, tool results whole).
  *
  * `results` has one row for each tool result in `messages`, in the order the
  * results come, naming the tool it came from and carrying its digest, so a resume
@@ -122,6 +122,11 @@ function toolResultParts(messages: readonly ModelMessage[]): ToolResultPart[] {
 	);
 }
 
+/** `Array.isArray` does not narrow the read-only arrays of the SDK's JSON type. */
+function isJsonArray(value: object): value is readonly unknown[] {
+	return Array.isArray(value);
+}
+
 export function capturedMemoryLookup(
 	messages: readonly ModelMessage[],
 	scope: "persona" | "past",
@@ -133,7 +138,7 @@ export function capturedMemoryLookup(
 		return (
 			!!value &&
 			typeof value === "object" &&
-			!Array.isArray(value) &&
+			!isJsonArray(value) &&
 			value.success === true &&
 			(scope === "past"
 				? value.mode === "history" || value.mode === "project"

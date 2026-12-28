@@ -173,7 +173,7 @@ async function summarizeDirect(
 
 	const result = await generateText({
 		model,
-		system: SUMMARY_SYSTEM_PROMPT,
+		instructions: SUMMARY_SYSTEM_PROMPT,
 		messages: [
 			{
 				role: "user",
@@ -205,7 +205,7 @@ async function summarizeWithChunking(
 
 		const result = await generateText({
 			model,
-			system: SUMMARY_SYSTEM_PROMPT,
+			instructions: SUMMARY_SYSTEM_PROMPT,
 			messages: [
 				{
 					role: "user",
@@ -253,7 +253,7 @@ async function combineChunkSummaries(
 
 	const result = await generateText({
 		model,
-		system: COMBINE_SYSTEM_PROMPT,
+		instructions: COMBINE_SYSTEM_PROMPT,
 		messages: [
 			{
 				role: "user",

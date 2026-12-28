@@ -246,6 +246,14 @@ to the new release by hand, as before. Never run them beside the app's worker af
 effect at once, and only new jobs are held, so a running one finishes. Clear that override afterwards.
 It beats the environment's value and would outlast the next deploy. For one account, use Pause instead.
 
+**Rolling back to a release from before Memory Release 1** (one without Administration, Memory). That
+release knows no pauses: with the worker on it starts every account at once, paused ones too, and new
+accounts get no Hindsight Memory unless the environment says `HINDSIGHT_NEW_ACCOUNTS_ENABLED=true`. So
+switch "Hindsight background processing" off in Administration **before** the rollback; that release
+obeys the same override. A deploy that fails its health check rolls back by itself, so switch it off
+before a deploy too, for as long as the previous release is such a one. A self-repair still queued fails
+there without touching Hindsight and is planned again after going forward. Clear the override then.
+
 **Which copy of the script actually runs.** The deploy never checks out into the app-root working
 tree — it only does `git fetch` plus `git archive` — so the two environments pick up a change to the
 deploy scripts at different moments:

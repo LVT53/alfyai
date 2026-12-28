@@ -6,6 +6,7 @@ import {
 	requestContextSummarizer,
 } from "$lib/server/services/task-state/control-model";
 import { clipNullableText, normalizeWhitespace } from "$lib/server/utils/text";
+import { errorForLog } from "./error-cause";
 import { isCurrentMemoryResetGeneration } from "./memory-profile/reset-generation";
 
 const SUMMARY_MAX_CHARS = 700;
@@ -82,6 +83,7 @@ function buildDeterministicSummary(params: {
 }
 
 async function buildModelSummary(params: {
+	conversationId: string;
 	previousSummary?: string | null;
 	userMessage: string;
 	assistantResponse: string;
@@ -105,10 +107,10 @@ async function buildModelSummary(params: {
 		});
 		return summary ? compactText(summary) : null;
 	} catch (error) {
-		console.error(
-			"[CONVERSATION_SUMMARIES] Model summary refresh failed:",
-			error,
-		);
+		console.error("[CONVERSATION_SUMMARIES] Model summary refresh failed", {
+			conversationId: params.conversationId,
+			error: errorForLog(error),
+		});
 		return null;
 	}
 }
@@ -160,6 +162,7 @@ export async function refreshConversationSummary(
 		conversationId: params.conversationId,
 	});
 	const modelSummary = await buildModelSummary({
+		conversationId: params.conversationId,
 		previousSummary: previous?.summary ?? null,
 		userMessage,
 		assistantResponse,

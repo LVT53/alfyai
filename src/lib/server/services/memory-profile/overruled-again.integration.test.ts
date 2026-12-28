@@ -1,7 +1,11 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { bootEngine, type EngineHarness } from "../jobs/testing/harness";
-import { type SteadyAccount, steadyAccount } from "./testing/steady-account";
+import {
+	deleteMessage,
+	type SteadyAccount,
+	steadyAccount,
+} from "./testing/steady-account";
 
 /**
  * An older chat gives the kayak a value the person corrected on their Memory
@@ -379,6 +383,94 @@ describe("a judge that gives no clear answer", () => {
 		expect(shown(c)).not.toContain("olive");
 		expect(c.jobs()).toEqual([]);
 	});
+
+	/** The worker dies as it takes the waiting chat out of Hindsight. */
+	const dies = async (when: "before" | "after", then = async () => {}) => {
+		const c = await history();
+		await stops(c);
+		const judge = await away(c);
+		learnsAs(c, olive("Paddles something olive"));
+		const { memoryDeliveryJob } = await import("./delivery-job");
+		const native = c.f.fetcher.getMockImplementation();
+		const dead = { id: "", operation: "" };
+		const deleted: string[] = [];
+		const retained: string[] = [];
+		c.f.fetcher.mockImplementation(async (url, init) => {
+			const answer = async () => native?.(url, init) ?? new Response("{}");
+			if (init?.method === "POST" && String(url).endsWith("/memories"))
+				retained.push(JSON.parse(String(init.body)).operation_id);
+			if (init?.method !== "DELETE") return answer();
+			const id = String(url).split("/documents/")[1] ?? "";
+			deleted.push(id);
+			const row = rows(c).find((source) => source.id === id);
+			if (
+				dead.id ||
+				!judge.asked ||
+				row?.messageId !== "old" ||
+				!row.nativeSubmitted ||
+				row.state === "revoked"
+			)
+				return answer();
+			dead.id = id;
+			dead.operation = row.nativeOperationId ?? "";
+			const response = when === "after" ? await answer() : null;
+			// All it writes from here on is refused, as if it were gone.
+			const { recovered } = await h.engine.recover(memoryDeliveryJob, {
+				staleBefore: new Date(Date.now() + 60_000),
+			});
+			Object.assign(dead, {
+				recovered,
+				unheardOf: !retained.includes(dead.operation),
+				submitted: rows(c).find((source) => source.id === id)?.nativeSubmitted,
+			});
+			deleted.length = 0;
+			await then();
+			Object.assign(dead, { gone: true });
+			return response ?? new Response("{}", { status: 503 });
+		});
+		await c.change("remove", "vase");
+		await c.wait();
+		expect(dead).toMatchObject({
+			recovered: 1,
+			unheardOf: true,
+			submitted: true,
+			gone: true,
+		});
+		return { c, judge, dead, deleted, retained };
+	};
+
+	describe.each(["before", "after"] as const)(
+		"out of reach, and the worker dies %s the chat is out of Hindsight",
+		(when) => {
+			it("sends it again", async () => {
+				const { c, judge, dead, retained } = await dies(when);
+				expect(retained).toContain(dead.operation);
+				await c.send("last", ["rug"]);
+				await c.wait();
+				expect(c.page()).toContain("rug");
+				expect(shown(c)).not.toContain("olive");
+				judge.away = false;
+				await c.wait();
+				await c.wait();
+				expect(new Set(c.page())).toEqual(
+					new Set(["mug", "lamp", "drum", "rug"]),
+				);
+				expect(shown(c)).not.toContain("olive");
+				expect(c.jobs()).toEqual([]);
+			}, 60_000);
+
+			it("still deletes it when the person deletes the message just then", async () => {
+				const { c, dead, deleted, retained } = await dies(when, () =>
+					deleteMessage("old"),
+				);
+				expect(deleted).toContain(dead.id);
+				expect(retained).not.toContain(dead.operation);
+				expect(rows(c).find(({ id }) => id === dead.id)?.state).toBe("revoked");
+				// Its delivery counts as sent, so it is refused and not cancelled.
+				await c.ended(["mug", "drum"], ["source failed memory_source_revoked"]);
+			}, 60_000);
+		},
+	);
 });
 
 describe("an Edit that no longer stands", () => {

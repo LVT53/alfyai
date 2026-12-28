@@ -7,6 +7,7 @@ import Docker from "dockerode";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { toolCallOptions } from "$lib/server/services/normal-chat-tools/tool-options.test-helpers";
 import * as schema from "../../src/lib/server/db/schema";
 import { SANDBOX_PYTHON_SITE_PACKAGES_RELPATH } from "../../src/lib/server/sandbox/python-version";
 import { drainFileProductionJobs } from "../../src/lib/server/services/file-production/testing/run-once";
@@ -268,10 +269,7 @@ describe("File Production journey gate", () => {
 						],
 					},
 				},
-				{
-					toolCallId: "call-document-source-html",
-					messages: [],
-				},
+				toolCallOptions("call-document-source-html"),
 			);
 
 			expect(toolResult).toMatchObject({
@@ -418,7 +416,7 @@ describe("File Production journey gate", () => {
 					filename: "journey-notes.md",
 					markdown,
 				},
-				{ toolCallId: "call-inline-markdown", messages: [] },
+				toolCallOptions("call-inline-markdown"),
 			);
 
 			expect(toolResult).toMatchObject({ ok: true, status: "running" });
@@ -534,10 +532,7 @@ describe("File Production journey gate", () => {
 							"from pathlib import Path\nPath('/output/program-report.csv').write_text('boundary,status\\ntool adapter,queued\\nworker,succeeded\\npreview,served\\ndownload,served\\n', encoding='utf-8')",
 					},
 				},
-				{
-					toolCallId: "call-program-csv",
-					messages: [],
-				},
+				toolCallOptions("call-program-csv"),
 			);
 
 			expect(toolResult).toMatchObject({

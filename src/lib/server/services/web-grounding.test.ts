@@ -9,6 +9,7 @@ import {
 	type ToolCallRecorder,
 } from "./normal-chat-tools/shared";
 import { stableStringify } from "./normal-chat-tools/stable-stringify";
+import { toolCallOptions } from "./normal-chat-tools/tool-options.test-helpers";
 import {
 	baseGroundedWebDiagnostics,
 	type GroundedWebResult,
@@ -696,20 +697,17 @@ it.each(["no support", "unfittable quote", "unfittable page"] as const)(
 				observed.push(payload);
 			},
 		};
-		const options = bindReadResultGrant(
-			{ toolCallId: "material-bundle", messages: [] },
-			{
-				kind: "admitted",
-				turnId: "t",
-				segmentId: "s",
-				attemptId: "a",
-				stepId: "step",
-				executionId: "e",
-				proposalOrdinal: 0,
-				maxPayloadTokens: limit,
-				maxFailurePayloadTokens: 256,
-			},
-		);
+		const options = bindReadResultGrant(toolCallOptions("material-bundle"), {
+			kind: "admitted",
+			turnId: "t",
+			segmentId: "s",
+			attemptId: "a",
+			stepId: "step",
+			executionId: "e",
+			proposalOrdinal: 0,
+			maxPayloadTokens: limit,
+			maxFailurePayloadTokens: 256,
+		});
 		const returned = await executeToolWithEnvelope({
 			toolName: "research_web",
 			timeoutMs: 5_000,

@@ -1,5 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+	captureServerLog,
+	MARKED_TEXT,
+	refusalRepeatingInput,
+} from "../error-cause.test-helpers";
 import { createChatGptImportTestHarness } from "./index.test-helpers";
 
 // The model call is the only thing faked: the drain reads and writes the real
@@ -246,5 +251,22 @@ describe("startImportedSummaryDrain", () => {
 			vi.useRealTimers();
 			consoleError.mockRestore();
 		}
+	});
+
+	it("logs which conversation failed and why, never what it says", async () => {
+		harness.seedImportedConversation({ id: "refused", title: "Refused" });
+		const { startImportedSummaryDrain, summarize } = await loadDrain();
+		summarize.mockRejectedValue(refusalRepeatingInput(422));
+		const log = captureServerLog();
+		try {
+			await startImportedSummaryDrain("test-user");
+		} finally {
+			log.restore();
+		}
+
+		expect(log.text()).not.toContain(MARKED_TEXT);
+		expect(log.text()).toContain("Summarization failed");
+		expect(log.text()).toContain("refused");
+		expect(log.text()).toContain("422");
 	});
 });

@@ -1,8 +1,7 @@
-import type { ModelMessage } from "ai";
 import { describe, expect, it } from "vitest";
 import {
-	buildVisionPrepareStep,
 	createStepImageQueue,
+	projectStepImageEntries,
 	STEP_IMAGE_TURN_BUDGET,
 } from "./step-images";
 import {
@@ -14,8 +13,8 @@ import {
 
 // Pictures a tool asked the model to see ride in the step after its result: the
 // AI SDK turns a tool result into text, so the pixels go in a user message that
-// follows it (vision/AGENTS.md). These tests drive the step function the way the
-// SDK does and read what it would send.
+// follows it (vision/AGENTS.md). These tests read the messages that are made of
+// the queued entries; the model run places them after the result.
 
 function thumb(name: string, base64 = "QUJD"): TurnImage {
 	return {
@@ -33,48 +32,6 @@ function thumb(name: string, base64 = "QUJD"): TurnImage {
 
 const LABEL =
 	"Thumbnails from the photos tool, in result order: 1 = a.jpg, 2 = b.jpg";
-
-/** The conversation as step 1 sees it: the question, the call, its result. */
-function afterPhotosResult(): ModelMessage[] {
-	return [
-		{ role: "user", content: "Which of my beach photos is sharpest?" },
-		{
-			role: "assistant",
-			content: [
-				{
-					type: "tool-call",
-					toolCallId: "call-1",
-					toolName: "photos",
-					input: { action: "search", query: "beach", look: true },
-				},
-			],
-		},
-		{
-			role: "tool",
-			content: [
-				{
-					type: "tool-result",
-					toolCallId: "call-1",
-					toolName: "photos",
-					output: { type: "json", value: { success: true } },
-				},
-			],
-		},
-	];
-}
-
-type StepOptions = Parameters<ReturnType<typeof buildVisionPrepareStep>>[0];
-
-/** What the SDK hands a prepareStep: only `messages` is read by this one. */
-function stepOptions(messages: ModelMessage[], stepNumber = 1): StepOptions {
-	return {
-		messages,
-		stepNumber,
-		steps: [],
-		model: {} as StepOptions["model"],
-		experimental_context: undefined,
-	};
-}
 
 describe("createStepImageQueue", () => {
 	it("hands entries back in the order they were pushed, once", () => {
@@ -187,77 +144,57 @@ describe("the turn's budget of pictures", () => {
 	});
 });
 
-describe("buildVisionPrepareStep", () => {
-	it("appends one user message after the tool result: the label, then each picture", async () => {
-		const queue = createStepImageQueue();
-		queue.push({
-			label: LABEL,
-			images: [thumb("a.jpg", "QUFB"), thumb("b.jpg", "QkJC")],
-		});
-		const step = buildVisionPrepareStep({ queue, providerCanSee: true });
-		const messages = afterPhotosResult();
-
-		const result = await step(stepOptions(messages));
-
-		expect(result?.messages).toHaveLength(messages.length + 1);
-		expect(result?.messages?.slice(0, messages.length)).toEqual(messages);
-		expect(result?.messages?.at(-1)).toEqual({
-			role: "user",
-			content: [
-				{ type: "text", text: LABEL },
-				{ type: "image", image: "QUFB", mediaType: "image/jpeg" },
-				{ type: "image", image: "QkJC", mediaType: "image/jpeg" },
+describe("projectStepImageEntries", () => {
+	it("makes one user message of an entry: the label, then each picture, without picture numbers", () => {
+		const messages = projectStepImageEntries({
+			entries: [
+				{
+					label: LABEL,
+					images: [thumb("a.jpg", "QUFB"), thumb("b.jpg", "QkJC")],
+				},
 			],
+			providerCanSee: true,
 		});
-	});
 
-	it("keeps a step's thumbnails under their own label, without picture numbers", async () => {
-		const queue = createStepImageQueue();
-		queue.push({
-			label: LABEL,
-			images: [thumb("a.jpg", "QUFB"), thumb("b.jpg", "QkJC")],
-		});
-		const step = buildVisionPrepareStep({ queue, providerCanSee: true });
-
-		const appended = (await step(stepOptions(afterPhotosResult())))?.messages;
-
-		expect(appended?.at(-1)?.content).toEqual([
-			{ type: "text", text: LABEL },
-			{ type: "image", image: "QUFB", mediaType: "image/jpeg" },
-			{ type: "image", image: "QkJC", mediaType: "image/jpeg" },
+		expect(messages).toEqual([
+			{
+				role: "user",
+				content: [
+					{ type: "text", text: LABEL },
+					{ type: "image", image: "QUFB", mediaType: "image/jpeg" },
+					{ type: "image", image: "QkJC", mediaType: "image/jpeg" },
+				],
+			},
 		]);
 	});
 
-	it("builds the picture parts the way the current message does, so one guard recognises both", async () => {
-		const queue = createStepImageQueue();
+	it("builds the picture parts the way the current message does, so one guard recognises both", () => {
 		const images = [thumb("a.jpg"), thumb("b.jpg")];
-		queue.push({ label: LABEL, images });
-		const step = buildVisionPrepareStep({ queue, providerCanSee: true });
 
-		const appended = (await step(stepOptions(afterPhotosResult())))?.messages;
+		const messages = projectStepImageEntries({
+			entries: [{ label: LABEL, images }],
+			providerCanSee: true,
+		});
 
-		expect(appended?.at(-1)).toEqual(buildStepImagesMessage(LABEL, images));
+		expect(messages).toEqual([buildStepImagesMessage(LABEL, images)]);
 		// Task 4's guard turns a message built this way into text: the shape is
 		// the one it knows.
-		const guarded = stripImageParts(appended ?? []);
-		expect(JSON.stringify(guarded.at(-1))).not.toContain('"type":"image"');
-		expect(JSON.stringify(guarded.at(-1))).toContain(STRIPPED_IMAGE_NOTE);
+		const guarded = stripImageParts(messages);
+		expect(JSON.stringify(guarded)).not.toContain('"type":"image"');
+		expect(JSON.stringify(guarded)).toContain(STRIPPED_IMAGE_NOTE);
 	});
 
-	it("appends one message per drained entry, in the order they were queued", async () => {
-		const queue = createStepImageQueue();
-		queue.push({ label: "first look", images: [thumb("a.jpg")] });
-		queue.push({ label: "second look", images: [thumb("b.jpg")] });
-		const step = buildVisionPrepareStep({ queue, providerCanSee: true });
-		const messages = afterPhotosResult();
+	it("makes one message per entry, in the order they were queued", () => {
+		const messages = projectStepImageEntries({
+			entries: [
+				{ label: "first look", images: [thumb("a.jpg")] },
+				{ label: "second look", images: [thumb("b.jpg")] },
+			],
+			providerCanSee: true,
+		});
 
-		const appended = (await step(stepOptions(messages)))?.messages?.slice(
-			messages.length,
-		);
-
-		expect(appended).toHaveLength(2);
 		expect(
-			appended?.map((message) =>
+			messages.map((message) =>
 				Array.isArray(message.content) && message.content[0]?.type === "text"
 					? message.content[0].text
 					: null,
@@ -265,83 +202,49 @@ describe("buildVisionPrepareStep", () => {
 		).toEqual(["first look", "second look"]);
 	});
 
-	it("sends no picture to an attempt on a model that cannot see: the label, then the note", async () => {
-		const queue = createStepImageQueue();
-		queue.push({
-			label: LABEL,
-			images: [thumb("a.jpg", "SECRETBYTES"), thumb("b.jpg", "MORESECRET")],
-		});
-		const step = buildVisionPrepareStep({ queue, providerCanSee: false });
-
-		const result = await step(stepOptions(afterPhotosResult()));
-
-		expect(result?.messages?.at(-1)).toEqual({
-			role: "user",
-			content: [
-				{ type: "text", text: LABEL },
-				{ type: "text", text: STRIPPED_IMAGE_NOTE },
+	it("sends no picture to an attempt on a model that cannot see: the label, then the note", () => {
+		const messages = projectStepImageEntries({
+			entries: [
+				{
+					label: LABEL,
+					images: [thumb("a.jpg", "SECRETBYTES"), thumb("b.jpg", "MORESECRET")],
+				},
 			],
+			providerCanSee: false,
 		});
-		const wire = JSON.stringify(result);
+
+		expect(messages).toEqual([
+			{
+				role: "user",
+				content: [
+					{ type: "text", text: LABEL },
+					{ type: "text", text: STRIPPED_IMAGE_NOTE },
+				],
+			},
+		]);
+		const wire = JSON.stringify(messages);
 		expect(wire).not.toContain('"type":"image"');
 		expect(wire).not.toContain("SECRETBYTES");
 		expect(wire).not.toContain("MORESECRET");
 	});
 
-	it("changes nothing when the queue is empty", async () => {
-		const queue = createStepImageQueue();
-		const step = buildVisionPrepareStep({ queue, providerCanSee: true });
-
-		expect(await step(stepOptions(afterPhotosResult(), 0))).toBeUndefined();
-	});
-
-	it("hands an entry over once: the step after it adds nothing", async () => {
-		const queue = createStepImageQueue();
-		queue.push({ label: LABEL, images: [thumb("a.jpg")] });
-		const step = buildVisionPrepareStep({ queue, providerCanSee: true });
-
+	it("makes nothing of an empty list", () => {
 		expect(
-			(await step(stepOptions(afterPhotosResult())))?.messages,
-		).toBeDefined();
-		expect(await step(stepOptions(afterPhotosResult(), 2))).toBeUndefined();
+			projectStepImageEntries({ entries: [], providerCanSee: true }),
+		).toEqual([]);
 	});
 
-	it("picks up what a tool queues between two steps", async () => {
-		const queue = createStepImageQueue();
-		const step = buildVisionPrepareStep({ queue, providerCanSee: true });
-		expect(await step(stepOptions(afterPhotosResult(), 0))).toBeUndefined();
+	it("does not change the entries it was given", () => {
+		const entries = [{ label: LABEL, images: [thumb("a.jpg")] }];
+		const before = structuredClone(entries);
 
-		queue.push({ label: LABEL, images: [thumb("a.jpg")] });
+		projectStepImageEntries({ entries, providerCanSee: false });
 
-		expect(
-			(await step(stepOptions(afterPhotosResult(), 1)))?.messages,
-		).toHaveLength(4);
-	});
-
-	it("does not change the list it was given", async () => {
-		const queue = createStepImageQueue();
-		queue.push({ label: LABEL, images: [thumb("a.jpg")] });
-		const step = buildVisionPrepareStep({ queue, providerCanSee: true });
-		const messages = afterPhotosResult();
-		const before = structuredClone(messages);
-
-		await step(stepOptions(messages));
-
-		expect(messages).toEqual(before);
-	});
-
-	it("leaves everything but the messages to the other steps: it names no tool choice, model or system text", async () => {
-		const queue = createStepImageQueue();
-		queue.push({ label: LABEL, images: [thumb("a.jpg")] });
-		const step = buildVisionPrepareStep({ queue, providerCanSee: true });
-
-		const result = await step(stepOptions(afterPhotosResult()));
-
-		expect(Object.keys(result ?? {})).toEqual(["messages"]);
+		expect(entries).toEqual(before);
 	});
 
 	// A person who keeps connector data local has pictures cleared for a model on
-	// their own box (`localOnly`). The step is built for each attempt, and an
+	// their own box (`localOnly`). The messages are built for each attempt, and an
 	// attempt can be somewhere else than the model the clearance was given for
 	// (a failover to a cloud model that is ticked as seeing): that attempt is sent
 	// neither the pictures nor the names of the photos.
@@ -362,26 +265,22 @@ describe("buildVisionPrepareStep", () => {
 			};
 		}
 
-		async function appended(params: {
+		function appended(params: {
 			entry?: ReturnType<typeof localOnlyEntry> | Record<string, unknown>;
 			providerCanSee: boolean;
 			providerIsLocal?: boolean;
 		}) {
-			const queue = createStepImageQueue();
-			queue.push((params.entry ?? localOnlyEntry()) as never);
-			const step = buildVisionPrepareStep({
-				queue,
+			return projectStepImageEntries({
+				entries: [(params.entry ?? localOnlyEntry()) as never],
 				providerCanSee: params.providerCanSee,
 				...(params.providerIsLocal === undefined
 					? {}
 					: { providerIsLocal: params.providerIsLocal }),
-			});
-			const result = await step(stepOptions(afterPhotosResult()));
-			return result?.messages?.at(-1);
+			}).at(-1);
 		}
 
-		it("shows the pictures and the names to an attempt on the box that can see", async () => {
-			const message = await appended({
+		it("shows the pictures and the names to an attempt on the box that can see", () => {
+			const message = appended({
 				providerCanSee: true,
 				providerIsLocal: true,
 			});
@@ -396,8 +295,8 @@ describe("buildVisionPrepareStep", () => {
 			});
 		});
 
-		it("sends an attempt on another host that can see no picture and no name: a label without names, then the note", async () => {
-			const message = await appended({
+		it("sends an attempt on another host that can see no picture and no name: a label without names, then the note", () => {
+			const message = appended({
 				providerCanSee: true,
 				providerIsLocal: false,
 			});
@@ -414,8 +313,8 @@ describe("buildVisionPrepareStep", () => {
 			expect(wire).not.toContain('"type":"image"');
 		});
 
-		it("takes an attempt whose place is not said for one that is not on the box", async () => {
-			const message = await appended({ providerCanSee: true });
+		it("takes an attempt whose place is not said for one that is not on the box", () => {
+			const message = appended({ providerCanSee: true });
 
 			expect(message).toEqual({
 				role: "user",
@@ -426,8 +325,8 @@ describe("buildVisionPrepareStep", () => {
 			});
 		});
 
-		it("sends an attempt on another host that cannot see the same: a label without names, then the note", async () => {
-			const message = await appended({
+		it("sends an attempt on another host that cannot see the same: a label without names, then the note", () => {
+			const message = appended({
 				providerCanSee: false,
 				providerIsLocal: false,
 			});
@@ -441,8 +340,8 @@ describe("buildVisionPrepareStep", () => {
 			});
 		});
 
-		it("names the photos to an attempt on the box that cannot see: the names stay on the box", async () => {
-			const message = await appended({
+		it("names the photos to an attempt on the box that cannot see: the names stay on the box", () => {
+			const message = appended({
 				providerCanSee: false,
 				providerIsLocal: true,
 			});
@@ -456,8 +355,8 @@ describe("buildVisionPrepareStep", () => {
 			});
 		});
 
-		it("never falls back to the names when the entry has no label without them", async () => {
-			const message = await appended({
+		it("never falls back to the names when the entry has no label without them", () => {
+			const message = appended({
 				entry: { ...localOnlyEntry(), labelWithoutNames: undefined },
 				providerCanSee: true,
 				providerIsLocal: false,
@@ -469,8 +368,8 @@ describe("buildVisionPrepareStep", () => {
 			expect(wire).toContain(STRIPPED_IMAGE_NOTE);
 		});
 
-		it("does not hold back an entry the person did not ask to keep local", async () => {
-			const message = await appended({
+		it("does not hold back an entry the person did not ask to keep local", () => {
+			const message = appended({
 				entry: {
 					label: NAMED,
 					images: [thumb("SECRET-beach.jpg", "SECRETBYTES-1")],
@@ -488,41 +387,19 @@ describe("buildVisionPrepareStep", () => {
 			});
 		});
 
-		it("holds back only the entries that were cleared for the box, when a step has both", async () => {
-			const queue = createStepImageQueue();
-			queue.push(localOnlyEntry());
-			queue.push({
-				label: "open look",
-				images: [thumb("open.jpg", "OPENBYTES")],
-			});
-			const step = buildVisionPrepareStep({
-				queue,
-				providerCanSee: true,
-				providerIsLocal: false,
-			});
-			const messages = afterPhotosResult();
-
-			const added = (await step(stepOptions(messages)))?.messages?.slice(
-				messages.length,
-			);
-
-			expect(JSON.stringify(added?.[0])).not.toContain("SECRET");
-			expect(JSON.stringify(added?.[0])).toContain(STRIPPED_IMAGE_NOTE);
-			expect(JSON.stringify(added?.[1])).toContain("OPENBYTES");
-		});
-
-		it("takes the entry out of the queue all the same: nothing is kept for a later attempt", async () => {
-			const queue = createStepImageQueue();
-			queue.push(localOnlyEntry());
-			const step = buildVisionPrepareStep({
-				queue,
+		it("holds back only the entries that were cleared for the box, when a step has both", () => {
+			const added = projectStepImageEntries({
+				entries: [
+					localOnlyEntry(),
+					{ label: "open look", images: [thumb("open.jpg", "OPENBYTES")] },
+				],
 				providerCanSee: true,
 				providerIsLocal: false,
 			});
 
-			await step(stepOptions(afterPhotosResult()));
-
-			expect(queue.drain()).toEqual([]);
+			expect(JSON.stringify(added[0])).not.toContain("SECRET");
+			expect(JSON.stringify(added[0])).toContain(STRIPPED_IMAGE_NOTE);
+			expect(JSON.stringify(added[1])).toContain("OPENBYTES");
 		});
 	});
 });

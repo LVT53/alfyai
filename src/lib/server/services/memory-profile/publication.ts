@@ -57,6 +57,7 @@ import { recordNativeFactLabels } from "./fact-labels";
 import { NativeMemoryError } from "./hindsight-client";
 import { parseJsonRecord } from "./internal-json";
 import { splitNativeNotes } from "./presentation";
+import { assertRelearnedFactsAsked } from "./relearned-facts";
 import {
 	assertMemoryBankAccess,
 	assertMemoryBankFence,
@@ -449,22 +450,37 @@ function endedActionIds(tx: Tx, actionIds: string[]) {
  * candidate. A Remove holds the bank only while its job may still run: once
  * it ended without applying, its exclusion stays (`excludedNativeEvidence`)
  * and the bank learns again.
+ *
+ * One that is ended another way (`action-way-out.ts`) holds it from its first
+ * DELETE until Hindsight is seen to hold nothing it deleted, whatever became of
+ * its job, and nobody after that. Getting there needs no publication, so none of
+ * several waits for another. A person who asks for a change meanwhile publishes
+ * nothing yet (`onlyAsks`): behind a Remove they may, as behind any that ended.
  */
 export function assertCurationPublication(
 	tx: Tx,
 	bankId: string,
 	epoch: number,
-	options: { checkedActionIds?: string[]; replaySourceIds?: string[] } = {},
+	options: {
+		checkedActionIds?: string[];
+		replaySourceIds?: string[];
+		onlyAsks?: boolean;
+	} = {},
 ) {
 	const replaySources = options.replaySourceIds ?? [];
 	const outstanding = tx
-		.select({ id: memoryActions.id, kind: memoryActions.kind })
+		.select({
+			id: memoryActions.id,
+			kind: memoryActions.kind,
+			deletes: sql<number>`json_type(${memoryActions.intentJson}, '$.wayOut') IS NOT NULL`,
+		})
 		.from(memoryActions)
 		.where(
 			and(
 				eq(memoryActions.bankId, bankId),
 				eq(memoryActions.epoch, epoch),
 				notInArray(memoryActions.id, options.checkedActionIds ?? []),
+				sql`json_extract(${memoryActions.intentJson}, '$.wayOut.cleared') IS NULL`,
 				or(
 					and(
 						eq(memoryActions.kind, "remove"),
@@ -494,9 +510,14 @@ export function assertCurationPublication(
 	if (!outstanding.length) return;
 	const ended = endedActionIds(
 		tx,
-		outstanding.filter(({ kind }) => kind === "remove").map(({ id }) => id),
+		outstanding
+			.filter(
+				({ kind, deletes }) =>
+					kind === "remove" && (options.onlyAsks || !deletes),
+			)
+			.map(({ id }) => id),
 	);
-	if (outstanding.some(({ id, kind }) => kind !== "remove" || !ended.has(id)))
+	if (outstanding.some(({ id }) => !ended.has(id)))
 		throw new NativeMemoryError("memory_curation_publication_held", true);
 }
 
@@ -1029,6 +1050,9 @@ export function publishNativeSnapshot(
 	if (bank.revision !== input.expectedRevision)
 		throw new Error("memory_publication_stale");
 	assertCurationPublication(tx, bank.id, bank.epoch, input);
+	// Before what this publication itself finds: an Edit that a chat arriving now
+	// contradicts holds its facts back as it is shown (`recordEditVerdicts`).
+	assertRelearnedFactsAsked(tx, bank, input.sourceIds ?? []);
 	// A refused item is left out for good instead of holding the bank, and a
 	// memory the person edited stays shown whatever Hindsight did around it.
 	const excluded = unpublishableEvidence(tx, bank, input.ownActionId);
@@ -1423,6 +1447,7 @@ export function keepPublishedGeneration(
 		throw new Error("memory_publication_stale");
 	if (!bank.generation) throw new Error("memory_generation_missing");
 	assertCurationPublication(tx, bank.id, bank.epoch);
+	assertRelearnedFactsAsked(tx, bank, input.sourceIds);
 	tx.update(memorySourceRevisions)
 		.set({ state: "accepted", acceptedGeneration: bank.generation })
 		.where(

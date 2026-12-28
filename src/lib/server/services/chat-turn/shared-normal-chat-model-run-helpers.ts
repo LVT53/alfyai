@@ -173,12 +173,10 @@ export function estimateTurnPromptTokens(params: {
 // stream.").
 //
 // The two param types differ only in that the PLAIN type carries
-// `disableTools` and `forceProduceFileTool` (the streaming path never forces
-// `produce_file` tool-choice and never disables tools). Both types are
-// assignable to the base type below because those two fields are optional.
-// The streaming entry point passes a normalized `{ ...params, disableTools:
-// false, forceProduceFileTool: false }` object to the shared helpers so the
-// shared code can treat `disableTools`/`forceProduceFileTool` uniformly.
+// `disableTools` (the streaming path never disables tools). Both types are
+// assignable to the base type below because that field is optional. The
+// streaming entry point passes a normalized `{ ...params, disableTools: false }`
+// object to the shared helpers so the shared code can treat it uniformly.
 
 export type NormalChatSendModelBaseParams = {
 	resumeDepthOverride?: boolean;
@@ -250,8 +248,6 @@ export type NormalChatSendModelBaseParams = {
 	signal?: AbortSignal;
 	/** Withhold all tools (memory recall, file-production, connections). Plain-only. */
 	disableTools?: boolean;
-	/** Force the `produce_file` tool-choice. Plain-only; streaming never forces it. */
-	forceProduceFileTool?: boolean;
 	overrideProvider?: NormalChatModelRunProvider;
 	onContextPreparationActivity?: Parameters<
 		typeof createNormalChatContextPreparationActivityHandler
@@ -699,7 +695,6 @@ export async function createToolPack(
 			? undefined
 			: selectNormalChatToolsForRequest(normalChatTools.tools, {
 					message: params.message,
-					forceProduceFileTool: params.forceProduceFileTool,
 					memoryActive,
 					skillsEnabled: getConfig().composerCommandRegistryEnabled,
 					incognito,

@@ -1,0 +1,808 @@
+diff --git a/src/lib/server/services/artifacts/canvas-web.ts b/src/lib/server/services/artifacts/canvas-web.ts
+index e31a2f8..7a3ff87 100644
+--- a/src/lib/server/services/artifacts/canvas-web.ts
++++ b/src/lib/server/services/artifacts/canvas-web.ts
+@@ -244,7 +244,12 @@ async function readWeb(params: {
+ 		const answer = await Promise.race([
+ 			search.execute(
+ 				{ query: params.query },
+-				{ toolCallId: randomUUID(), messages: [], abortSignal: stop.signal },
++				{
++					toolCallId: randomUUID(),
++					messages: [],
++					abortSignal: stop.signal,
++					context: undefined,
++				},
+ 			),
+ 			ended,
+ 		]);
+diff --git a/src/lib/server/services/chat-turn/ask-capture.ts b/src/lib/server/services/chat-turn/ask-capture.ts
+index 58a580d..f8b3635 100644
+--- a/src/lib/server/services/chat-turn/ask-capture.ts
++++ b/src/lib/server/services/chat-turn/ask-capture.ts
+@@ -122,6 +122,11 @@ function toolResultParts(messages: readonly ModelMessage[]): ToolResultPart[] {
+ 	);
+ }
+ 
++/** `Array.isArray` does not narrow the read-only arrays of the SDK's JSON type. */
++function isJsonArray(value: object): value is readonly unknown[] {
++	return Array.isArray(value);
++}
++
+ export function capturedMemoryLookup(
+ 	messages: readonly ModelMessage[],
+ 	scope: "persona" | "past",
+@@ -133,7 +138,7 @@ export function capturedMemoryLookup(
+ 		return (
+ 			!!value &&
+ 			typeof value === "object" &&
+-			!Array.isArray(value) &&
++			!isJsonArray(value) &&
+ 			value.success === true &&
+ 			(scope === "past"
+ 				? value.mode === "history" || value.mode === "project"
+diff --git a/src/lib/server/services/chat-turn/stream-completion.ts b/src/lib/server/services/chat-turn/stream-completion.ts
+index a91d29c..a87d748 100644
+--- a/src/lib/server/services/chat-turn/stream-completion.ts
++++ b/src/lib/server/services/chat-turn/stream-completion.ts
+@@ -569,7 +569,11 @@ export async function completeStreamTurn(
+ 		);
+ 		enqueueChunk(
+ 			streamFinishEvent(
+-				streamClosedWithoutFinish ? "error" : (upstreamFinishReason ?? "stop"),
++				streamClosedWithoutFinish
++					? "error"
++					: upstreamFinishReason === "interrupted"
++						? "other"
++						: (upstreamFinishReason ?? "stop"),
+ 			),
+ 		);
+ 		enqueueChunk(createUiMessageStreamDoneFrame());
+@@ -1145,6 +1149,7 @@ function classifyCompletionFinishWarning(params: {
+ 		case "error":
+ 			return "provider_error";
+ 		case "other":
++		case "interrupted":
+ 			return "non_standard_finish";
+ 		default:
+ 			return null;
+diff --git a/src/lib/server/services/error-cause.ts b/src/lib/server/services/error-cause.ts
+index 43eb439..2dd63cb 100644
+--- a/src/lib/server/services/error-cause.ts
++++ b/src/lib/server/services/error-cause.ts
+@@ -76,6 +76,26 @@ export function isAbortErrorCause(
+ 	return isAbortErrorCause(record.cause, seen);
+ }
+ 
++/**
++ * A reply that broke off while it was being read. The SDK reports it as an
++ * `APICallError` with the reply's own 2xx status and the real failure as `cause`;
++ * the status says nothing about the failure, so the cause is what is classified.
++ * A 2xx reply that arrived whole and could not be parsed (an SDK error as the
++ * cause) is not one.
++ */
++export function unwrapBrokenReplyError(error: unknown): unknown {
++	if (
++		APICallError.isInstance(error) &&
++		error.statusCode !== undefined &&
++		error.statusCode >= 200 &&
++		error.statusCode < 300 &&
++		error.cause !== undefined &&
++		!AISDKError.isInstance(error.cause)
++	)
++		return error.cause;
++	return error;
++}
++
+ /**
+  * Structured HTTP status-code extraction, walking the `cause` chain. Shared
+  * by every call site that previously re-implemented this lookup locally.
+@@ -176,6 +196,7 @@ const PREMATURE_COMPLETION_TERMS = [
+ 	"before usable assistant answer",
+ 	"stream ended unexpectedly",
+ 	"stream closed unexpectedly",
++	"stream ended without a finish reason",
+ ];
+ const AUTH_TERMS = [
+ 	"invalid api key",
+@@ -201,7 +222,8 @@ function includesAny(message: string, terms: string[]): boolean {
+  * technical terms is used only as a last resort for bare `Error(message)`
+  * values that carry no other signal.
+  */
+-export function classifyErrorCause(error: unknown): ErrorCause {
++export function classifyErrorCause(thrown: unknown): ErrorCause {
++	const error = unwrapBrokenReplyError(thrown);
+ 	if (isAbortErrorCause(error)) return "abort";
+ 	if (isInvalidPromptErrorCause(error)) return "invalid_request";
+ 	if (isApiKeyErrorCause(error)) return "auth";
+diff --git a/src/lib/server/services/normal-chat-control-model.ts b/src/lib/server/services/normal-chat-control-model.ts
+index c4cf40d..02fbca6 100644
+--- a/src/lib/server/services/normal-chat-control-model.ts
++++ b/src/lib/server/services/normal-chat-control-model.ts
+@@ -461,6 +461,7 @@ export async function sendJsonControlMessageViaProvider(
+ 			topP: sampling.topP,
+ 			maxOutputTokens,
+ 			maxRetries: DEFAULT_MODEL_MAX_RETRIES,
++			include: { responseBody: true },
+ 			abortSignal: options.signal,
+ 			timeout: requestTimeoutMs,
+ 			providerOptions: buildProviderOptions({
+diff --git a/src/lib/server/services/normal-chat-model/completion-tools.ts b/src/lib/server/services/normal-chat-model/completion-tools.ts
+index 868a218..f7c3d02 100644
+--- a/src/lib/server/services/normal-chat-model/completion-tools.ts
++++ b/src/lib/server/services/normal-chat-model/completion-tools.ts
+@@ -145,6 +145,8 @@ export function buildCompletionTools(context: {
+ 	priorExecutions: NormalChatExecution[];
+ 	workingDeadlineAt: number;
+ 	stopped(): boolean;
++	/** The engine has given this attempt up; a tool the SDK starts late must not run. */
++	attemptOver?(): boolean;
+ 	ledger(
+ 		callId: string,
+ 		toolName: string,
+@@ -185,6 +187,7 @@ export function buildCompletionTools(context: {
+ 				...(original.execute
+ 					? {
+ 							execute: async (input, options) => {
++								if (context.attemptOver?.()) throw failure("transport_error");
+ 								const entry = ledger(options.toolCallId, name, input);
+ 								recordCall(entry);
+ 								if (
+diff --git a/src/lib/server/services/normal-chat-model/completion.ts b/src/lib/server/services/normal-chat-model/completion.ts
+index b4aa35a..fea34d9 100644
+--- a/src/lib/server/services/normal-chat-model/completion.ts
++++ b/src/lib/server/services/normal-chat-model/completion.ts
+@@ -465,7 +465,10 @@ export async function* runNormalChatCompletion(
+ 					(entry) =>
+ 						entry.attemptId === step.attemptId &&
+ 						entry.stepId === step.stepId &&
+-						entry.state === "definitely_not_executed" &&
++						// A call the SDK never started (the reply was cut off, or the
++						// connection was lost before it ended) stays "proposed".
++						(entry.state === "definitely_not_executed" ||
++							entry.state === "proposed") &&
+ 						!results.has(entry.callId),
+ 				)
+ 				.map((entry) => entry.callId),
+@@ -534,7 +537,12 @@ export async function* runNormalChatCompletion(
+ 				steps: [],
+ 				messages: [],
+ 				model: deps.model,
+-				experimental_context: undefined,
++				initialMessages: [],
++				responseMessages: [],
++				instructions: undefined,
++				initialInstructions: undefined,
++				toolsContext: {},
++				runtimeContext: {},
+ 			});
+ 			messages.splice(
+ 				start,
+@@ -736,6 +744,7 @@ export async function* runNormalChatCompletion(
+ 		let preparedStepNumber = 0;
+ 		let attemptFinished = false;
+ 		let attemptError = false;
++		let attemptOver = false;
+ 		let rawError: unknown;
+ 		let attemptCause: NormalChatStopCause | undefined;
+ 		let lastReason: string | null = null;
+@@ -956,6 +965,7 @@ export async function* runNormalChatCompletion(
+ 			resumed,
+ 			priorExecutions,
+ 			workingDeadlineAt: snapshot.deadlineAt - reserve,
++			attemptOver: () => attemptOver,
+ 			stopped,
+ 			ledger,
+ 			recordCall,
+@@ -984,7 +994,6 @@ export async function* runNormalChatCompletion(
+ 			firstOutputController.signal,
+ 			...(params.abortSignal ? [params.abortSignal] : []),
+ 		]);
+-		let cumulativeMessageCount = 0;
+ 		// The tool events this attempt has told the consumer about, by tool and call
+ 		// id: a call it announced and never closed is one whose result part the SDK
+ 		// did not deliver (see the end of the attempt).
+@@ -1109,10 +1118,7 @@ export async function* runNormalChatCompletion(
+ 				}
+ 			current.toolAttempted ||= event.toolCalls.length > 0;
+ 			// Native response.messages is cumulative WITHIN this SDK invocation, never across attempts.
+-			current.response = clone(
+-				event.response.messages.slice(cumulativeMessageCount),
+-			);
+-			cumulativeMessageCount = event.response.messages.length;
++			current.response = clone(event.response.messages);
+ 			for (const call of event.toolCalls) {
+ 				const entry = ledger(
+ 					call.toolCallId,
+@@ -1530,6 +1536,10 @@ export async function* runNormalChatCompletion(
+ 						attemptError = true;
+ 						throw part.error;
+ 					}
++					if (part.type === "abort") {
++						attemptError = true;
++						throw signal.reason;
++					}
+ 					if (part.type === "finish") {
+ 						attemptFinished = true;
+ 						finalFinish = part.finishReason;
+@@ -1553,6 +1563,7 @@ export async function* runNormalChatCompletion(
+ 					usage.totalTokens !== null;
+ 			}
+ 		} catch (error) {
++			attemptOver = true;
+ 			if (
+ 				error instanceof CompletionExit &&
+ 				error.causeCode === "context_capacity" &&
+@@ -1617,6 +1628,26 @@ export async function* runNormalChatCompletion(
+ 					output: entry.output,
+ 				};
+ 			}
++		if (streaming && !stopped())
++			for (const entry of snapshot.executions) {
++				const key = callKey(entry.toolName, entry.callId);
++				if (
++					entry.attemptId !== attemptId ||
++					entry.state !== "proposed" ||
++					entry.providerExecuted ||
++					!announcedCalls.has(key) ||
++					closedCalls.has(key)
++				)
++					continue;
++				closedCalls.add(key);
++				yield {
++					type: "tool_error",
++					callId: entry.callId,
++					toolName: entry.toolName,
++					error:
++						"The call was not started: the model's reply ended before it was complete.",
++				};
++			}
+ 		// A callback can finish a step before its stream parts are consumed. Keep its ID stable.
+ 		const finalStep = snapshot.steps
+ 			.filter((s) => s.attemptId === attemptId)
+diff --git a/src/lib/server/services/normal-chat-model/failover.ts b/src/lib/server/services/normal-chat-model/failover.ts
+index 2155612..e0c93b4 100644
+--- a/src/lib/server/services/normal-chat-model/failover.ts
++++ b/src/lib/server/services/normal-chat-model/failover.ts
+@@ -7,6 +7,7 @@ import {
+ 	isRetryableErrorCause,
+ 	isTerminalErrorCause,
+ 	readErrorHttpStatus,
++	unwrapBrokenReplyError,
+ } from "$lib/server/services/error-cause";
+ import { normalizeOpenAICompatibleBaseUrl } from "../openai-compatible-url";
+ import {
+@@ -155,9 +156,10 @@ export function isModelRateLimitError(error: unknown): boolean {
+ }
+ 
+ export function isRetryableNormalChatFallbackError(
+-	error: unknown,
++	thrown: unknown,
+ 	options: NormalChatFallbackClassificationOptions = {},
+ ): boolean {
++	const error = unwrapBrokenReplyError(thrown);
+ 	if (isModelTimeoutError(error) || isModelRateLimitError(error)) {
+ 		return true;
+ 	}
+diff --git a/src/lib/server/services/normal-chat-model/index.ts b/src/lib/server/services/normal-chat-model/index.ts
+index acdcfce..255d8f5 100644
+--- a/src/lib/server/services/normal-chat-model/index.ts
++++ b/src/lib/server/services/normal-chat-model/index.ts
+@@ -1549,9 +1549,9 @@ async function runPlainNormalChatModelRunAttempt(
+ 			// `totalUsage` is the all-steps sum), so the last-step input count
+ 			// is the same figure here; it is carried separately as its own
+ 			// field for the context usage ring to read directly.
+-			...mapUsage(result.usage, result.providerMetadata),
+-			...(typeof result.usage.inputTokens === "number"
+-				? { lastStepInputTokens: result.usage.inputTokens }
++			...mapUsage(result.usage, result.finalStep.providerMetadata),
++			...(typeof result.finalStep.usage.inputTokens === "number"
++				? { lastStepInputTokens: result.finalStep.usage.inputTokens }
+ 				: {}),
+ 		},
+ 		model: modelMetadata(
+@@ -1963,10 +1963,12 @@ async function* streamStreamingNormalChatModelRunAttempt(
+ 			});
+ 			// The SDK has finished this callback before it sends `finish`, so a turn
+ 			// that reads what it was handed when `finish` arrives has the last step's.
+-			params.onStepMessages?.(response.messages);
++			stepMessages.push(...response.messages);
++			params.onStepMessages?.([...stepMessages]);
+ 		},
+ 	});
+ 
++	const stepMessages: ModelMessage[] = [];
+ 	let responseModelName = params.provider.modelName;
+ 
+ 	// `offeredTools` is the tool set this stream was built with. When there is
+@@ -2106,6 +2108,18 @@ async function* streamStreamingNormalChatModelRunAttempt(
+ 						rawError: part.error,
+ 					};
+ 					break;
++				case "abort": {
++					const reason: unknown = params.abortSignal?.reason;
++					yield {
++						type: "internal_error",
++						error:
++							reason === undefined
++								? (part.reason ?? "aborted")
++								: errorMessage(reason),
++						rawError: reason,
++					};
++					break;
++				}
+ 				default:
+ 					break;
+ 			}
+diff --git a/src/lib/server/services/normal-chat-model/openai-compatible-stream-normalizer.ts b/src/lib/server/services/normal-chat-model/openai-compatible-stream-normalizer.ts
+index afb9204..c32c591 100644
+--- a/src/lib/server/services/normal-chat-model/openai-compatible-stream-normalizer.ts
++++ b/src/lib/server/services/normal-chat-model/openai-compatible-stream-normalizer.ts
+@@ -2,6 +2,10 @@ type SyntheticToolCallIdFactory = () => string;
+ 
+ type StreamNormalizerState = {
+ 	toolCallIds: Map<string, string>;
++	sawChoice?: boolean;
++	sawFinish?: boolean;
++	sawToolCall?: boolean;
++	sawFailure?: boolean;
+ 	toolCalls: Map<string, ToolCallStreamState>;
+ };
+ 
+@@ -58,7 +62,9 @@ async function normalizeOpenAICompatibleJsonResponse(
+ 		return response;
+ 	}
+ 
+-	const normalized = normalizeChatCompletionUsage(parsed);
++	const normalized = normalizeChatCompletionUsage(
++		normalizeJsonFinishReason(parsed),
++	);
+ 	if (normalized === parsed) return response;
+ 
+ 	const headers = new Headers(response.headers);
+@@ -186,8 +192,27 @@ function normalizeServerSentEvent(
+ 	const dataLineIndex = dataLineIndexes[0];
+ 	const payload = lines[dataLineIndex].slice("data:".length).trimStart();
+ 	if (payload === "[DONE]") {
++		// Only a reply that closed properly is complete: after an error or a chunk
++		// that could not be read, a reason of ours would let the SDK run its calls.
++		const missingFinish =
++			state.sawChoice && !state.sawFinish && !state.sawFailure
++				? [
++						{
++							choices: [
++								{
++									index: 0,
++									delta: {},
++									finish_reason: state.sawToolCall ? "tool_calls" : "stop",
++								},
++							],
++						},
++					]
++				: [];
+ 		return `${formatSyntheticServerSentEvents(
+-			createParameterlessToolCallArgumentChunks(undefined, state),
++			[
++				...createParameterlessToolCallArgumentChunks(undefined, state),
++				...missingFinish,
++			],
+ 			separator,
+ 		)}${rawEvent}`;
+ 	}
+@@ -197,11 +222,20 @@ function normalizeServerSentEvent(
+ 	try {
+ 		parsed = JSON.parse(payload);
+ 	} catch {
++		state.sawFailure = true;
+ 		return rawEvent;
+ 	}
+ 
++	// The SDK reports a chunk with no choices as an error, too.
++	if (
++		!isRecord(parsed) ||
++		parsed.error != null ||
++		!Array.isArray(parsed.choices)
++	)
++		state.sawFailure = true;
++
+ 	const normalized = normalizeChatCompletionChunk(
+-		parsed,
++		normalizeStreamedFinishReason(parsed, state),
+ 		state,
+ 		createSyntheticId,
+ 	);
+@@ -519,3 +553,68 @@ function idPart(value: unknown, fallback: number): string {
+ function isRecord(value: unknown): value is Record<string, unknown> {
+ 	return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+ }
++
++const KNOWN_FINISH_REASONS = new Set<unknown>([
++	"stop",
++	"length",
++	"content_filter",
++	"tool_calls",
++	"function_call",
++]);
++
++function holdsToolCall(message: unknown): boolean {
++	return (
++		isRecord(message) &&
++		Array.isArray(message.tool_calls) &&
++		message.tool_calls.length > 0
++	);
++}
++
++/**
++ * The SDK runs a tool only after `stop` or `tool_calls`, also when an error came
++ * before it, so a reason that follows a failure is dropped. A provider that sends a
++ * reason of its own after a call means the latter; an empty one is no reason.
++ */
++function normalizeStreamedFinishReason(
++	value: unknown,
++	state: StreamNormalizerState,
++): unknown {
++	if (!isRecord(value) || !Array.isArray(value.choices)) return value;
++	let changed = false;
++	const choices = value.choices.map((choice) => {
++		if (!isRecord(choice)) return choice;
++		state.sawChoice = true;
++		if (holdsToolCall(choice.delta)) state.sawToolCall = true;
++		const reason = choice.finish_reason;
++		if (reason === undefined || reason === null) return choice;
++		if (reason === "" || state.sawFailure) {
++			changed = true;
++			return { ...choice, finish_reason: null };
++		}
++		state.sawFinish = true;
++		if (KNOWN_FINISH_REASONS.has(reason) || !state.sawToolCall) return choice;
++		changed = true;
++		return { ...choice, finish_reason: "tool_calls" };
++	});
++	return changed ? { ...value, choices } : value;
++}
++
++/**
++ * A whole JSON reply whose tool calls carry no reason the SDK knows: say so, or
++ * the calls would not run. A text reply is left as it is.
++ */
++function normalizeJsonFinishReason(value: unknown): unknown {
++	if (!isRecord(value) || !Array.isArray(value.choices)) return value;
++	let changed = false;
++	const choices = value.choices.map((choice) => {
++		if (
++			!isRecord(choice) ||
++			KNOWN_FINISH_REASONS.has(choice.finish_reason) ||
++			!holdsToolCall(choice.message)
++		)
++			return choice;
++		changed = true;
++		return { ...choice, finish_reason: "tool_calls" };
++	});
++	return changed ? { ...value, choices } : value;
++}
+diff --git a/src/lib/server/services/normal-chat-tools/ask-user.ts b/src/lib/server/services/normal-chat-tools/ask-user.ts
+index 01c6a5d..9a64c87 100644
+--- a/src/lib/server/services/normal-chat-tools/ask-user.ts
++++ b/src/lib/server/services/normal-chat-tools/ask-user.ts
+@@ -163,7 +163,7 @@ export function createAskUserTool(ctx: {
+ 	// the way suggest_instruction records a refusal: a later turn replays what the
+ 	// model was told.
+ 	const entryForNothingAsked = (
+-		options: ToolExecutionOptions,
++		options: ToolExecutionOptions<unknown>,
+ 		questions: AskQuestion[],
+ 		reason: NothingAskedReason,
+ 		outputSummary: string,
+@@ -179,7 +179,7 @@ export function createAskUserTool(ctx: {
+ 
+ 	async function execute(
+ 		input: AskUserInput,
+-		options: ToolExecutionOptions,
++		options: ToolExecutionOptions<unknown>,
+ 	): Promise<AskUserModelPayload> {
+ 		const { questions } = input;
+ 		const recordNothingAsked = (
+diff --git a/src/lib/server/services/normal-chat-tools/index.ts b/src/lib/server/services/normal-chat-tools/index.ts
+index 4ecb24b..e3b3bcf 100644
+--- a/src/lib/server/services/normal-chat-tools/index.ts
++++ b/src/lib/server/services/normal-chat-tools/index.ts
+@@ -906,7 +906,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
+ 							inputSchema: fetchUrlInputSchema,
+ 							execute: async (
+ 								input: z.infer<typeof fetchUrlInputSchema>,
+-								options: ToolExecutionOptions,
++								options: ToolExecutionOptions<unknown>,
+ 							) => {
+ 								const safeInput = sanitizeFetchUrlInput(input);
+ 								return executeToolWithEnvelope({
+@@ -1128,7 +1128,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
+ 				),
+ 				execute: async (
+ 					input: z.infer<typeof memoryContextInputSchema>,
+-					options: ToolExecutionOptions,
++					options: ToolExecutionOptions<unknown>,
+ 				) => {
+ 					const safeInput = sanitizeMemoryContextInput(input);
+ 					const historyLookup =
+@@ -1236,7 +1236,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
+ 				),
+ 				execute: async (
+ 					input: z.infer<typeof imageSearchInputSchema>,
+-					options: ToolExecutionOptions,
++					options: ToolExecutionOptions<unknown>,
+ 				) => {
+ 					const safeInput = imageSearchInputSchema.parse(input);
+ 					return executeToolWithEnvelope<Record<string, unknown>>({
+@@ -1412,7 +1412,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
+ 				inputSchema: produceFileModelInputSchema,
+ 				execute: async (
+ 					input: z.infer<typeof produceFileModelInputSchema>,
+-					options: ToolExecutionOptions,
++					options: ToolExecutionOptions<unknown>,
+ 				) => {
+ 					const refuse = (params: {
+ 						input: Record<string, unknown>;
+@@ -1880,7 +1880,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
+ 				inputSchema: runPythonInputSchema,
+ 				execute: async (
+ 					input: z.infer<typeof runPythonInputSchema>,
+-					options: ToolExecutionOptions,
++					options: ToolExecutionOptions<unknown>,
+ 				) => {
+ 					const safeInput = sanitizeRunPythonInput(input);
+ 					return executeToolWithEnvelope({
+@@ -1974,7 +1974,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
+ 				inputSchema: readGeneratedFileInputSchema,
+ 				execute: async (
+ 					input: z.infer<typeof readGeneratedFileInputSchema>,
+-					options: ToolExecutionOptions,
++					options: ToolExecutionOptions<unknown>,
+ 				) => {
+ 					// Parsed with the EXECUTION schema, not the advertised one: it
+ 					// is the only place the undocumented `page` (OQ5, undocumented
+@@ -2095,7 +2095,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
+ 					input: z.infer<
+ 						ReturnType<typeof buildCreateArtifactModelInputSchema>
+ 					>,
+-					options: ToolExecutionOptions,
++					options: ToolExecutionOptions<unknown>,
+ 				) => {
+ 					// Parsed again with the EXECUTION schema (the server's bounds),
+ 					// mirroring read_generated_file's split: a validation failure is
+@@ -2207,7 +2207,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
+ 				inputSchema: readArtifactInputSchema,
+ 				execute: async (
+ 					input: z.infer<typeof readArtifactInputSchema>,
+-					options: ToolExecutionOptions,
++					options: ToolExecutionOptions<unknown>,
+ 				) => {
+ 					return executeToolWithEnvelope<ReadArtifactModelPayload>({
+ 						toolName: "read_artifact",
+@@ -2277,7 +2277,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
+ 				),
+ 				execute: async (
+ 					input: z.infer<typeof editArtifactInputSchema>,
+-					options: ToolExecutionOptions,
++					options: ToolExecutionOptions<unknown>,
+ 				) => {
+ 					const parsedInput = editArtifactInputSchema.safeParse(input);
+ 					if (!parsedInput.success) {
+@@ -2361,7 +2361,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
+ 							inputSchema: filesToolInputSchema,
+ 							execute: async (
+ 								input: z.infer<typeof filesToolInputSchema>,
+-								options: ToolExecutionOptions,
++								options: ToolExecutionOptions<unknown>,
+ 							) => {
+ 								const safeInput = sanitizeFilesToolInput(input);
+ 								return executeToolWithEnvelope({
+@@ -2460,7 +2460,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
+ 							inputSchema: calendarToolInputSchema,
+ 							execute: async (
+ 								input: z.infer<typeof calendarToolInputSchema>,
+-								options: ToolExecutionOptions,
++								options: ToolExecutionOptions<unknown>,
+ 							) => {
+ 								const safeInput = sanitizeCalendarToolInput(input);
+ 								return executeToolWithEnvelope({
+@@ -2543,7 +2543,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
+ 							inputSchema: teamsToolInputSchema,
+ 							execute: async (
+ 								input: z.infer<typeof teamsToolInputSchema>,
+-								options: ToolExecutionOptions,
++								options: ToolExecutionOptions<unknown>,
+ 							) => {
+ 								const safeInput = sanitizeTeamsToolInput(input);
+ 								return executeToolWithEnvelope({
+@@ -2627,7 +2627,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
+ 							inputSchema: emailToolInputSchema,
+ 							execute: async (
+ 								input: z.infer<typeof emailToolInputSchema>,
+-								options: ToolExecutionOptions,
++								options: ToolExecutionOptions<unknown>,
+ 							) => {
+ 								const safeInput = sanitizeEmailToolInput(input);
+ 								return executeToolWithEnvelope({
+@@ -2712,7 +2712,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
+ 							inputSchema: makeImageInputSchema,
+ 							execute: async (
+ 								input: MakeImageInput,
+-								options: ToolExecutionOptions,
++								options: ToolExecutionOptions<unknown>,
+ 							) => {
+ 								return executeToolWithEnvelope<MakeImagePayload>({
+ 									toolName: "make_image",
+@@ -2807,7 +2807,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
+ 							inputSchema: makeVideoInputSchema,
+ 							execute: async (
+ 								input: MakeVideoInput,
+-								options: ToolExecutionOptions,
++								options: ToolExecutionOptions<unknown>,
+ 							) => {
+ 								// What this call has queued, for a timeout that must still say
+ 								// the clip is on its way.
+@@ -2911,7 +2911,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
+ 							inputSchema: photosToolInputSchema,
+ 							execute: async (
+ 								input: z.infer<typeof photosToolInputSchema>,
+-								options: ToolExecutionOptions,
++								options: ToolExecutionOptions<unknown>,
+ 							) => {
+ 								const safeInput = sanitizePhotosToolInput(input);
+ 								return executeToolWithEnvelope({
+@@ -3000,7 +3000,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
+ 							inputSchema: mediaToolInputSchema,
+ 							execute: async (
+ 								input: z.infer<typeof mediaToolInputSchema>,
+-								options: ToolExecutionOptions,
++								options: ToolExecutionOptions<unknown>,
+ 							) => {
+ 								const safeInput = sanitizeMediaToolInput(input);
+ 								return executeToolWithEnvelope({
+@@ -3086,7 +3086,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
+ 							inputSchema: locationToolInputSchema,
+ 							execute: async (
+ 								input: z.infer<typeof locationToolInputSchema>,
+-								options: ToolExecutionOptions,
++								options: ToolExecutionOptions<unknown>,
+ 							) => {
+ 								const safeInput = sanitizeLocationToolInput(input);
+ 								return executeToolWithEnvelope({
+@@ -3167,7 +3167,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
+ 							inputSchema: contactsToolInputSchema,
+ 							execute: async (
+ 								input: z.infer<typeof contactsToolInputSchema>,
+-								options: ToolExecutionOptions,
++								options: ToolExecutionOptions<unknown>,
+ 							) => {
+ 								const safeInput = sanitizeContactsToolInput(input);
+ 								return executeToolWithEnvelope({
+@@ -3248,7 +3248,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
+ 							inputSchema: cyclingToolInputSchema,
+ 							execute: async (
+ 								input: z.infer<typeof cyclingToolInputSchema>,
+-								options: ToolExecutionOptions,
++								options: ToolExecutionOptions<unknown>,
+ 							) => {
+ 								const safeInput = input;
+ 								return executeToolWithEnvelope({
+@@ -3332,7 +3332,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
+ 							inputSchema: reposToolInputSchema,
+ 							execute: async (
+ 								input: z.infer<typeof reposToolInputSchema>,
+-								options: ToolExecutionOptions,
++								options: ToolExecutionOptions<unknown>,
+ 							) => {
+ 								const safeInput = sanitizeReposToolInput(input);
+ 								return executeToolWithEnvelope({
+@@ -3418,7 +3418,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
+ 							inputSchema: tasksToolInputSchema,
+ 							execute: async (
+ 								input: z.infer<typeof tasksToolInputSchema>,
+-								options: ToolExecutionOptions,
++								options: ToolExecutionOptions<unknown>,
+ 							) => {
+ 								const safeInput = sanitizeTasksToolInput(input);
+ 								return executeToolWithEnvelope({
+@@ -3511,7 +3511,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
+ 							),
+ 							execute: async (
+ 								input: z.infer<typeof routingToolInputSchema>,
+-								options: ToolExecutionOptions,
++								options: ToolExecutionOptions<unknown>,
+ 							) => {
+ 								const safeInput = sanitizeRoutingToolInput(input);
+ 								return executeToolWithEnvelope({
+@@ -3652,7 +3652,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
+ 				inputSchema: useSkillInputSchema,
+ 				execute: async (
+ 					input: z.infer<typeof useSkillInputSchema>,
+-					options: ToolExecutionOptions,
++					options: ToolExecutionOptions<unknown>,
+ 				) => {
+ 					const safeInput = { name: input.name.trim() };
+ 					return executeToolWithEnvelope<UseSkillModelPayload>({
+@@ -3781,7 +3781,7 @@ export function createNormalChatTools(ctx: CreateNormalChatToolsContext) {
+ 				inputSchema: suggestInstructionInputSchema,
+ 				execute: async (
+ 					input: z.infer<typeof suggestInstructionInputSchema>,
+-					options: ToolExecutionOptions,
++					options: ToolExecutionOptions<unknown>,
+ 				) => {
+ 					// What the tool call records as its input. Bounded, because
+ 					// the refused case is exactly the one where the text is a
+diff --git a/src/lib/server/services/normal-chat-tools/model-payload-budget.ts b/src/lib/server/services/normal-chat-tools/model-payload-budget.ts
+index b988593..9c0cb46 100644
+--- a/src/lib/server/services/normal-chat-tools/model-payload-budget.ts
++++ b/src/lib/server/services/normal-chat-tools/model-payload-budget.ts
+@@ -136,9 +136,9 @@ export function supportsReadResultBudget(tool: Tool): boolean {
+ 	return !!tool.execute && budgetedExecutors.has(tool.execute);
+ }
+ export function bindReadResultGrant(
+-	options: ToolExecutionOptions,
++	options: ToolExecutionOptions<unknown>,
+ 	grant: ReadResultGrantSpec,
+-): ToolExecutionOptions {
++): ToolExecutionOptions<unknown> {
+ 	const bound = { ...options };
+ 	grants.set(
+ 		bound,
+diff --git a/src/lib/server/services/normal-chat-tools/research-web-tool.ts b/src/lib/server/services/normal-chat-tools/research-web-tool.ts
+index 71ccc5b..8b86aeb 100644
+--- a/src/lib/server/services/normal-chat-tools/research-web-tool.ts
++++ b/src/lib/server/services/normal-chat-tools/research-web-tool.ts
+@@ -107,7 +107,7 @@ export function createResearchWebTool(params: CreateResearchWebToolParams) {
+ 			inputSchema: researchWebInputSchema,
+ 			execute: async (
+ 				input: z.infer<typeof researchWebInputSchema>,
+-				options: ToolExecutionOptions,
++				options: ToolExecutionOptions<unknown>,
+ 			) => {
+ 				const safeInput = sanitizeResearchWebInput(input);
+ 				// readPages is consumed here, not forwarded to Parallel search —
+diff --git a/src/lib/server/services/normal-chat-tools/shared.ts b/src/lib/server/services/normal-chat-tools/shared.ts
+index ac22401..a4d049a 100644
+--- a/src/lib/server/services/normal-chat-tools/shared.ts
++++ b/src/lib/server/services/normal-chat-tools/shared.ts
+@@ -808,7 +808,7 @@ export async function executeToolWithEnvelope<
+ >(params: {
+ 	toolName: string;
+ 	timeoutMs: number;
+-	options: Pick<ToolExecutionOptions, "toolCallId" | "abortSignal">;
++	options: Pick<ToolExecutionOptions<unknown>, "toolCallId" | "abortSignal">;
+ 	recorder: ToolCallRecorder;
+ 	/**
+ 	 * The tool only reads, searches or fetches: running it again changes nothing
+diff --git a/src/lib/server/services/normal-chat-tools/tool-health-hints.ts b/src/lib/server/services/normal-chat-tools/tool-health-hints.ts
+index 9cd9a7b..7a2668e 100644
+--- a/src/lib/server/services/normal-chat-tools/tool-health-hints.ts
++++ b/src/lib/server/services/normal-chat-tools/tool-health-hints.ts
+@@ -9,7 +9,7 @@
+ 
+ import type { ToolHealthSnapshot } from "$lib/server/services/tool-health";
+ 
+-type ToolLike = { description?: string };
++type ToolLike = { description?: unknown };
+ 
+ export function collectDegradedToolHints(
+ 	snapshot: ToolHealthSnapshot | null,
+@@ -33,16 +33,16 @@ export function collectDegradedToolHints(
+ 	return hints;
+ }
+ 
+-export function applyDegradedToolHints<T extends Record<string, ToolLike>>(
++export function applyDegradedToolHints<T extends object>(
+ 	tools: T,
+ 	hints: Map<string, string>,
+ ): T {
+ 	if (hints.size === 0) return tools;
+-	const next: Record<string, ToolLike> = { ...tools };
++	const next = { ...tools } as Record<string, ToolLike>;
+ 	for (const [name, hint] of hints) {
+ 		const entry = next[name];
+ 		if (!entry || typeof entry.description !== "string") continue;
+ 		next[name] = { ...entry, description: `${entry.description} ${hint}` };
+ 	}
+-	return next as T;
++	return next as unknown as T;
+ }

@@ -341,7 +341,23 @@ export async function setMemoryEnabled(
 			const intent = JSON.parse(
 				edit.intent ?? "null",
 			) as ActionIntentRecord | null;
-			if (!intent?.proposal || intent.outcome === "accepted") continue;
+			if (!intent || intent.outcome === "accepted") continue;
+			// It only sent what the person wrote, which is withdrawn below with a
+			// deletion of its own: nothing is left for the Edit to undo.
+			if (!intent.proposal && !intent.rollbackPending) {
+				tx.update(memoryActions)
+					.set({
+						cleanupPending: false,
+						intentJson: JSON.stringify({
+							...intent,
+							outcome: "rejected",
+							rejectionCode: intent.rejectionCode ?? "memory_edit_cancelled",
+						} satisfies ActionIntentRecord),
+					})
+					.where(eq(memoryActions.id, edit.id))
+					.run();
+				continue;
+			}
 			const checkpoint = JSON.parse(edit.checkpoint ?? "null") as Pick<
 				ActionIntentRecord,
 				"dependencyRepair"

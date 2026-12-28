@@ -26,6 +26,7 @@ import { boardJson } from "$lib/shared/artifacts/canvas-body";
 import { sampleBoard } from "$lib/shared/artifacts/canvas-fixtures.test-helpers";
 import { VERSION_SUMMARY } from "$lib/shared/artifacts/version-summaries";
 import { createNormalChatTools } from "../index";
+import { toolCallOptions } from "../tool-options.test-helpers";
 import type { EditArtifactModelPayload } from "./edit";
 
 const NOW = new Date("2026-10-07T09:00:00.000Z");
@@ -117,7 +118,7 @@ function turn() {
 		conversationId,
 		turnId: `turn-${randomUUID()}`,
 	});
-	const options = () => ({ toolCallId: `call-${randomUUID()}`, messages: [] });
+	const options = () => toolCallOptions(`call-${randomUUID()}`);
 	return {
 		getToolCalls,
 		read: (artifactId: string) =>

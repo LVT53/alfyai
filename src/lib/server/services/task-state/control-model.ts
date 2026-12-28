@@ -4,6 +4,7 @@ import {
 	fetchLocalModel,
 	isLocalModelUrl,
 } from "$lib/server/outbound/private-model";
+import { errorLabelForLog } from "$lib/server/services/error-cause";
 import {
 	buildNormalChatModelRunProviderOptions,
 	type NormalChatModelRunProvider,
@@ -170,15 +171,29 @@ function createContextSummarizerProvider(provider: NormalChatModelRunProvider) {
 	});
 }
 
+/**
+ * The origin of an address, for a log line: its path and query can hold a token
+ * and it may carry a password. Nothing for one that is not a web address.
+ */
+function originForLog(url: string): string | null {
+	try {
+		const { protocol, origin } = new URL(url);
+		return protocol === "http:" || protocol === "https:" ? origin : null;
+	} catch {
+		return null;
+	}
+}
+
 /** Shared error handler for context summarizer API call failures */
 function handleContextSummarizerError(
 	error: unknown,
 	config: ReturnType<typeof getConfig>,
 ): void {
 	if (APICallError.isInstance(error)) {
+		const origin = originForLog(config.contextSummarizerUrl);
 		console.warn(
-			`[CONTEXT_SUMMARIZER] Request failed: ${error.statusCode} ${error.message} ` +
-				`(url=${config.contextSummarizerUrl}, model=${config.contextSummarizerModel})`,
+			`[CONTEXT_SUMMARIZER] Request failed: ${errorLabelForLog(error)} ` +
+				`(${origin ? `url=${origin}, ` : ""}model=${config.contextSummarizerModel})`,
 		);
 	}
 }
@@ -212,7 +227,7 @@ export async function requestContextSummarizer(params: {
 	try {
 		const result = await generateText({
 			model: openaiCompatible(provider.modelName),
-			system: params.system,
+			instructions: params.system,
 			messages: [{ role: "user", content: params.user }],
 			maxOutputTokens,
 			temperature: sampling.temperature,
@@ -261,7 +276,7 @@ export async function requestStructuredControlModel<
 	try {
 		const result = await generateText({
 			model: openaiCompatible(provider.modelName),
-			system: params.system,
+			instructions: params.system,
 			messages: [{ role: "user", content: params.user }],
 			output: Output.json(),
 			maxOutputTokens,
@@ -274,9 +289,13 @@ export async function requestStructuredControlModel<
 		const output = result.output as Record<string, unknown>;
 		return output && typeof output === "object" ? (output as T) : null;
 	} catch (error) {
+		// Name and status only: the SDK's error for a reply that does not parse
+		// carries the model's text, which can quote the user.
+		const status = APICallError.isInstance(error)
+			? error.statusCode
+			: undefined;
 		console.error(
-			"[TASK_STATE] Structured control model request failed:",
-			error,
+			`[TASK_STATE] Structured control model request failed: ${error instanceof Error ? error.name : "unknown error"}${status ? ` ${status}` : ""}`,
 		);
 		handleContextSummarizerError(error, config);
 		if (APICallError.isInstance(error)) {

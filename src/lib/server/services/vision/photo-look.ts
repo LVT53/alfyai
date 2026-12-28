@@ -1,9 +1,11 @@
+import { AISDKError } from "ai";
 import { getConfig } from "$lib/server/config-store";
 import {
 	hasLocalDistillEnabled,
 	isCloudModel,
 } from "$lib/server/services/connections/locality";
 import { immichThumbnail } from "$lib/server/services/connections/providers/immich";
+import { errorLabelForLog } from "$lib/server/services/error-cause";
 import {
 	type NormalChatModelRunProvider,
 	resolveNormalChatModelRunProvider,
@@ -72,7 +74,10 @@ async function resolveLocalSeeingProvider(): Promise<NormalChatModelRunProvider 
 	return resolveNormalChatModelRunProvider(modelId, config);
 }
 
+// The app's own errors say why in fixed words. A model call's error does not: its
+// message is the provider's text, which can repeat what it was sent.
 function reasonOf(error: unknown): string {
+	if (AISDKError.isInstance(error)) return errorLabelForLog(error);
 	return error instanceof Error ? error.message : String(error);
 }
 

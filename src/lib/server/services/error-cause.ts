@@ -77,6 +77,26 @@ export function isAbortErrorCause(
 }
 
 /**
+ * A reply that broke off while it was being read. The SDK reports it as an
+ * `APICallError` with the reply's own 2xx status and the real failure as `cause`;
+ * the status says nothing about the failure, so the cause is what is classified.
+ * A 2xx reply that arrived whole and could not be parsed (an SDK error as the
+ * cause) is not one.
+ */
+export function unwrapBrokenReplyError(error: unknown): unknown {
+	if (
+		APICallError.isInstance(error) &&
+		error.statusCode !== undefined &&
+		error.statusCode >= 200 &&
+		error.statusCode < 300 &&
+		error.cause !== undefined &&
+		!AISDKError.isInstance(error.cause)
+	)
+		return error.cause;
+	return error;
+}
+
+/**
  * Structured HTTP status-code extraction, walking the `cause` chain. Shared
  * by every call site that previously re-implemented this lookup locally.
  */
@@ -176,6 +196,7 @@ const PREMATURE_COMPLETION_TERMS = [
 	"before usable assistant answer",
 	"stream ended unexpectedly",
 	"stream closed unexpectedly",
+	"stream ended without a finish reason",
 ];
 const AUTH_TERMS = [
 	"invalid api key",
@@ -201,7 +222,8 @@ function includesAny(message: string, terms: string[]): boolean {
  * technical terms is used only as a last resort for bare `Error(message)`
  * values that carry no other signal.
  */
-export function classifyErrorCause(error: unknown): ErrorCause {
+export function classifyErrorCause(thrown: unknown): ErrorCause {
+	const error = unwrapBrokenReplyError(thrown);
 	if (isAbortErrorCause(error)) return "abort";
 	if (isInvalidPromptErrorCause(error)) return "invalid_request";
 	if (isApiKeyErrorCause(error)) return "auth";
@@ -271,4 +293,128 @@ export function isRetryableErrorCause(cause: ErrorCause): boolean {
  */
 export function isTerminalErrorCause(cause: ErrorCause): boolean {
 	return cause === "abort" || cause === "auth" || cause === "invalid_request";
+}
+
+// What a log line may say about an error. An error can hold a person's words:
+// `APICallError` keeps the request and response bodies and takes the provider's
+// text as its message, the SDK's parse errors quote the model's reply, and
+// `JSON.parse` quotes what it was given. So a message, a stack, a cause or the
+// error itself never goes into the server log after a model call; these do.
+
+export type ErrorLogFacts = {
+	name: string;
+	status?: number;
+	code?: string;
+	cause?: ErrorCause;
+	at?: string[];
+};
+
+const LOGGED_ERROR_NAME = /^[A-Za-z][A-Za-z0-9_.-]{0,63}$/;
+const LOGGED_ERROR_CODE = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
+
+/** The error, then what caused it: `cause`, or a `RetryError`'s last try. */
+function errorChain(error: unknown): CauseLikeError[] {
+	const chain: CauseLikeError[] = [];
+	let current = asCauseLike(error);
+	while (current && !chain.includes(current)) {
+		chain.push(current);
+		current = asCauseLike(
+			current.cause ?? (current as { lastError?: unknown }).lastError,
+		);
+	}
+	return chain;
+}
+
+const MAX_LOGGED_FRAMES = 5;
+// The full form of a V8 frame: `at fn (place:line:column)` or `at place:line:column`,
+// where a place is a file, a `node:` module or a path. A function name is an
+// identifier chain only: V8 names a function after a computed key, which is data.
+const FRAME_FUNCTION = "[A-Za-z_$<][\\w$<>.]*";
+const FRAME_PLACE = "(?:file:\\/\\/|node:|\\/)[^()?#]*:\\d+:\\d+";
+const NAMED_FRAME = new RegExp(
+	`^ {4}at (?:async )?(?:new )?(${FRAME_FUNCTION})(?: \\[as [\\w$]+\\])? \\((${FRAME_PLACE})\\)$`,
+);
+const BARE_FRAME = new RegExp(`^ {4}at (?:async )?(${FRAME_PLACE})$`);
+
+/**
+ * Where the error was thrown. A stack starts with the message, which can hold
+ * anything, lines that look like frames too: frames are read only from what is
+ * left after the exact `name: message` head, and from none when it is not there.
+ */
+function framesForLog(error: unknown): string[] {
+	if (!(error instanceof Error)) return [];
+	const { name, message, stack } = error;
+	if (typeof stack !== "string") return [];
+	const head = name && message ? `${name}: ${message}` : `${name || message}`;
+	if (!stack.startsWith(`${head}\n`)) return [];
+	const frames: string[] = [];
+	for (const line of stack.slice(head.length + 1).split("\n")) {
+		const named = NAMED_FRAME.exec(line);
+		const frame = named
+			? `${named[1]} ${named[2]}`
+			: BARE_FRAME.exec(line)?.[1];
+		if (frame) frames.push(frame);
+		if (frames.length === MAX_LOGGED_FRAMES) break;
+	}
+	return frames;
+}
+
+/** A log line must not fail on the error it is about. */
+function causeForLog(error: unknown): ErrorCause {
+	try {
+		return classifyErrorCause(error);
+	} catch {
+		return "unknown";
+	}
+}
+
+function factsForLog(
+	error: unknown,
+): Pick<ErrorLogFacts, "name" | "status" | "code"> {
+	const chain = errorChain(error);
+	const own =
+		error instanceof Error
+			? error.name === "Error"
+				? error.constructor.name
+				: error.name
+			: typeof error;
+	const name =
+		typeof own === "string" && LOGGED_ERROR_NAME.test(own) ? own : "Error";
+	const status = chain
+		.map((link) => readErrorHttpStatus(link))
+		.find((value) => value !== null);
+	const code = chain
+		.map((link) => link.code)
+		.find(
+			(value): value is string =>
+				typeof value === "string" && LOGGED_ERROR_CODE.test(value),
+		);
+	return {
+		name,
+		...(typeof status === "number" ? { status } : {}),
+		...(code ? { code } : {}),
+	};
+}
+
+/**
+ * The parts of an error that are safe to log: its name, its HTTP status, its
+ * machine code, the kind of failure and where it was thrown, never its text. The
+ * caller adds what failed and for which id.
+ */
+export function errorForLog(error: unknown): ErrorLogFacts {
+	const at = framesForLog(error);
+	return {
+		...factsForLog(error),
+		cause: causeForLog(error),
+		...(at.length ? { at } : {}),
+	};
+}
+
+/**
+ * Name, status and code as one short string, for a line or a stored reason. A
+ * stored reason is shown to the model, so this one does not grow with the log.
+ */
+export function errorLabelForLog(error: unknown): string {
+	const { name, status, code } = factsForLog(error);
+	return [name, status, code].filter((part) => part !== undefined).join(" ");
 }

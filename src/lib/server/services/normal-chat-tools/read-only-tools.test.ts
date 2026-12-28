@@ -55,6 +55,15 @@ const sources = readdirSync(here, { recursive: true })
 	)
 	.map((file) => ({ file, text: readFileSync(join(here, file), "utf8") }));
 
+// `defineTool` (shared.ts) is the envelope with its repeated parts filled in, so
+// a call of it is an envelope call and is read as one below.
+for (const source of sources)
+	if (source.file !== "shared.ts")
+		source.text = source.text.replace(
+			/\bdefineTool(?=[<(])/g,
+			"executeToolWithEnvelope",
+		);
+
 /** Every envelope call that names its tool: the tool, and what it says about reading. */
 function envelopeCalls(): {
 	toolName: string;

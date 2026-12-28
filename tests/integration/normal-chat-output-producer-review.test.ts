@@ -1,6 +1,6 @@
-import type { LanguageModelV3StreamPart } from "@ai-sdk/provider";
+import type { LanguageModelV4StreamPart } from "@ai-sdk/provider";
 import { tool } from "ai";
-import { MockLanguageModelV3 } from "ai/test";
+import { MockLanguageModelV4 } from "ai/test";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { runNormalChatCompletion } from "$lib/server/services/normal-chat-model/completion";
@@ -14,8 +14,8 @@ const usage = {
 	inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
 	outputTokens: { total: 1, text: 1, reasoning: 0 },
 };
-function stream(parts: LanguageModelV3StreamPart[]) {
-	return new ReadableStream<LanguageModelV3StreamPart>({
+function stream(parts: LanguageModelV4StreamPart[]) {
+	return new ReadableStream<LanguageModelV4StreamPart>({
 		start(controller) {
 			for (const part of parts) controller.enqueue(part);
 			controller.close();
@@ -32,7 +32,7 @@ const provider = {
 	maxOutputTokens: 1000,
 	maxModelContext: 32000,
 };
-function dependencies(model: MockLanguageModelV3) {
+function dependencies(model: MockLanguageModelV4) {
 	return {
 		model,
 		maxModelContext: 32000,
@@ -54,10 +54,10 @@ const finish = (reason: "stop" | "tool-calls" | "length" = "stop") =>
 		type: "finish",
 		usage,
 		finishReason: { unified: reason, raw: reason },
-	}) as LanguageModelV3StreamPart;
+	}) as LanguageModelV4StreamPart;
 
 async function run(
-	model: MockLanguageModelV3,
+	model: MockLanguageModelV4,
 	extra: Record<string, unknown> = {},
 	policyExtra: Record<string, unknown> = {},
 	segmentId = "s",
@@ -96,7 +96,7 @@ async function run(
 
 describe("review D: server producer", () => {
 	it("P1: persisted event volume for an ordinary long answer", async () => {
-		const parts: LanguageModelV3StreamPart[] = [
+		const parts: LanguageModelV4StreamPart[] = [
 			{ type: "stream-start", warnings: [] },
 			{ type: "reasoning-start", id: "r" },
 		];
@@ -107,12 +107,13 @@ describe("review D: server producer", () => {
 		for (let i = 0; i < 3000; i++)
 			parts.push({ type: "text-delta", id: "t", delta: "word " });
 		parts.push({ type: "text-end", id: "t" }, finish());
-		const model = new MockLanguageModelV3({
+		const model = new MockLanguageModelV4({
 			doStream: async () => ({ stream: stream(parts) }),
 		});
 		// a realistic scope: segment id is a sha256 hex in production
 		const sha = "a".repeat(64);
 		const { output, result } = await run(model, {}, { turnId: sha }, sha);
+		if (!result.continuation) throw new Error("No continuation snapshot");
 		const json = JSON.stringify({
 			version: 1,
 			events: result.continuation.events,
@@ -132,7 +133,7 @@ describe("review D: server producer", () => {
 	});
 
 	it("P2: a provider that reuses one text id twice inside a step merges two blocks into one", async () => {
-		const model = new MockLanguageModelV3({
+		const model = new MockLanguageModelV4({
 			doStream: async () => ({
 				stream: stream([
 					{ type: "stream-start", warnings: [] },
@@ -160,7 +161,7 @@ describe("review D: server producer", () => {
 	});
 
 	it("P3: every produced event survives the browser decoder", async () => {
-		const model = new MockLanguageModelV3({
+		const model = new MockLanguageModelV4({
 			doStream: async () => ({
 				stream: stream([
 					{ type: "stream-start", warnings: [] },
@@ -189,7 +190,7 @@ describe("review D: server producer", () => {
 
 	it("P4: tool step with prose then clean step; closing never needed; roles by step", async () => {
 		let calls = 0;
-		const model = new MockLanguageModelV3({
+		const model = new MockLanguageModelV4({
 			doStream: async () => {
 				calls++;
 				return {

@@ -25,6 +25,7 @@ import {
 	PROBLEM_STATUS_WORDS,
 	REASON_WORDS,
 	STATE_WORDS,
+	WAIT_WORDS,
 } from "./memory-health-words";
 
 const NOW = "2026-12-27T12:00:00.000Z";
@@ -170,6 +171,7 @@ function everyKey(): I18nKey[] {
 		...Object.values(MEMORY_PROBLEM_GROUPS).map((group) => group.labelKey),
 		...Object.values(KIND_WORDS),
 		...Object.values(PROBLEM_STATUS_WORDS),
+		...Object.values(WAIT_WORDS),
 		...Object.values(HINDSIGHT_WORDS).map((words) => words.label),
 		...Object.values(ACTION_WORDS).flatMap(({ confirm, ...words }) => [
 			...Object.values(words),
@@ -254,10 +256,18 @@ describe("the sentence at the top", () => {
 			expect(headline.tone).not.toBe("success");
 			expect(headline.everybody).toBe(true);
 		}
-		for (const status of HINDSIGHT_STATUSES.filter(
-			(status) => status !== "ok" && status !== "not_checked",
-		))
+		for (const status of HINDSIGHT_STATUSES.filter((status) => status !== "ok"))
 			expect(healthHeadline(report(), status).tone).not.toBe("success");
+	});
+
+	it("does not call Memory all right before Hindsight has answered", () => {
+		for (const status of [null, "not_checked"] as const) {
+			expect(title(report(), status)).toBe("unknown");
+			expect(title(report({ waiting: 1 }), status)).toBe("unknown");
+			// What is known to be wrong is still said.
+			expect(title(report({ needsAttention: 1 }), status)).toBe("attention");
+		}
+		expect(title(report(), "ok")).toBe("fine");
 	});
 
 	it.each(NUMBERS)("says it of %s", (_name, overall, said) => {
@@ -333,11 +343,6 @@ describe("the sentence at the top", () => {
 			"admin.memoryHealth.headline.leftoversText",
 		);
 	});
-
-	it("does not wait for Hindsight's answer", () => {
-		expect(title(report(), null)).toBe("fine");
-		expect(title(report({ waiting: 4 }), null)).toBe("working");
-	});
 });
 
 describe("grouped problems", () => {
@@ -374,6 +379,24 @@ describe("grouped problems", () => {
 		expect(title({ status: "retrying", group: "too_slow", code: "x" })).toBe(
 			"admin.memoryHealth.problem.tooSlow",
 		);
+	});
+
+	it("says what the oldest work waits for, when nothing failed", () => {
+		const [line] = groupProblems([
+			problem({
+				kind: "cleanup",
+				status: "unfinished",
+				waitsFor: "other_work",
+				group: "too_slow",
+				code: "native_bank_busy_waiting",
+			}),
+		]);
+		expect(line).toMatchObject({
+			title: "admin.memoryHealth.waitsFor.otherWork",
+			status: "unfinished",
+			count: 1,
+			hint: null,
+		});
 	});
 
 	it("says what a second try cannot solve, and only of messages", () => {

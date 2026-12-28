@@ -114,7 +114,7 @@ async function generateTitleWithAiSdk(
 
 		const result = await generateText({
 			model: openaiCompatible(resolvedModelName),
-			system: systemContent,
+			instructions: systemContent,
 			messages: nonSystemMessages as Array<{
 				role: "system" | "user" | "assistant";
 				content: string;
@@ -508,7 +508,6 @@ export async function generateTitle(
 		console.info("[TITLE_GENERATE] Fallback: language mismatch", {
 			expected: language,
 			got: titleRead,
-			cleanedTitle,
 		});
 		return fallbackTitle(userMessage);
 	}

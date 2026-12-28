@@ -1,0 +1,303 @@
+// Provider failover through the real completion engine and the real AI SDK,
+// with fake providers behind `fetch`. Production runs with failover on
+// (MODEL_TIMEOUT_FAILOVER_ENABLED, a 10 s first-output timeout, a provider model
+// as the target), so each scenario is driven the way production meets it, on
+// both transports where it can happen at all.
+import { tool } from "ai";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
+import type { ModelId } from "$lib/model-types";
+import { getConfig } from "$lib/server/config-store";
+import type { NormalChatContinuationSnapshot } from "$lib/server/services/normal-chat-model";
+import {
+	type NormalChatOutputEvent,
+	projectNormalChatOutput,
+} from "$lib/shared/normal-chat-output";
+
+const records = vi.hoisted(() => ({
+	providers: new Map<string, unknown>(),
+	models: new Map<string, Array<Record<string, unknown>>>(),
+	// While set, the provider lookup waits: the moment a failover target is being resolved.
+	gate: null as Promise<void> | null,
+	waiting: 0,
+	// While set, the fallback's stored key cannot be read.
+	brokenKey: false,
+}));
+vi.mock("$lib/server/services/providers", () => ({
+	getProviderByName: async () => null,
+	getProviderWithSecrets: async (id: string) => {
+		if (records.gate) {
+			records.waiting++;
+			await records.gate;
+		}
+		return records.providers.get(id) ?? null;
+	},
+	decryptApiKey: () => {
+		if (records.brokenKey)
+			throw new Error("the stored key cannot be decrypted");
+		return "synthetic";
+	},
+}));
+vi.mock("$lib/server/services/provider-models", () => ({
+	listEnabledProviderModels: async (id: string) => records.models.get(id) ?? [],
+	getProviderModel: async (id: string) =>
+		[...records.models.values()].flat().find((m) => m.id === id) ?? null,
+}));
+
+import {
+	runPlainNormalChatModelRun,
+	runStreamingNormalChatModelRun,
+} from "$lib/server/services/normal-chat-model";
+
+import {
+	answerAfter,
+	type Ctx,
+	dyingWire,
+	failWith,
+	fakeNetwork,
+	hang,
+	httpFailure,
+	messagesOf,
+	modelRow,
+	providerRecord,
+	respond,
+	TRANSPORTS,
+	type Transport,
+	timeoutError,
+} from "$lib/server/services/normal-chat-model/failover.test-helpers";
+
+const primary = {
+	id: "p",
+	name: "openai",
+	displayName: "Primary",
+	baseUrl: "https://completion.invalid/v1",
+	modelName: "primary-model",
+	apiKey: "synthetic",
+	requestTimeoutMs: 300000,
+	maxOutputTokens: 1000,
+	maxModelContext: 32000,
+};
+const PRIMARY = "completion.invalid";
+const FALLBACK = "fallback.invalid";
+const SPECIFIC = "specific.invalid";
+type Options = {
+	/** Source model with a per-model fallback, then the global target: the chain's two hops. */
+	chain?: boolean;
+	failover?: boolean;
+	fallbackWindow?: number;
+	message?: string;
+	refuseFallbackProjection?: boolean;
+	/** What the primary's tool does instead of returning its evidence. */
+	primaryTool?: () => Promise<unknown>;
+};
+function setup(transport: Transport, options: Options = {}) {
+	const network = fakeNetwork(transport);
+	const ran = { primary: 0, fallback: 0 };
+	const output: NormalChatOutputEvent[] = [];
+	let snapshot: NormalChatContinuationSnapshot | undefined;
+	const abort = new AbortController();
+	const hooks: {
+		event?: (event: NormalChatOutputEvent) => void;
+		snapshot?: (snapshot: NormalChatContinuationSnapshot) => void;
+		attempt?: (providerId: string) => void | Promise<void>;
+	} = {};
+	records.providers.set("fb", providerRecord("fb", FALLBACK));
+	records.models.set("fb", [
+		modelRow("fbm", "fb", {
+			name: "fallback-model",
+			maxModelContext: options.fallbackWindow ?? 32000,
+		}),
+	]);
+	if (options.chain) {
+		records.providers.set("source", providerRecord("source", PRIMARY));
+		records.providers.set("specific", providerRecord("specific", SPECIFIC));
+		records.models.set("source", [
+			modelRow("source-model", "source", {
+				fallbackProviderModelId: "specific-model",
+			}),
+		]);
+		records.models.set("specific", [modelRow("specific-model", "specific")]);
+	}
+	const source = options.chain
+		? { ...primary, id: "source", modelName: "source-model" }
+		: primary;
+	const lookup = (
+		side: "primary" | "fallback",
+		result: unknown,
+		run?: () => Promise<unknown>,
+	) =>
+		tool({
+			inputSchema: z.object({}),
+			execute: async () => {
+				ran[side]++;
+				return run ? run() : result;
+			},
+		});
+	const config = getConfig();
+	const args = {
+		provider: source,
+		modelId: (options.chain
+			? "provider:source:source-model"
+			: "model1") as ModelId,
+		runtimeConfig: {
+			...config,
+			modelTimeoutFailoverEnabled: options.failover ?? true,
+			modelTimeoutFailoverTargetModel: "provider:fb:fbm" as ModelId,
+			modelTimeoutFailoverTimeoutMs: 10000,
+		},
+		messages: [
+			{ role: "user" as const, content: options.message ?? "Find it" },
+		],
+		tools: {
+			lookup: lookup(
+				"primary",
+				{ fact: "SETTLED-EVIDENCE" },
+				options.primaryTool,
+			),
+		},
+		abortSignal: abort.signal,
+		fetch: network.fetch,
+		completionPolicy: {
+			turnId: "t",
+			segmentId: "s",
+			deadlineAt: Date.now() + 300000,
+			totalTimeoutMs: 300000,
+			onOutputEvent: (event: NormalChatOutputEvent) => {
+				output.push(event);
+				hooks.event?.(event);
+			},
+			onSnapshot: (next: NormalChatContinuationSnapshot) => {
+				snapshot = next;
+				hooks.snapshot?.(next);
+			},
+			forAttempt: async (context: {
+				provider: { id: string };
+				toolsAllowed: boolean;
+			}) => {
+				await hooks.attempt?.(context.provider.id);
+				const base = { classifyExecution: () => "succeeded" as const };
+				if (context.provider.id === source.id) return base;
+				return {
+					...base,
+					tools: context.toolsAllowed
+						? { lookup: lookup("fallback", { fact: "FALLBACK-EVIDENCE" }) }
+						: undefined,
+					projectContext: options.refuseFallbackProjection
+						? () => null
+						: ({
+								system,
+								messages,
+							}: {
+								system?: string;
+								messages: Parameters<typeof JSON.stringify>[0];
+							}) => ({ system, messages }),
+				};
+			},
+		},
+	};
+	const run = async () => {
+		if (transport === "plain")
+			await runPlainNormalChatModelRun(
+				args as unknown as Parameters<typeof runPlainNormalChatModelRun>[0],
+			);
+		else
+			for await (const _event of runStreamingNormalChatModelRun(
+				args as unknown as Parameters<typeof runStreamingNormalChatModelRun>[0],
+			)) {
+			}
+	};
+	return {
+		network,
+		ran,
+		output,
+		abort,
+		hooks,
+		run,
+		get snapshot() {
+			return snapshot;
+		},
+		get completion() {
+			return output.findLast((event) => event.type === "completion")
+				?.completion;
+		},
+		/** One row per attempt: who, in which phase, how it ended, and what it is charged. */
+		get attempts() {
+			return (snapshot?.usage ?? []).map((u) => ({
+				provider: u.providerId,
+				phase: u.phase,
+				outcome: u.outcome,
+				stop: u.safeStopCause,
+				input: u.inputTokens,
+				known: u.complete,
+			}));
+		},
+		get answer() {
+			return projectNormalChatOutput(output).answer;
+		},
+	};
+}
+
+afterEach(() => {
+	vi.useRealTimers();
+	records.providers.clear();
+	records.models.clear();
+	records.gate = null;
+	records.waiting = 0;
+	records.brokenKey = false;
+});
+
+
+import { appendFileSync } from "node:fs";
+const enc = new TextEncoder();
+const ck = (delta: any, fin: any = null, top: any = {}) => `data: ${JSON.stringify({ id: "r", object: "chat.completion.chunk", created: 1, model: "m", choices: [{ index: 0, delta, finish_reason: fin }], ...top })}\n\n`;
+const tc = ck({ tool_calls: [{ index: 0, id: "c1", type: "function", function: { name: "lookup", arguments: "{}" } }] });
+const DONE = "data: [DONE]\n\n";
+const er = (e: any) => `data: ${JSON.stringify({ error: e })}\n\n`;
+const wire = (...p: string[]) => () => new Response(new ReadableStream<Uint8Array>({ start(c) { for (const x of p) c.enqueue(enc.encode(x)); c.close(); } }), { headers: { "content-type": "text/event-stream" } });
+const cases: Record<string, string[]> = {
+	"A text, clean close, no DONE, no finish": [ck({ content: "half" })],
+	"B tool, clean close, no DONE, no finish": [tc],
+	"C text then server_error chunk then DONE": [ck({ content: "half" }), er({ message: "boom", type: "server_error" }), DONE],
+	"C2 text then error code 503 then DONE": [ck({ content: "half" }), er({ message: "boom", code: 503 }), DONE],
+	"C3 error-only overloaded then DONE": [er({ message: "overloaded", type: "overloaded_error" }), DONE],
+	"C4 error-only 'x' code rate_limit": [er({ message: "x", code: "rate_limit_exceeded" }), DONE],
+	"D tool then error chunk then DONE": [tc, er({ message: "boom", type: "server_error" }), DONE],
+	"D2 tool then error chunk, close": [tc, er({ message: "boom", type: "server_error" })],
+	"E text, DONE, no finish": [ck({ content: "whole" }), DONE],
+	"F tool, DONE, no finish": [tc, DONE],
+	"G tool, finish empty string, DONE": [tc, ck({}, ""), DONE],
+	"H tool, finish 'eos', DONE": [tc, ck({}, "eos"), DONE],
+	"I nothing but DONE": [DONE],
+	"J text, finish 'eos', DONE": [ck({ content: "whole" }), ck({}, "eos"), DONE],
+	"K reasoning only, DONE": [ck({ reasoning_content: "think" }), DONE],
+	"L tool, finish length": [tc, ck({}, "length"), DONE],
+	"M bad json chunk then DONE": [ck({ content: "half" }), "data: {oops\n\n", DONE],
+	"N tool then bad json then DONE": [tc, "data: {oops\n\n", DONE],
+};
+
+const mk: Record<string, () => Error> = {
+	terminated: () => Object.assign(new TypeError("terminated"), { cause: Object.assign(new Error("other side closed"), { code: "UND_ERR_SOCKET" }) }),
+	econnreset: () => Object.assign(new Error("read ECONNRESET"), { code: "ECONNRESET" }),
+	socket: () => new Error("socket hang up"),
+	timeout: () => timeoutError(),
+};
+const drop = (e: () => Error, ms: number, ...parts: string[]) => () => new Response(new ReadableStream<Uint8Array>({ start(c) { for (const x of parts) c.enqueue(enc.encode(x)); setTimeout(() => c.error(e()), ms); } }), { headers: { "content-type": "text/event-stream" } });
+const starts: Record<string, string[]> = { nothing: [], text: [ck({ content: "half" })], "two texts": [ck({ content: "half" }), ck({ content: " more" })], tool: [tc] };
+describe("probe3", () => {
+	it.each(Object.keys(mk).flatMap((e) => Object.keys(starts).map((s) => [e, s])))("%s %s", async (e, st) => {
+		const h = setup("streaming");
+		h.network.script(PRIMARY, drop(mk[e], 60, ...starts[st]), (c) => respond(c.transport, { text: "primary second" }), (c) => respond(c.transport, { text: "third" }));
+		h.network.script(FALLBACK, (c) => respond(c.transport, { text: "fallback answer" }));
+		await h.run();
+		appendFileSync(process.env.OUT as string, `${e} after ${st}`.padEnd(32) + JSON.stringify({ p: h.network.to(PRIMARY).length, f: h.network.to(FALLBACK).length, ran: h.ran.primary, out: h.completion?.outcome, w: h.completion?.workingStopCause, ans: h.answer }) + "\n");
+	});
+});
+describe("old path", () => {
+	it.each([...Object.keys(mk), "cleanclose", "innerTimeout"])("%s", async (e) => {
+		const h = setup("streaming");
+		records.providers.set("fb", providerRecord("fb", FALLBACK)); const seen: string[] = []; const hosts: string[] = []; let n = 0;
+		const f = (async (u: any, i: any) => { const host = new URL(String(u)).host; hosts.push(host); if (host === FALLBACK) return respond("streaming", { text: "fallback" }); n++; if (e === "cleanclose") return wire()(); if (e === "innerTimeout") return new Response(new ReadableStream({ start(c) { i.signal.addEventListener("abort", () => c.error(i.signal.reason)); } }), { headers: { "content-type": "text/event-stream" } }); return drop(mk[e], 30)(); }) as any;
+		for await (const x of runStreamingNormalChatModelRun({ provider: { ...primary, requestTimeoutMs: e === "innerTimeout" ? 100 : 300000 }, modelId: "model1", runtimeConfig: { ...getConfig(), modelTimeoutFailoverEnabled: true, modelTimeoutFailoverTargetModel: "provider:fb:fbm", modelTimeoutFailoverTimeoutMs: 10000 }, messages: [{ role: "user", content: "q" }], fetch: f, maxRetries: 0 } as any)) seen.push(x.type + (x.type === "error" ? ":" + (x as any).error : x.type === "text_delta" ? ":" + (x as any).text : ""));
+		appendFileSync(process.env.OUT as string, `OLD ${e}`.padEnd(32) + JSON.stringify({ hosts, seen }) + "\n");
+	});
+});

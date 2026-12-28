@@ -70,7 +70,7 @@ beforeEach(() => {
 });
 
 it("lets the model see and correct a settled produce_file failure (the tool's own same-turn retry budget)", async () => {
-	const { MockLanguageModelV3 } = await import("ai/test");
+	const { MockLanguageModelV4 } = await import("ai/test");
 	const { tool } = await import("ai");
 	const { z } = await import("zod");
 	const { createToolCallRecorder, executeToolWithEnvelope } = await import(
@@ -92,7 +92,7 @@ it("lets the model see and correct a settled produce_file failure (the tool's ow
 		inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
 		outputTokens: { total: 1, text: 1, reasoning: 0 },
 	};
-	const model = new MockLanguageModelV3({
+	const model = new MockLanguageModelV4({
 		doGenerate: async () => {
 			const n = generations++;
 			if (n < 2)
