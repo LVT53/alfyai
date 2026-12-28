@@ -2407,6 +2407,8 @@ const settingsDict = {
 			"Three messages were left out within a day, so the app stopped repairing by itself. The cause is probably bigger than a single message.",
 		"admin.memoryHealth.reason.deletionFailed":
 			"Something this person deleted may still be in Hindsight, because the deletion did not finish.",
+		"admin.memoryHealth.reason.messageLeftOut":
+			"A message this person still has in a chat is missing from what Alfy remembers. The app tried to learn it again three times, without success. This is probably a fault in the app, so somebody should look into it.",
 		"admin.memoryHealth.reason.runningTooLong":
 			"Alfy has been working on the same thing for far too long.",
 		"admin.memoryHealth.reason.waitingTooLong":
@@ -5001,6 +5003,8 @@ const settingsDict = {
 			"Egy napon belül három üzenet maradt ki, ezért az alkalmazás abbahagyta az automatikus javítást. A baj valószínűleg nem egyetlen üzenettel van.",
 		"admin.memoryHealth.reason.deletionFailed":
 			"Amit a felhasználó törölt, abból maradhatott valami a Hindsightban, mert a törlés nem fejeződött be.",
+		"admin.memoryHealth.reason.messageLeftOut":
+			"A felhasználó egyik üzenete még megvan egy beszélgetésben, de hiányzik abból, amit Alfy megjegyzett. Az alkalmazás háromszor próbálta újra feldolgozni, sikertelenül. Ez valószínűleg az alkalmazás hibája, ezért valakinek utána kell néznie.",
 		"admin.memoryHealth.reason.runningTooLong":
 			"Alfy túl régóta dolgozik ugyanazon.",
 		"admin.memoryHealth.reason.waitingTooLong":

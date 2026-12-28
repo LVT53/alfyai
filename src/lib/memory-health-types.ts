@@ -44,6 +44,8 @@ export type MemoryAccountReason =
 	| "repeated_set_asides"
 	/** `needs_look`: something the person deleted may still be in Hindsight. */
 	| "deletion_failed"
+	/** `needs_look`: a message is missing from Memory, and learning it again did not help. */
+	| "message_left_out"
 	/** `stuck` */
 	| "running_too_long"
 	| "waiting_too_long"

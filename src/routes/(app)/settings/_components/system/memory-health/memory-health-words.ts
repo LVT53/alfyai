@@ -134,6 +134,7 @@ export const REASON_WORDS: Readonly<Record<MemoryAccountReason, I18nKey>> = {
 	hindsight_away: "admin.memoryHealth.reason.hindsightAway",
 	repeated_set_asides: "admin.memoryHealth.reason.repeatedSetAsides",
 	deletion_failed: "admin.memoryHealth.reason.deletionFailed",
+	message_left_out: "admin.memoryHealth.reason.messageLeftOut",
 	running_too_long: "admin.memoryHealth.reason.runningTooLong",
 	waiting_too_long: "admin.memoryHealth.reason.waitingTooLong",
 	deletion_waiting: "admin.memoryHealth.reason.deletionWaiting",

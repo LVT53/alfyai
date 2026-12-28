@@ -12,6 +12,11 @@ import { neverSentAgain } from "./bank-repair-steps";
 import { NativeMemoryError } from "./contracts";
 import { BANK_REPAIR_WAITING } from "./delivery-policy";
 import { recordRefusedSourceEdit } from "./edited-resend";
+import {
+	forgottenLongEnough,
+	learnsForgotten,
+	recordForgotten,
+} from "./forgotten-messages";
 import type { HindsightClient } from "./hindsight-client";
 import { parseJsonRecord } from "./internal-json";
 import { retainEndRecorded } from "./revisions";
@@ -101,6 +106,7 @@ export async function runBankRepair(
 	client: HindsightClient,
 ): Promise<void> {
 	const { row } = ctx;
+	if (learnsForgotten(row)) return relearnForgotten(ctx, client);
 	const sourceId = repairedSourceId(row);
 	if (!sourceId) throw new NativeMemoryError("memory_source_missing", false);
 	const startedAt = Date.now();
@@ -210,6 +216,59 @@ export async function runBankRepair(
 				.set({ cleanupSettled: true })
 				.where(eq(memoryDeliveryJobs.id, row.id))
 				.run();
+		},
+	});
+}
+
+/**
+ * The same job kind, for a bank's messages that nobody owes any more
+ * (`forgotten-messages.ts`). It deletes whatever Hindsight may still hold of
+ * them, and records them once more in its last write: also what one of them says
+ * now that is on the page, when an earlier wording of it is held. Whatever stops it before that changes nothing they are found by, so the
+ * next look finds them again. Something at work in the bank by then ends it.
+ */
+async function relearnForgotten(
+	ctx: JobRunContext<typeof memoryDeliveryJobs>,
+	client: HindsightClient,
+) {
+	const { row } = ctx;
+	const startedAt = Date.now();
+	const read = (tx: Tx) =>
+		forgottenLongEnough(tx, row.userId, row.bankId, row.id, startedAt);
+	const found = db.transaction(read);
+	if (!found.length) {
+		await ctx.succeed();
+		return;
+	}
+	const ids = new Set(found.map(({ living }) => living.id));
+	const still = (tx: Tx) => read(tx).filter(({ living }) => ids.has(living.id));
+	// A retain still at work would write its facts after the delete.
+	if ((await client.pendingOperations()).length) throw stillWaiting(startedAt);
+	const documents = new Set(
+		found.flatMap(({ lineage }) => lineage.map(({ id }) => id)),
+	);
+	for (const id of documents) {
+		ctx.signal.throwIfAborted();
+		await client.deleteDocument(id, () => {
+			if (db.transaction(still).length !== ids.size)
+				throw new NativeMemoryError("memory_source_control_changed", true);
+		});
+	}
+	if ((await client.pendingOperations()).length) throw stillWaiting(startedAt);
+	if (
+		(await client.list()).some(({ document_id }) =>
+			documents.has(document_id ?? ""),
+		)
+	)
+		throw new NativeMemoryError("memory_cleanup_incomplete", true);
+	await ctx.succeed({
+		apply: (tx) => {
+			const recorded = recordForgotten(tx, still(tx));
+			console.warn("[MEMORY] Messages nobody owed are learned again", {
+				bankId: row.bankId,
+				count: recorded.length,
+				sourceIds: recorded.map(({ id }) => id),
+			});
 		},
 	});
 }

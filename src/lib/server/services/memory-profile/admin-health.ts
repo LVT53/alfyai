@@ -50,6 +50,7 @@ import {
 	NATIVE_WAIT_CODES,
 	UNPUBLISHED_CHAT_FACTS,
 } from "./delivery-policy";
+import { readForgotten } from "./forgotten-messages";
 import { hindsightAwayDuringTries } from "./hindsight-evidence";
 import { RETAIN_RESENT_FROM } from "./revisions";
 import {
@@ -221,6 +222,8 @@ interface RepairReading {
 	limited: Set<string>;
 	/** Since when, epoch ms, Hindsight has done nothing for these people's chats. */
 	hindsightSince: Map<string, number>;
+	/** The people with a message that nobody owes: tried again, or tried enough. */
+	forgotten: Map<string, NonNullable<MemoryAccountSituation["forgotten"]>>;
 }
 
 /**
@@ -238,6 +241,7 @@ function readRepairs(tx: Tx, userId: string | null): RepairReading {
 		closed: new Set(),
 		limited: new Set(),
 		hindsightSince: new Map(),
+		forgotten: new Map(),
 	};
 	const away = (person: string, since: number) =>
 		reading.hindsightSince.set(
@@ -250,6 +254,14 @@ function readRepairs(tx: Tx, userId: string | null): RepairReading {
 		reading.goesOn.push(...deletionsGoingOn(tx));
 	} catch {
 		// Then they show as failed, and the tick logs which one it cannot read.
+	}
+	try {
+		const { trying, leftOut, jobIds } = readForgotten(tx, userId);
+		reading.goesOn.push(...jobIds);
+		for (const person of trying) reading.forgotten.set(person, "trying");
+		for (const person of leftOut) reading.forgotten.set(person, "left_out");
+	} catch {
+		// As above: the tick logs it.
 	}
 	for (const person of peopleWithFailures(tx, userId)) {
 		let outlook: ReturnType<typeof readRepairOutlook>;
@@ -746,6 +758,11 @@ export interface MemoryAccountSituation {
 	bankClosed: boolean;
 	/** Since when Hindsight has done nothing for the account's chats, or null. */
 	hindsightSince: number | null;
+	/**
+	 * A message still said is off the page with nobody to learn it again
+	 * (`forgotten-messages.ts`): the net has tries left for it, or has none.
+	 */
+	forgotten?: "trying" | "left_out" | null;
 }
 
 interface Finding {
@@ -936,7 +953,14 @@ const STATE_RULES: Readonly<
 					jobs.filter((job) => isDeletion(job) && ended(job) && !job.goesOn),
 					"endedAt",
 					"deletion_failed",
+				) ??
+				// Only where nothing else says what is wrong.
+				(situation.forgotten === "left_out" &&
+				!(["worker_missing", "stuck", "failed"] as const).some((state) =>
+					STATE_RULES[state].when(situation),
 				)
+					? { since: null, reason: "message_left_out" }
+					: null)
 			);
 		},
 	},
@@ -1012,19 +1036,21 @@ const STATE_RULES: Readonly<
 		attention: false,
 		// All that is left, so not while a repair is still at work beside it, or a
 		// pause holds something up.
-		when: ({ account, jobs }) => {
+		when: ({ account, jobs, forgotten }) => {
 			if (repairAtWork(account, jobs) || heldUp(account, jobs).length)
 				return null;
 			const left = jobs.filter((job) => job.setAside);
 			const found = first(left, "endedAt");
-			return found && total(left) >= MEMORY_HEALTH_LIMITS.manySetAside
-				? { ...found, reason: "many_set_aside", attention: true }
-				: found;
+			if (found && total(left) >= MEMORY_HEALTH_LIMITS.manySetAside)
+				return { ...found, reason: "many_set_aside", attention: true };
+			return forgotten === "trying" ? null : found;
 		},
 	},
 	repairing: {
 		attention: false,
-		when: ({ account, jobs }) => repairAtWork(account, jobs),
+		when: ({ account, jobs, forgotten }) =>
+			repairAtWork(account, jobs) ??
+			(forgotten === "trying" ? { since: null } : null),
 	},
 	paused: {
 		attention: false,
@@ -1279,6 +1305,9 @@ function readHealth(userId: string | null): Read {
 				learns(account) && account.pausedAt === null && worker.workerEnabled
 					? (repairs.hindsightSince.get(account.userId) ?? null)
 					: null,
+			forgotten: worker.workerEnabled
+				? (repairs.forgotten.get(account.userId) ?? null)
+				: null,
 		});
 		const waiting = jobs.filter(waits);
 		return {
