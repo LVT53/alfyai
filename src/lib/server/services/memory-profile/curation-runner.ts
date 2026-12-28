@@ -49,6 +49,7 @@ import {
 } from "./curation";
 import {
 	type ActionIntentRecord,
+	isMigratedChange,
 	parseActionIntent,
 	type Replacement,
 	type ReplayCheck,
@@ -3214,10 +3215,7 @@ export async function leaveOutTakenAway(
 			for (const id of await repeatsOf(
 				source,
 				{
-					// From a version that never was on the page nothing was taken away.
-					earlier: lineage.flatMap(({ text, acceptedGeneration }) =>
-						acceptedGeneration ? [text] : [],
-					),
+					earlier: takenFrom(lineage, changes),
 					kept,
 					now: source.text,
 					facts: unfamiliar,
@@ -3280,6 +3278,32 @@ export async function leaveOutTakenAway(
 		await native.settle(client, [await client.consolidate()], ctx.signal);
 	}
 	return left;
+}
+
+/**
+ * What a message said before that something may have been taken away from: its
+ * versions that were on the page. Of one that never was, only what the person
+ * had removed or corrected before Hindsight, in the words they saw. Where those
+ * are gone, nothing tells it from the rest, and it is all that version said.
+ */
+function takenFrom(
+	lineage: Source[],
+	changes: ReturnType<typeof pageChangesOn>,
+): string[] {
+	const migrated = changes.filter(({ action }) =>
+		isMigratedChange(action.kind),
+	);
+	return [
+		...new Set(
+			lineage.flatMap(({ id, text, acceptedGeneration }) =>
+				acceptedGeneration
+					? [text]
+					: migrated
+							.filter(({ intent }) => intent.sourceIds.includes(id))
+							.map(({ intent }) => intent.before || text),
+			),
+		),
+	];
 }
 
 /** Which of these unfamiliar facts repeat something taken away: by the rule in force. */

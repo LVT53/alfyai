@@ -255,6 +255,17 @@ export function parseActionIntent(json: string | null): ActionIntentRecord {
 }
 
 /**
+ * What the person did before Hindsight, as `migration.ts` writes it down. It has
+ * no job: the first delivery of each message it names carries it out, and
+ * nothing marks it as done (`cleanupPending` stays, with no outcome). So it
+ * counts wherever a message is learned again, and must not be looked for where
+ * a change is unfinished, holds a publication, or is ended, retried or shown.
+ */
+export const MIGRATED_CHANGES = ["migration_edit", "migration_remove"];
+export const isMigratedChange = (kind: string) =>
+	MIGRATED_CHANGES.includes(kind);
+
+/**
  * The messages and notes a change made on the Memory page rests on, for as long
  * as it stands: an accepted Edit, or a Remove from the moment it was asked for.
  * This is the one answer to "did the person take something away from this
