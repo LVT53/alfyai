@@ -470,11 +470,12 @@ async function administrationSays(c: SteadyAccount, hours: number) {
 	};
 	say();
 	while (Date.now() < from + hours * 3_600_000) {
-		// The worker's own pace where something is to change, longer steps between.
-		const minute = (Date.now() - from) / 60_000;
-		const close = minute < 10 || (minute >= 115 && minute < 125);
-		vi.setSystemTime(Date.now() + (close ? 30_000 : 300_000));
+		vi.setSystemTime(Date.now() + 30_000);
 		touchLanes("memory:probe");
+		// The worker is there all the time; between what is to change, every tenth
+		// of its ticks is enough.
+		const minute = (Date.now() - from) / 60_000;
+		if (minute > 10 && (minute < 115 || minute > 125) && minute % 5) continue;
 		await retryDeletions(queue);
 		await coordinateBankRepairs(queue);
 		await c.f.drain();

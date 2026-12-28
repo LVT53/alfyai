@@ -664,6 +664,11 @@ const CASES: Case[] = [
 		{ state: "stuck", reason: "edit_held", since: 3 * HOUR },
 	],
 	[
+		"the same, the worker back a minute ago",
+		{ served: MIN, jobs: [halfDoneEdit({ made: 3 * HOUR })] },
+		{ state: "repairing", since: MIN },
+	],
+	[
 		"the same, while it has its next try",
 		{
 			jobs: [

@@ -831,6 +831,14 @@ function unfinishedMove({
 		: null;
 }
 
+/** The worker, or the way to it, is back for less than what counts as late. */
+const hadNoChance = ({
+	account,
+	workerSince,
+	now,
+}: Pick<MemoryAccountSituation, "account" | "workerSince" | "now">) =>
+	Math.max(workerSince, account.openSince) >= now - MEMORY_HEALTH_LIMITS.idleMs;
+
 /**
  * A deletion the person asked for hours ago. No pause holds one, and that others
  * of the account's jobs go on is no excuse.
@@ -842,7 +850,7 @@ function lateDeletion({
 	now,
 }: MemoryAccountSituation): Finding | null {
 	const patience = now - MEMORY_HEALTH_LIMITS.idleMs;
-	if (Math.max(workerSince, account.openSince) >= patience) return null;
+	if (hadNoChance({ account, workerSince, now })) return null;
 	const late = first(
 		jobs.filter((job) => job.lateDeletion),
 		"createdAt",
@@ -860,8 +868,9 @@ function lateDeletion({
  * An Edit asked for hours ago that the app still tries to end. What it waits for
  * is Hindsight, or for Hindsight to let go of a document. A pause holds it.
  */
-function lateEdit(jobs: readonly MemoryJobGroup[]): Finding | null {
-	const late = jobs.filter((job) => job.lateEdit);
+function lateEdit(situation: MemoryAccountSituation): Finding | null {
+	if (hadNoChance(situation)) return null;
+	const late = situation.jobs.filter((job) => job.lateEdit);
 	return (
 		first(
 			late.filter(({ code }) => code === WILL_NOT_LEAVE),
@@ -991,7 +1000,7 @@ const STATE_RULES: Readonly<
 			const late = lateDeletion(situation);
 			if (late) return late;
 			if (account.pausedAt !== null) return null;
-			const edit = lateEdit(jobs);
+			const edit = lateEdit(situation);
 			if (edit) return edit;
 			const undone = neverDone(situation);
 			if (undone) return undone;

@@ -263,7 +263,11 @@ describe.each<Kind>(KINDS)("an %s on its way out", (kind) => {
 		expect(c.jobs()).toEqual(["action failed memory_cleanup_incomplete"]);
 		const { readMemoryAccountHealth } = await import("./admin-health");
 		const { touchLanes } = await import("./worker-lanes");
-		touchLanes("memory:probe");
+		// Nothing counts as late before the worker was there that long.
+		for (let minute = 0; minute < 130; minute++) {
+			vi.setSystemTime(Date.now() + 60_000);
+			touchLanes("memory:probe");
+		}
 		const health = readMemoryAccountHealth(h.userId);
 		expect(health?.account).toMatchObject(
 			kind === "remove"
