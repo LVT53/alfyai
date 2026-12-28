@@ -212,6 +212,30 @@ const statedFacts = (row: ShownRow) => [
 	...(row.covered ?? []),
 ];
 
+/** Of the page's rows, those beside the one a person's Edit is about, on nothing but its facts. */
+function besideEdited(
+	ctx: Context,
+	before: string,
+	rows: Array<{ id: string; text: string; sourceFactIds: string[] }>,
+) {
+	const action = ctx.row.actionId
+		? db
+				.select()
+				.from(memoryActions)
+				.where(eq(memoryActions.id, ctx.row.actionId))
+				.get()
+		: undefined;
+	if (action?.kind !== "edit") return [];
+	const entry = new Set(parseActionIntent(action.intentJson).entryFactIds);
+	return rows.filter(
+		(row) =>
+			row.id !== action.rowId &&
+			row.text !== before &&
+			row.sourceFactIds.length > 0 &&
+			row.sourceFactIds.every((id) => entry.has(id)),
+	);
+}
+
 async function checkCandidate(
 	ctx: Context,
 	candidate: CandidateCheck,
@@ -443,6 +467,9 @@ async function checkCandidate(
 			})),
 			observations,
 			previousObservations: previous,
+			otherEntries: edit.restorePrevious
+				? []
+				: besideEdited(ctx, edit.before, previous),
 		},
 		verificationModel,
 	);
