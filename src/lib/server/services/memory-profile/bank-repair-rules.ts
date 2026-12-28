@@ -461,13 +461,12 @@ function halfDoneEdits(tx: Tx, bank: { id: string; epoch: number }) {
 				eq(memoryActions.bankId, bank.id),
 				eq(memoryActions.epoch, bank.epoch),
 				eq(memoryActions.kind, "edit"),
-				or(
-					sql`json_extract(${memoryActions.intentJson}, '$.rollbackPending') = 1`,
-					and(
-						sql`json_type(${memoryActions.intentJson}, '$.proposal') = 'array'`,
-						sql`json_extract(${memoryActions.intentJson}, '$.outcome') IS NULL`,
-					),
-				),
+				// One nobody can read holds its bank too, and is left to a person.
+				sql`CASE WHEN json_valid(${memoryActions.intentJson}) THEN
+					json_extract(${memoryActions.intentJson}, '$.rollbackPending') = 1
+					OR (json_type(${memoryActions.intentJson}, '$.proposal') = 'array'
+						AND json_extract(${memoryActions.intentJson}, '$.outcome') IS NULL)
+					ELSE 1 END`,
 			),
 		)
 		.all();

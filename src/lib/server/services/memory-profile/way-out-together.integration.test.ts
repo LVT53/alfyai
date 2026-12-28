@@ -262,11 +262,18 @@ describe.each<Kind>(KINDS)("an %s on its way out", (kind) => {
 		expect(await held(c)).toBe(true);
 		expect(c.jobs()).toEqual(["action failed memory_cleanup_incomplete"]);
 		const { readMemoryAccountHealth } = await import("./admin-health");
+		const { touchLanes } = await import("./worker-lanes");
+		// Nothing counts as late before the worker was there that long.
+		for (let minute = 0; minute < 130; minute++) {
+			vi.setSystemTime(Date.now() + 60_000);
+			touchLanes("memory:probe");
+		}
 		const health = readMemoryAccountHealth(h.userId);
-		expect(health?.account).toMatchObject({
-			state: "needs_look",
-			reason: kind === "remove" ? "deletion_failed" : "blocked_for_good",
-		});
+		expect(health?.account).toMatchObject(
+			kind === "remove"
+				? { state: "needs_look", reason: "deletion_failed" }
+				: { state: "stuck", reason: "edit_held" },
+		);
 		expect(JSON.stringify(health?.problems)).toContain(
 			"memory_cleanup_incomplete",
 		);

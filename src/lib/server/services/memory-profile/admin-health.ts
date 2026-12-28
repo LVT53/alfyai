@@ -38,6 +38,7 @@ import {
 import { DETACHED_SHARED_CONTENT_OWNER_ID } from "../account-lifecycle";
 import type { Tx } from "../jobs/types";
 import { parseWorkerId } from "../jobs/worker-identity";
+import { WILL_NOT_LEAVE } from "./action-way-out";
 import { describeMemoryCode } from "./admin-health-codes";
 import { LONG_OUTAGE_REOPENS } from "./bank-repair-rules";
 import { peopleWithFailures, readRepairOutlook } from "./bank-retry-rules";
@@ -139,6 +140,8 @@ export interface MemoryJobFacts {
 	moot: boolean;
 	/** A deletion asked for over `idleMs` ago, queued, running, or tried again by itself. */
 	lateDeletion: boolean;
+	/** The same of an Edit that ended half done and is tried again by itself. */
+	lateEdit: boolean;
 	/**
 	 * First tried over `idleMs` ago, not over, and nothing self-repair is at: a
 	 * person's Retry put it back. One that repair had set aside held nobody up.
@@ -294,6 +297,12 @@ function openJobs(
 	const named = (ids: string[]) =>
 		sql`j.id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`;
 	const own = userId === null ? sql`` : sql`AND ${ofPerson(userId)}`;
+	const triedByRepair = sql`(${sql.join(
+		REPAIR_FIELDS.map((field) =>
+			flag(sql`(${json(sql`j.retry_state_json`, field)}) NOT IN (0, '')`),
+		),
+		sql` OR `,
+	)})`;
 	return sql`
 		SELECT
 			j.id AS id,
@@ -322,15 +331,12 @@ function openJobs(
 				AND NOT (repaired.native_submitted = 1 AND repaired.state IN ('pending', 'staged'))`)} AS moot,
 			${flag(sql`(j.status IN ('queued', 'running') OR ${named(repairs.goesOn)}) AND j.created_at < ${late}
 				AND (j.kind IN ('cleanup', 'source_cleanup') OR action.kind = 'remove')`)} AS lateDeletion,
+			${flag(sql`action.kind = 'edit' AND j.created_at < ${late} AND (${named(repairs.goesOn)}
+				OR (j.status IN ('queued', 'running') AND ${triedByRepair}))`)} AS lateEdit,
 			${flag(
 				// CASE: SQLite would look for the repair of every job otherwise.
 				sql`CASE WHEN j.status IN ('queued', 'running') AND j.started_at < ${late} THEN
-				NOT (${sql.join(
-					REPAIR_FIELDS.map((field) =>
-						flag(sql`(${json(sql`j.retry_state_json`, field)}) NOT IN (0, '')`),
-					),
-					sql` OR `,
-				)})
+				NOT ${triedByRepair}
 				AND NOT EXISTS (SELECT 1 FROM memory_delivery_jobs repair
 					WHERE repair.user_id = j.user_id AND repair.kind = ${REPAIR_KIND}
 						AND repair.status = 'succeeded' AND repair.cleanup_settled = 1
@@ -361,7 +367,7 @@ function openJobs(
 
 /** The columns of `openJobs` that are facts: what equal jobs are grouped by. */
 const FACT_COLUMNS = sql.raw(
-	"owner, bankId, kind, status, code, actionKind, cleanupPending, sourceState, sent, current, setAside, repairTried, retryNow, repairNow, clearNow, blocks, goesOn, longOutage, moot, lateDeletion, unfinished, reserved",
+	"owner, bankId, kind, status, code, actionKind, cleanupPending, sourceState, sent, current, setAside, repairTried, retryNow, repairNow, clearNow, blocks, goesOn, longOutage, moot, lateDeletion, lateEdit, unfinished, reserved",
 );
 
 type Flags =
@@ -378,6 +384,7 @@ type Flags =
 	| "longOutage"
 	| "moot"
 	| "lateDeletion"
+	| "lateEdit"
 	| "unfinished"
 	| "reserved";
 /** A row as SQLite gives it: flags are 0 or 1, times are seconds. */
@@ -405,6 +412,7 @@ function factsOf(row: FactRow): MemoryJobFacts {
 		longOutage: row.longOutage === 1,
 		moot: row.moot === 1,
 		lateDeletion: row.lateDeletion === 1,
+		lateEdit: row.lateEdit === 1,
 		unfinished: row.unfinished === 1,
 		reserved: row.reserved === 1,
 	};
@@ -672,7 +680,7 @@ export function matters(job: MemoryJobFacts): boolean {
 	if (job.kind === "source" && !wantedChat(job)) return false;
 	if (job.status === "queued") return !job.reserved;
 	if (job.status === "running") return true;
-	if (job.kind === "action") return job.cleanupPending;
+	if (job.kind === "action") return job.cleanupPending || job.goesOn;
 	return job.status === "failed";
 }
 
@@ -823,6 +831,14 @@ function unfinishedMove({
 		: null;
 }
 
+/** The worker, or the way to it, is back for less than what counts as late. */
+const hadNoChance = ({
+	account,
+	workerSince,
+	now,
+}: Pick<MemoryAccountSituation, "account" | "workerSince" | "now">) =>
+	Math.max(workerSince, account.openSince) >= now - MEMORY_HEALTH_LIMITS.idleMs;
+
 /**
  * A deletion the person asked for hours ago. No pause holds one, and that others
  * of the account's jobs go on is no excuse.
@@ -834,7 +850,7 @@ function lateDeletion({
 	now,
 }: MemoryAccountSituation): Finding | null {
 	const patience = now - MEMORY_HEALTH_LIMITS.idleMs;
-	if (Math.max(workerSince, account.openSince) >= patience) return null;
+	if (hadNoChance({ account, workerSince, now })) return null;
 	const late = first(
 		jobs.filter((job) => job.lateDeletion),
 		"createdAt",
@@ -846,6 +862,22 @@ function lateDeletion({
 		account.erasingSince < patience
 		? { since: account.erasingSince, reason: "deletion_waiting" }
 		: null;
+}
+
+/**
+ * An Edit asked for hours ago that the app still tries to end. What it waits for
+ * is Hindsight, or for Hindsight to let go of a document. A pause holds it.
+ */
+function lateEdit(situation: MemoryAccountSituation): Finding | null {
+	if (hadNoChance(situation)) return null;
+	const late = situation.jobs.filter((job) => job.lateEdit);
+	return (
+		first(
+			late.filter(({ code }) => code === WILL_NOT_LEAVE),
+			"createdAt",
+			"edit_held",
+		) ?? first(late, "createdAt", "edit_waiting")
+	);
 }
 
 /**
@@ -968,6 +1000,8 @@ const STATE_RULES: Readonly<
 			const late = lateDeletion(situation);
 			if (late) return late;
 			if (account.pausedAt !== null) return null;
+			const edit = lateEdit(situation);
+			if (edit) return edit;
 			const undone = neverDone(situation);
 			if (undone) return undone;
 			if (jobs.some((job) => job.runningAt !== null)) return null;
@@ -1435,7 +1469,7 @@ function waitsFor(
 
 /**
  * The oldest work not done, for an account that needs a look though nothing of
- * it failed: a deletion, where that is what takes too long.
+ * it failed: a deletion or an Edit, where that is what takes too long.
  */
 function oldestUnfinished(
 	{ now, repairs }: Read,
@@ -1455,7 +1489,9 @@ function oldestUnfinished(
 	const job =
 		(reason === "deletion_waiting"
 			? jobs.find(({ lateDeletion }) => lateDeletion)
-			: undefined) ?? jobs[0];
+			: reason === "edit_waiting" || reason === "edit_held"
+				? jobs.find(({ lateEdit }) => lateEdit)
+				: undefined) ?? jobs[0];
 	return job
 		? [
 				{
