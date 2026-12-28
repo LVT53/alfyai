@@ -6,9 +6,12 @@
 // A second band of the same kind says when nobody's Memory learns or somebody's
 // needs attention: one message at a time, shared with Administration's menu
 // (stores/memory-attention.ts) and read at most once per poll, not on every mount.
+// A chat on a phone has no room for both: there the second waits until the first
+// is dismissed or its trouble is over.
 
 import { Brain, TriangleAlert } from "@lucide/svelte";
-import { onMount } from "svelte";
+import { onMount, untrack } from "svelte";
+import { MediaQuery } from "svelte/reactivity";
 import { t } from "$lib/i18n";
 import Notice from "$lib/components/ui/Notice.svelte";
 import {
@@ -41,10 +44,23 @@ let {
 
 let degraded: DegradedCapability[] = $state([]);
 let dismissedSignature = $state<string | null>(null);
+let toolsAsked = $state(false);
+
+// Only a chat is short of room, and which page this is never changes. Narrow or
+// short: a phone, one with the keyboard up, or one on its side.
+const small =
+	untrack(() => variant) === "card"
+		? new MediaQuery("(max-width: 639.98px), (max-height: 540px)")
+		: null;
 
 const signature = $derived(degradedSignature(degraded));
 const visible = $derived(
 	isAdmin && degraded.length > 0 && dismissedSignature !== signature,
+);
+const memoryTrouble = $derived(
+	isAdmin && !(small?.current && (visible || !toolsAsked))
+		? $memoryBand
+		: undefined,
 );
 const toolLabels = $derived(degradedToolLabels(degraded, (key) => $t(key)));
 
@@ -57,6 +73,8 @@ async function refresh() {
 			: null;
 	} catch {
 		// Capability status is advisory; a failed poll keeps the last state.
+	} finally {
+		toolsAsked = true;
 	}
 }
 
@@ -80,9 +98,10 @@ onMount(() => {
 });
 </script>
 
-<!-- One box for both: the chat page lays its status boxes out side by side on a narrow window. -->
-{#if visible || (isAdmin && $memoryBand)}
-	<div class:chat-health={variant === 'card'}>
+<!-- One box for both: the chat page lays its status boxes out side by side on a narrow window.
+     It stays while it is empty: taken away with its last notice, that notice would have no way out to show. -->
+{#if isAdmin}
+	<div class="admin-notices" class:chat-health={variant === 'card'}>
 		{#if visible}
 			<Notice
 				shape="band"
@@ -103,8 +122,8 @@ onMount(() => {
 			</Notice>
 		{/if}
 
-		{#if isAdmin && $memoryBand}
-			{@const trouble = $memoryBand}
+		{#if memoryTrouble}
+			{@const trouble = memoryTrouble}
 			{@const words = MEMORY_TROUBLE_WORDS[trouble.kind]}
 			<Notice
 				shape="band"
@@ -128,11 +147,18 @@ onMount(() => {
 {/if}
 
 <style>
-	.chat-health {
-		container: notices / inline-size;
+	.admin-notices {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
 		gap: var(--space-sm);
+	}
+
+	.admin-notices:not(:has(> *)) {
+		display: none;
+	}
+
+	.chat-health {
+		container: notices / inline-size;
 		width: min(100%, 780px);
 		margin: 0 auto var(--space-sm);
 	}

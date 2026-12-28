@@ -87,6 +87,8 @@ function triesAfter(
 			return { ...before, tried: 0, ...proven };
 		case "test":
 			return { ...before, tests: before.tests + 1 };
+		case "alone":
+			return { ...before, tried: 0, alone: (before.alone ?? 0) + 1 };
 		case "freed":
 			// Only a chat not sent is freed: one that had its try was set aside
 			// since, and starts over.

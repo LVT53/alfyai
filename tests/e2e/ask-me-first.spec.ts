@@ -1873,7 +1873,7 @@ test.describe("The reply that asked holds across reloads, a second tab, Retry, a
 		await expectReplyEnded(page);
 		await expect(page.getByTestId("assistant-message")).toHaveCount(2);
 		expect(chatRequests(fakeProvider)).toHaveLength(2);
-		expectResumeOfFirstAsk(chatRequests(fakeProvider)[1]);
+		expectResumeOfFirstAsk(chatRequests(fakeProvider)[1], "slowresume");
 		expect(
 			answerTo(chatRequests(fakeProvider)[1], AI_SMOKE_ASK_CALL_ID),
 		).toMatchObject({
