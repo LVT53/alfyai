@@ -30,6 +30,7 @@ import {
 	cardRule,
 	type EditedCard,
 	editedCards,
+	isRetold,
 	partlyTakenFacts,
 	type ReplacedFact,
 	unsaidFacts,
@@ -183,8 +184,11 @@ export function acceptedView(
 	const isOutdated = (ids: readonly string[], text = "") => {
 		const [fact] = ids.map((id) => accepted.get(id));
 		return (
-			ids.some((id) => partlyTaken.has(id)) &&
-			!(ids.length === 1 && fact && factWords(fact) === text)
+			ids.some(
+				(id) =>
+					partlyTaken.has(id) &&
+					!isRetold(cards, id, partlyTaken.get(id) ?? null, ids, text),
+			) && !(ids.length === 1 && fact && factWords(fact) === text)
 		);
 	};
 	/** Accepted, not left out, and in Hindsight exactly as it was accepted. */

@@ -396,6 +396,7 @@ export function editedCards(
 		};
 		return [card];
 	});
+	dropRestated(cards);
 	// The person's next Edit can be made on what is left of a replaced fact. Its
 	// own words do not say the rest, so what stands in for them must not either.
 	const outdated = new Set(
@@ -419,6 +420,48 @@ export function editedCards(
 			)
 				card.ended = "edit";
 	return cards;
+}
+
+/**
+ * The person's newest text is the newest word on a fact: once a later Edit
+ * changed it or recorded that its text says it, what replaced it in an earlier
+ * one counts no more. An Edit that is unclear about it, that was removed or
+ * whose chat is gone says nothing, so there the old value stays away. Where the
+ * later Edit's own word for the same value was replaced since, the fact tells an
+ * old value again, by what replaced that.
+ */
+function dropRestated(cards: EditedCard[]) {
+	/** The last Edit that knew each fact, and whether it says it. */
+	const newest = new Map<string, { by: EditedCard; says: boolean }>();
+	for (const card of cards.toReversed()) {
+		const replaced: ReplacedFact[] = [];
+		for (const old of card.replaced) {
+			const factIds = old.factIds.filter((id) => !newest.get(id)?.says);
+			for (const id of old.factIds) {
+				const later = newest.get(id);
+				if (!later?.says) continue;
+				for (const now of later.by.replaced)
+					if (
+						!now.factIds.includes(id) &&
+						now.by.old.some((word) => old.by.old.includes(word))
+					)
+						now.factIds.push(id);
+			}
+			if (factIds.length || !old.factIds.length)
+				replaced.push({ ...old, factIds });
+		}
+		card.replaced = replaced;
+		const stands =
+			card.ended !== "remove" &&
+			(card.own.length > 0 ||
+				card.replaced.some((fact) => fact.factIds.length));
+		for (const { id, covered, said } of card.facts)
+			if (!newest.has(id))
+				newest.set(id, {
+					by: card,
+					says: stands && (!covered || said === "yes"),
+				});
+	}
 }
 
 /**
@@ -711,34 +754,73 @@ export function factsOfStandingEdits(
 }
 
 /**
- * The facts that say less than they once did: an Edit or a Remove took the rest.
- * An observation made of one before may still say it, and Hindsight does not
- * have to word it anew, so such a fact speaks in its own accepted words.
+ * The facts that say less than they once did, and the words an Edit or a Remove
+ * took of them, where those are known: a Remove keeps none. An observation made
+ * of one before may still say them, and Hindsight does not have to word it anew,
+ * so such a fact speaks in its own accepted words. Once a newer chat replaced
+ * the fact as well, an entry over both may tell it (`isRetold`).
  */
 export function partlyTakenFacts(
 	tx: Tx,
 	bank: Pick<Bank, "id" | "epoch">,
 	accepted: ReadonlyMap<string, AcceptedFact>,
-): ReadonlySet<string> {
-	return new Set(
-		tx
-			.select({
-				id: memoryRevocations.nativeFactId,
-				hash: memoryRevocations.nativeTextHash,
-			})
-			.from(memoryRevocations)
-			.where(
-				and(
-					eq(memoryRevocations.bankId, bank.id),
-					eq(memoryRevocations.epoch, bank.epoch),
-					isNotNull(memoryRevocations.nativeTextHash),
-				),
-			)
-			.all()
-			.flatMap(({ id, hash }) => {
-				const text = id && accepted.get(id)?.text;
-				return text && memoryTextHash(text) !== hash ? [id] : [];
-			}),
+): ReadonlyMap<string, readonly string[] | null> {
+	const taken = new Map<string, readonly string[] | null>();
+	for (const { id, hash, action } of tx
+		.select({
+			id: memoryRevocations.nativeFactId,
+			hash: memoryRevocations.nativeTextHash,
+			action: memoryActions,
+		})
+		.from(memoryRevocations)
+		.leftJoin(memoryActions, eq(memoryActions.id, memoryRevocations.actionId))
+		.where(
+			and(
+				eq(memoryRevocations.bankId, bank.id),
+				eq(memoryRevocations.epoch, bank.epoch),
+				isNotNull(memoryRevocations.nativeTextHash),
+			),
+		)
+		.all()) {
+		const text = id && accepted.get(id)?.text;
+		if (!text || memoryTextHash(text) === hash) continue;
+		const before =
+			action?.kind === "edit"
+				? readableIntent(action)?.facts.find(
+						(fact) => fact.id === id && memoryTextHash(fact.text) === hash,
+					)
+				: undefined;
+		const words = before ? wordsOfItsOwn(before.text, text) : [];
+		const known = taken.get(id);
+		taken.set(
+			id,
+			words.length && known !== null ? [...(known ?? []), ...words] : null,
+		);
+	}
+	return taken;
+}
+
+/**
+ * Whether an entry over a partly taken fact tells what a newer chat made of it:
+ * it rests on that chat too, and says none of the words the person took away.
+ */
+export function isRetold(
+	cards: readonly EditedCard[],
+	id: string,
+	taken: readonly string[] | null,
+	factIds: readonly string[],
+	text: string,
+) {
+	return (
+		!!taken?.length &&
+		!taken.some(standsIn(text)) &&
+		cards.some(({ replaced }) =>
+			replaced.some(
+				(fact) =>
+					fact.factIds.includes(id) &&
+					fact.newerIds.some((newer) => factIds.includes(newer)),
+			),
+		)
 	);
 }
 
