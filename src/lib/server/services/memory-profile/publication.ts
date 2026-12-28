@@ -80,6 +80,7 @@ export {
 export {
 	excludedNativeEvidence,
 	landedChats,
+	learnedByOtherDeletions,
 	neverPublished,
 	type UnpublishedChat,
 	type UnpublishedChatAnswer,
@@ -1038,6 +1039,8 @@ export function publishNativeSnapshot(
 		 * chat waits for the undoing, which would otherwise wait for it for ever.
 		 */
 		leaveOutUnpublished?: boolean;
+		/** Of a deletion: what the others learned again (`learnedByOtherDeletions`). */
+		leftOutSourceIds?: string[];
 	},
 ) {
 	const snapshot = input.prepared ?? prepareNativeSnapshot(input.memories);
@@ -1059,6 +1062,7 @@ export function publishNativeSnapshot(
 	if (input.leaveOutUnpublished)
 		for (const id of neverPublished(tx, bank, input.sourceIds ?? []))
 			excluded.sourceIds.add(id);
+	for (const id of input.leftOutSourceIds ?? []) excluded.sourceIds.add(id);
 	for (const id of factsTakenWithTheirEntry(tx, bank)) excluded.factIds.add(id);
 	const options = {
 		prepared: snapshot,

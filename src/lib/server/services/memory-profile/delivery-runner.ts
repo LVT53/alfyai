@@ -63,6 +63,7 @@ import {
 	deleteWithdrawnRows,
 	keepPublishedGeneration,
 	landedChats,
+	learnedByOtherDeletions,
 	prepareNativeSnapshot,
 	publishNativeSnapshot,
 	readAcknowledgedFacts,
@@ -704,8 +705,13 @@ export async function runMemoryDelivery(
 			// another chat is in flight (a DELETE of a missing document is a
 			// no-op, so the retry deletes again harmlessly), and never writes into
 			// a bank holding another chat's unpublished facts.
+			// Except another deletion's, which is left out (`learnedByOtherDeletions`).
+			const othersLearned = (tx: Tx) =>
+				learnedByOtherDeletions(tx, bank, row.id);
 			const liveChats = db
-				.transaction((tx) => unpublishedChats(tx, bank, [], row.id))
+				.transaction((tx) =>
+					unpublishedChats(tx, bank, othersLearned(tx), row.id),
+				)
 				.chats.filter((chat) => chat.live);
 			if (liveChats.length) throw unpublishedChatsError(liveChats, "wait");
 			const memories = await captureSettledNative(client, ctx.signal);
@@ -719,7 +725,12 @@ export async function runMemoryDelivery(
 				)
 			)
 				throw new NativeMemoryError("memory_cleanup_incomplete", true);
-			assertNoUnpublishedChatFacts(row, bank, [], memories);
+			assertNoUnpublishedChatFacts(
+				row,
+				bank,
+				db.transaction(othersLearned),
+				memories,
+			);
 			const { checkDeletedSourceRepair, replaySourceCuration } = await import(
 				"./curation-runner"
 			);
@@ -783,6 +794,7 @@ export async function runMemoryDelivery(
 							checkedActionIds: repair.replays.map((r) => r.actionId),
 							sourceIds: repair.sourceIds,
 							onUnpublishedChat: "wait",
+							leftOutSourceIds: othersLearned(tx),
 						});
 						forgetRows();
 						return;
@@ -814,6 +826,7 @@ export async function runMemoryDelivery(
 						memories: recovery.memories,
 						prepared: recovery.prepared,
 						onUnpublishedChat: "wait",
+						leftOutSourceIds: othersLearned(tx),
 					});
 					forgetRows();
 				},

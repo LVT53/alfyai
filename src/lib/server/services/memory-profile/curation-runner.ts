@@ -87,6 +87,7 @@ import {
 	admittedNativeFacts,
 	assertCurationPublication,
 	excludedNativeEvidence,
+	learnedByOtherDeletions,
 	neverPublished,
 	publishedEditResult,
 	publishedRowsForGeneration,
@@ -208,6 +209,9 @@ function evidenceLeftOut(
 ) {
 	const actionId = ctx.row.actionId ?? undefined;
 	const excluded = unpublishableEvidence(tx, bank, actionId);
+	if (ctx.row.kind === "source_cleanup")
+		for (const id of learnedByOtherDeletions(tx, bank, ctx.row.id))
+			excluded.sourceIds.add(id);
 	const refused = excludedNativeEvidence(tx, bank, actionId).sourceIds;
 	for (const id of sourceIds)
 		if (!refused.has(id)) excluded.sourceIds.delete(id);

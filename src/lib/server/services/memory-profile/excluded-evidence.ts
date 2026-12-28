@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import {
 	memoryActions,
 	memoryDeliveryJobs,
@@ -614,6 +614,61 @@ export function unpublishedChats(
 		});
 	});
 	return { chats, excluded };
+}
+
+/**
+ * What other deletions of the bank learned again and have not published: left
+ * out of this one's publication and never waited for. Each belongs to its own
+ * job, which publishes it or ends another way (`deletion-retry.ts`), so nothing
+ * is lost by it; two that each ended halfway waited for each other for an hour.
+ * Not of one that runs now.
+ */
+export function learnedByOtherDeletions(
+	tx: Tx,
+	bank: { id: string; userId: string; epoch: number },
+	ownJobId: string,
+): string[] {
+	const drafts = tx
+		.select({
+			id: memorySourceRevisions.id,
+			eventId: memorySourceRevisions.eventId,
+		})
+		.from(memorySourceRevisions)
+		.where(
+			and(
+				eq(memorySourceRevisions.userId, bank.userId),
+				eq(memorySourceRevisions.bankId, bank.id),
+				eq(memorySourceRevisions.epoch, bank.epoch),
+				eq(memorySourceRevisions.state, "repair_held"),
+				isNull(memorySourceRevisions.acceptedGeneration),
+			),
+		)
+		.all()
+		.flatMap(({ id, eventId }) => {
+			const owner = writerOwner(eventId);
+			return owner && "jobId" in owner && owner.jobId !== ownJobId
+				? [{ id, jobId: owner.jobId }]
+				: [];
+		});
+	if (!drafts.length) return [];
+	const deletions = new Set(
+		tx
+			.select({ id: memoryDeliveryJobs.id })
+			.from(memoryDeliveryJobs)
+			.where(
+				and(
+					inArray(
+						memoryDeliveryJobs.id,
+						drafts.map(({ jobId }) => jobId),
+					),
+					eq(memoryDeliveryJobs.kind, "source_cleanup"),
+					inArray(memoryDeliveryJobs.status, ["queued", "failed"]),
+				),
+			)
+			.all()
+			.map(({ id }) => id),
+	);
+	return drafts.flatMap(({ id, jobId }) => (deletions.has(jobId) ? [id] : []));
 }
 
 /**
