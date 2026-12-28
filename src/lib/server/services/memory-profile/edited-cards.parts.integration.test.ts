@@ -7,7 +7,11 @@ import {
 	type Payload,
 	valid,
 } from "./testing/edited-memory";
-import { type SteadyAccount, steadyAccount } from "./testing/steady-account";
+import {
+	deleteMessage,
+	type SteadyAccount,
+	steadyAccount,
+} from "./testing/steady-account";
 
 /** An Edit that says more than one thing, and a newer chat that is about one of them. */
 
@@ -487,5 +491,207 @@ describe("an Edit of what Hindsight had joined with something whose Remove is no
 		expect(await edit(c, "lamp", text)).toMatchObject(applied);
 		expect(c.f.shown()).toContain(text);
 		expect(c.page()).not.toContain("mug");
+	});
+});
+
+describe("a message the person changes after they corrected what it said", () => {
+	/** Memory had learned a mug from it; the person made it a vase on the page. */
+	const corrected = async () => {
+		const c = await steadyAccount(h);
+		for (const value of ["mug", "vase", "bell"]) c.things.set(value, "cup");
+		await c.send("zero", ["drum"]);
+		await c.send("one", ["mug"]);
+		expect(await edit(c, "mug", "Owns a vase")).toMatchObject(applied);
+		return c;
+	};
+	/** From now on Hindsight joins these with the vase, and says only them. */
+	const joinsVaseWith = (c: SteadyAccount, values: string[]) => {
+		const { hindsight, fetcher } = c.f;
+		const native = fetcher.getMockImplementation();
+		fetcher.mockImplementation(async (url, init) => {
+			const response = await native?.(url, init);
+			const about = [...hindsight.facts].flatMap(([id, { text }]) =>
+				c.valuesIn(text).some((value) => ["vase", ...values].includes(value))
+					? [id]
+					: [],
+			);
+			if (about.length > 1)
+				hindsight.observations = [
+					...hindsight.observations.filter(
+						({ facts }) => !facts.some((id) => about.includes(id)),
+					),
+					{
+						id: "cups",
+						text: values.map((value) => `Owns a ${value}`).join("; "),
+						facts: about,
+					},
+				];
+			return response ?? new Response("{}");
+		});
+	};
+	/** What the judge is told was said, wherever it is asked about an Edit. */
+	const told = (c: SteadyAccount) =>
+		c.payloads
+			.map((payload) => JSON.parse(payload))
+			.flatMap(({ newer_message, saved_memory }) =>
+				saved_memory && newer_message ? [newer_message.text] : [],
+			);
+	const sendsLater = async (
+		c: SteadyAccount,
+		id: string,
+		said: string[],
+		replaces?: string,
+	) => {
+		// The account dates its messages ten hours back: this one is after the Edit.
+		vi.setSystemTime(Date.now() + 11 * 3_600_000);
+		c.payloads.length = 0;
+		await c.send(id, said, replaces);
+		return told(c);
+	};
+	const vase = (c: SteadyAccount) =>
+		c.f.shown().filter((text) => text === "Owns a vase");
+
+	it("does not end their Edit by the old sentence it still has", async () => {
+		const c = await corrected();
+		joinsVaseWith(c, ["lamp"]);
+		// The judge is told what is new in it, not what was corrected before.
+		expect(await sendsLater(c, "one-2", ["mug", "lamp"], "one")).toEqual([
+			"Owns a lamp",
+		]);
+		expect(vase(c)).toHaveLength(1);
+		await c.wait();
+		await c.ended(["drum", "lamp", "vase"]);
+	});
+
+	it.each(["ask", "accepted_words_only"] as const)(
+		"nor by that sentence learned once more in other words (%s)",
+		async (rule) => {
+			vi.doMock("./relearned-facts", async (original) => ({
+				...(await original<typeof import("./relearned-facts")>()),
+				RELEARNED_FACTS: rule,
+			}));
+			const c = await corrected();
+			joinsVaseWith(c, ["mug", "lamp"]);
+			const native = c.f.fetcher.getMockImplementation();
+			c.f.fetcher.mockImplementation(
+				async (url, init) =>
+					(await native?.(
+						url,
+						init?.method === "POST" && String(url).endsWith("/memories")
+							? {
+									...init,
+									body: String(init.body).replace(
+										"Owns a lamp",
+										"A mug is theirs. Owns a lamp",
+									),
+								}
+							: init,
+					)) ?? new Response("{}"),
+			);
+			const asked = await sendsLater(c, "one-2", ["mug", "lamp"], "one");
+			vi.doUnmock("./relearned-facts");
+			expect(asked).toEqual(["Owns a lamp"]);
+			expect(vase(c)).toHaveLength(1);
+			expect(c.page()).not.toContain("mug");
+		},
+	);
+
+	it("nor when the change is refused and the message learned by itself", async () => {
+		const c = await corrected();
+		joinsVaseWith(c, ["mug", "lamp"]);
+		c.refuseResult.on = true;
+		await sendsLater(c, "one-2", ["mug", "lamp"], "one");
+		c.refuseResult.on = false;
+		c.payloads.length = 0;
+		await c.wait();
+		expect(told(c)).toEqual(["Owns a lamp"]);
+		expect(vase(c)).toHaveLength(1);
+		expect(c.page()).toEqual(["drum", "lamp", "vase"]);
+	});
+
+	it("nor when it is only sent again, or learned again without a neighbour", async () => {
+		const c = await corrected();
+		joinsVaseWith(c, ["mug"]);
+		expect(await sendsLater(c, "one-2", ["mug"], "one")).toEqual([]);
+		await deleteMessage("zero");
+		c.payloads.length = 0;
+		await c.f.drain();
+		await c.wait();
+		expect(told(c)).toEqual([]);
+		await c.ended(["vase"]);
+	});
+
+	it("replaces it by what is new in it", async () => {
+		const c = await corrected();
+		joinsVaseWith(c, ["bell", "lamp"]);
+		const [said] = await sendsLater(c, "one-2", ["bell", "lamp"], "one");
+		expect(c.valuesIn(said).sort()).toEqual(["bell", "lamp"]);
+		await c.ended(["bell", "drum", "lamp"]);
+	});
+
+	it("does not keep a new message from saying the old value again", async () => {
+		const c = await corrected();
+		c.payloads.length = 0;
+		await saysLater(c, { value: "mug", text: "Owns a mug" }, ["vase"]);
+		expect(told(c)).toEqual(["Owns a mug"]);
+		await c.ended(["drum", "mug"]);
+	});
+});
+
+describe("a fact two of the person's cards say", () => {
+	/** The first leaves the kayak as it was, the second has it for its own. */
+	const twoCards = async () => {
+		const c = await steadyAccount(h);
+		for (const value of ["purple", "bell"]) c.things.set(value, "kayak");
+		expect(
+			await edit(c, "purple", "The kayak is purple; Owns a lamp"),
+		).toMatchObject(applied);
+		await saysLater(
+			c,
+			{ value: "drum", text: "Owns a drum" },
+			["purple"],
+			"The kayak is purple; Owns a drum",
+		);
+		vi.setSystemTime(Date.now() + 3_600_000);
+		expect(
+			await edit(c, "drum", "My kayak is a purple one; My drum"),
+		).toMatchObject(applied);
+		expect(purple(c)).toHaveLength(2);
+		return c;
+	};
+	const purple = (c: SteadyAccount) =>
+		c.f.shown().filter((text) => text.includes("purple"));
+	const nowBell = (c: SteadyAccount) =>
+		saysLater(c, { value: "bell", text: "The kayak is bell" }, ["purple"]);
+
+	it("is on neither once a newer chat replaced it, nor when that chat goes", async () => {
+		const c = await twoCards();
+		const chat = await nowBell(c);
+		expect(c.f.shown()).toContain("The kayak is bell");
+		expect(purple(c)).toEqual([]);
+		expect(c.page()).toEqual(["bell", "drum", "lamp"]);
+		await c.f.forget(chat.source.id);
+		await c.f.drain();
+		expect(purple(c)).toEqual([]);
+		await c.ended(["drum", "lamp"]);
+		expect(purple(c)).toEqual([]);
+	});
+
+	it("stays on both when the judge cannot tell", async () => {
+		const c = await twoCards();
+		const judge = c.f.model.getMockImplementation();
+		c.f.model.mockImplementation(async (prompt, payload) =>
+			(payload as { newer_message?: unknown }).newer_message
+				? { replaced: [{ id: "1" }] }
+				: judge?.(prompt, payload),
+		);
+		await nowBell(c);
+		expect(c.f.shown()).toEqual(
+			expect.arrayContaining([
+				"The kayak is purple; Owns a lamp",
+				"My kayak is a purple one; My drum",
+				"The kayak is bell",
+			]),
+		);
 	});
 });

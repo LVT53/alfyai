@@ -83,6 +83,10 @@ const OF_AN_ENTRY = new Set([
 	"previous_displayed_observations",
 ]);
 
+interface Plan {
+	forget?: string[];
+}
+
 interface MadeEdit {
 	id: string;
 	/** What kind of change it is. */
@@ -107,6 +111,8 @@ interface MadeEdit {
 	learnedAs: string[];
 	/** What the entry said that nobody doubted then. */
 	wasSure: string[];
+	/** Of that, what the judge had not been unclear about before it. */
+	wasClear: string[];
 	/** What of it newer messages stated otherwise, and what had been learned in one with that. */
 	replaced: Set<string>;
 	/** Why it may be refused, where the history gave a reason. */
@@ -154,8 +160,21 @@ function oracle({
 					"chronological_changes",
 				].flatMap((name) => valuesIn(JSON.stringify(payload[name] ?? ""))),
 			),
+			/** What the question itself says is to be taken away. */
+			toForget: new Set(
+				[
+					payload.edit_plan,
+					...((payload.ordered_edits ?? []) as Array<{ intent: unknown }>).map(
+						({ intent }) => intent,
+					),
+				].flatMap((plan) =>
+					valuesIn(JSON.stringify((plan as Plan | undefined)?.forget ?? "")),
+				),
+			),
 		};
 	};
+	/** Said in a message that was sent again unchanged. */
+	const resent = new Set<string>();
 	/** Never to be seen again, and why. */
 	const gone = new Map<string, string>();
 	/** Said in a deleted chat, by how many payloads were sent before. */
@@ -197,6 +216,7 @@ function oracle({
 			unsaid: [],
 			learnedAs: [],
 			wasSure: [],
+			wasClear: [],
 			replaced: new Set(),
 			lessons: new Map(),
 			state: "applied",
@@ -403,6 +423,9 @@ function oracle({
 				)
 					edit.reworded = true;
 		},
+		resend: (said: string[]) => {
+			for (const value of said) resent.add(value);
+		},
 		doubt: (values: string[]) => {
 			for (const value of values) unsure.add(value);
 			for (const edit of edits)
@@ -516,6 +539,7 @@ function oracle({
 				edit.state = "undone";
 				// Nothing changed: what the entry said is still wanted.
 				for (const value of edit.wasSure) unsure.delete(value);
+				for (const value of edit.wasClear) unclear.delete(value);
 				lose(
 					edit.added.filter((value) => !gone.has(value)),
 					"refused",
@@ -571,9 +595,22 @@ function oracle({
 						.filter((value) => erased.has(value)),
 					"Hindsight holds nothing removed before it was there",
 				).toEqual([]);
-			expect(why(view.page), "nothing taken away is on the page").toEqual([]);
-			expect(why(view.before), "nor on the page before").toEqual([]);
-			expect(why(view.recalled), "nor recalled").toEqual([]);
+			// The version before one sent again unchanged goes when the changed one is
+			// learned, which waits for what is unfinished (31185: twelve hours).
+			const late = new Set(
+				view.quiet || last
+					? []
+					: [...resent]
+							.filter((value) => gone.get(value) === "changed")
+							.map((value) => `${value} was changed`),
+			);
+			const back = (texts: string[]) =>
+				why(texts).filter((reason) => !late.has(reason));
+			if (why(view.page).length > back(view.page).length)
+				tally("a changed message's old value waits with it");
+			expect(back(view.page), "nothing taken away is on the page").toEqual([]);
+			expect(back(view.before), "nor on the page before").toEqual([]);
+			expect(back(view.recalled), "nor recalled").toEqual([]);
 			expect(
 				view.recalled.filter((text) => !view.page.includes(text)),
 				"recall offers only what the page shows",
@@ -596,7 +633,7 @@ function oracle({
 			).toEqual([]);
 			expect(
 				payloads.slice(asked).flatMap((payload, index) => {
-					const { fields, own } = questionWords(JSON.parse(payload));
+					const { fields, own, toForget } = questionWords(JSON.parse(payload));
 					return fields.flatMap(({ name, text }) =>
 						valuesIn(text)
 							.filter(
@@ -611,6 +648,14 @@ function oracle({
 									) &&
 									!(
 										OF_THE_MESSAGE.has(name) && gone.get(value) === "replaced"
+									) &&
+									// Its chat was learned again, and the Edit is made on that once more.
+									!(
+										["facts", "original_facts", "source_assertions"].includes(
+											name,
+										) &&
+										gone.get(value) === "edited" &&
+										toForget.has(value)
 									) &&
 									// It took the place of one Edit's value and is what another one
 									// corrects: asked about once more as what replaced the first.
@@ -1032,10 +1077,10 @@ async function history(seed: number) {
 	};
 	/**
 	 * Every message has those before it as its context, and is learned again
-	 * when what it was learned with is taken away: in half the histories from
-	 * the first, in the others from when the clock moved on.
+	 * when what it was learned with is taken away: in half the histories at once,
+	 * in the others from when the clock moved on.
 	 */
-	const inThePast = chance(0.5);
+	const isKnownAtOnce = chance(0.5);
 	/** The conversation's last message: what it says, and its id. */
 	let message: {
 		id: string;
@@ -1052,15 +1097,14 @@ async function history(seed: number) {
 		const kept = new Set(said.map(({ value }) => value));
 		log.push(`write ${id}: ${textOf(said)}, replaces ${replaces ?? "nothing"}`);
 		// Sent again in the same words it changes nothing, an Edit's card least.
-		if (replaces && message && textOf(message.said) !== textOf(said))
-			person.reword(
-				message.said.map(({ value }) => value),
-				[...kept],
-				name,
-			);
+		if (replaces && message) {
+			const before = message.said.map(({ value }) => value);
+			if (textOf(message.said) === textOf(said)) person.resend(before);
+			else person.reword(before, [...kept], name);
+		}
 		person.say([...kept], name);
 		await c.write(id, textOf(said), replaces);
-		if (inThePast) saidAgo(c, id, 600 - count);
+		if (isKnownAtOnce) saidAgo(c, id, 0);
 		message = { id, name, said };
 	};
 	const steps: Record<string, () => Promise<void>> = {
@@ -1182,6 +1226,7 @@ async function history(seed: number) {
 					.flat();
 				// A message changed meanwhile is asked about before this returns.
 				const asked = c.answers.length;
+				const wasClear = values.filter((value) => !c.unclear.has(value));
 				const operation = await act({ kind: "edit", rowId: row.id, text });
 				if (operation) {
 					person.doubt(left);
@@ -1206,6 +1251,7 @@ async function history(seed: number) {
 								),
 							),
 						wasSure: [],
+						wasClear,
 						replaced: new Set(),
 						lessons: new Map(
 							[...now, ...unsaid].map((value) => [value, c.lessons(value)]),

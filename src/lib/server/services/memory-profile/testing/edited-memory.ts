@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import { expect, vi } from "vitest";
 import type { EngineHarness } from "../../jobs/testing/harness";
 import { withDatedNativeFacts } from "../curation.test-support";
@@ -712,5 +712,16 @@ export function saidAgo(
 		.update(c.f.s.memorySourceRevisions)
 		.set({ assertedAt: at })
 		.where(eq(c.f.s.memorySourceRevisions.messageId, id))
+		.run();
+	// A changed one as well: the messages after it know it too.
+	c.f.db
+		.update(c.f.s.memorySourceRevisions)
+		.set({ explicitEditAt: at })
+		.where(
+			and(
+				eq(c.f.s.memorySourceRevisions.messageId, id),
+				isNotNull(c.f.s.memorySourceRevisions.explicitEditAt),
+			),
+		)
 		.run();
 }
