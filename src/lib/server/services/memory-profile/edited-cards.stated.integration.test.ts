@@ -286,6 +286,32 @@ describe("the answer about an entry's facts", () => {
 		expect(c.asked).toHaveLength(1);
 	});
 
+	it("leaves a fact on its line while it is missing, whatever else Hindsight files it under", async () => {
+		const c = await edited(garden, noAnswer);
+		const lines = [garden.card, garden.other, garden.own].sort();
+		expect(c.page()).toEqual(lines);
+		c.f.answer(keepsEverything);
+		const files = (id: string, text: string, ...words: string[]) =>
+			c.f.say(id, text, after(), () => {
+				c.f.hindsight.observations = c.f.hindsight.observations.filter(
+					({ facts }) => !facts.includes("other"),
+				);
+				c.f.hindsight.observations.push({
+					id: "o-filed",
+					text: [text, ...words].join("; "),
+					facts: [id, "other"],
+				});
+			});
+		// Not said there, the person could not know that it is still remembered.
+		await files("flute", "Plays the flute");
+		expect(c.page()).toEqual([...lines, "Plays the flute"].sort());
+		await c.f.forget(c.first.source.id);
+		expect(c.page()).toContain(garden.other);
+		await files("harp", "Plays the harp", garden.other);
+		expect(c.page()).toContain(`Plays the harp; ${garden.other}`);
+		expect(c.page()).not.toContain(garden.other);
+	});
+
 	it.each<[string, Answer]>([
 		["is missing", noAnswer],
 		["names neither", () => ({ fully_said: [], not_said: [] })],

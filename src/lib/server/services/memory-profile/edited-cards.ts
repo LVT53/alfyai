@@ -527,11 +527,19 @@ const tellingWords = (text: string) => [
  * has them all. The answer is then as good as none.
  */
 export function isDoubtful(text: string, fact: string, isSaid: boolean) {
-	const words = wordsOf(text);
-	const stands = (word: string) => words.some((mine) => sameWord(mine, word));
-	const telling = tellingWords(fact);
-	return isSaid ? !telling.some(stands) : telling.every(stands);
+	return isSaid
+		? !tellingWords(fact).some(standsIn(text))
+		: tellsAll(text, fact);
 }
+
+const standsIn = (text: string) => {
+	const words = wordsOf(text);
+	return (word: string) => words.some((mine) => sameWord(mine, word));
+};
+
+/** Whether every word that tells a fact stands in this text. */
+const tellsAll = (text: string, fact: string) =>
+	tellingWords(fact).every(standsIn(text));
 
 /** How many significant words two texts share. */
 function sharedWords(text: string, other: string) {
@@ -1073,26 +1081,35 @@ export function withReplaced(
 }
 
 /**
- * The accepted facts that replaced a fact of an Edit and whose value none of
- * these entries states: each group is one value, and has to say it itself.
+ * The accepted facts beside an Edit that one of these entries holds at most
+ * without saying it, and that have to say it themselves, each group being one:
+ * what replaced a fact of the Edit, and what nobody can tell whether its text
+ * says. A person who removes the card must see that this is still remembered.
  */
-export function unsaidReplacements(
+export function unsaidFacts(
 	cards: readonly EditedCard[],
 	entries: ReadonlyArray<{ factIds: readonly string[]; text: string }>,
 ) {
-	return cards
-		.flatMap(({ replaced }) => replaced)
-		.filter(
-			({ by, newerIds }) =>
-				by.words.length > 0 &&
-				newerIds.length > 0 &&
-				!entries.some(
-					({ factIds, text }) =>
-						newerIds.some((id) => factIds.includes(id)) &&
-						statesValue(text, by.words),
-				),
-		)
-		.map(({ newerIds }) => newerIds);
+	const isSaid = (ids: readonly string[], states: (text: string) => boolean) =>
+		entries.some(
+			({ factIds, text }) =>
+				ids.some((id) => factIds.includes(id)) && states(text),
+		);
+	return cards.flatMap(({ replaced, ended, own, facts }) => [
+		...replaced.flatMap(({ by, newerIds }) =>
+			by.words.length > 0 &&
+			newerIds.length > 0 &&
+			!isSaid(newerIds, (text) => statesValue(text, by.words))
+				? [newerIds]
+				: [],
+		),
+		...(!ended && own.length ? facts : []).flatMap(
+			({ id, text, covered, said }) =>
+				covered && !said && !isSaid([id], (entry) => tellsAll(entry, text))
+					? [[id]]
+					: [],
+		),
+	]);
 }
 
 /** Whether a text states the value these words tell (`replacementOf`). */

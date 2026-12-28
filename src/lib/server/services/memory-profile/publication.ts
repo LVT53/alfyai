@@ -41,7 +41,7 @@ import {
 	type EditedCard,
 	editedCards,
 	recordOnEdit,
-	unsaidReplacements,
+	unsaidFacts,
 	withEditedCards,
 } from "./edited-cards";
 import {
@@ -278,10 +278,10 @@ function matchAcceptedSnapshot(
  * left the page with it, and so did whatever else it held. This is the page as
  * it stands with those accepted facts on it again (`acceptedView`), in words
  * already accepted: what Hindsight made of them meanwhile has no chat to answer
- * for it here, and comes with the next one's publication. A value that replaced
- * one of an Edit is missing too when only that entry said it. Nothing when no
- * accepted fact went missing; "unverified" while Hindsight no longer holds one
- * of them as it was accepted.
+ * for it here, and comes with the next one's publication. What stands beside
+ * an Edit is missing too when only that entry said it (`unsaidFacts`). Nothing
+ * when no accepted fact went missing; "unverified" while Hindsight no longer
+ * holds one of them as it was accepted.
  */
 export function verifiedSourceCleanupSnapshot(
 	tx: Tx,
@@ -343,7 +343,7 @@ export function verifiedSourceCleanupSnapshot(
 		].flatMap(({ facts }) => facts.map(({ id }) => id)),
 	);
 	const unsaid = new Set(
-		unsaidReplacements(
+		unsaidFacts(
 			cards,
 			page.map(({ facts, text }) => ({
 				factIds: facts.map(({ id }) => id),
