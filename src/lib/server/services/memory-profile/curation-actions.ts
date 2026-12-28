@@ -106,7 +106,9 @@ export async function submitMemoryAction(
 			return [];
 		}
 		try {
-			assertCurationPublication(tx, bank.id, bank.epoch);
+			assertCurationPublication(tx, bank.id, bank.epoch, {
+				onlyAsks: true,
+			});
 		} catch (error) {
 			if (
 				error instanceof Error &&
