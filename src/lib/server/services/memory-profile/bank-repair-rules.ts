@@ -60,12 +60,14 @@
 // At most three set-asides a day per bank; those of one chat on the next lines
 // count once.
 //
-// Refused as an edit of what the chat said before, and set aside or never sent:
+// Tried as an edit of what the chat said before, and set aside or never sent:
 //
 //   it can be learned by itself     reopen: at once, a day later and three days
 //   (`resendStandsAlone`)           after that; refused each time, it stays out
 //
-// It is another question than the one it was refused on, so it is asked, but
+// It was refused as one, or could not go on as one: in an outage the cleanup of
+// what it said before waits no longer, and then there is nothing left to edit.
+// By itself it is another question than the one that failed, so it is asked, but
 // never while an Edit or Remove of the bank is unfinished, which is often what
 // it was refused for: what is to be taken away must be known before the message
 // is learned (`leaveOutTakenAway`). Any other chat refused for its content would
@@ -104,7 +106,17 @@
 // no retry of that edit can change (`refusedForGood`, `delivery-runner.ts`).
 // With no such record those codes are "anything else".
 
-import { and, desc, eq, gte, inArray, lt, or, sql } from "drizzle-orm";
+import {
+	and,
+	desc,
+	eq,
+	gte,
+	inArray,
+	isNotNull,
+	lt,
+	or,
+	sql,
+} from "drizzle-orm";
 import { db } from "$lib/server/db";
 import {
 	memoryAccounts,
@@ -124,7 +136,7 @@ import {
 	UNPUBLISHED_CHAT_FACTS,
 	WORKER_LOST,
 } from "./delivery-policy";
-import { resendStandsAlone } from "./edited-resend";
+import { RESEND_STANDS_ALONE, resendStandsAlone } from "./edited-resend";
 import {
 	failedOutside,
 	failedOutsideIn,
@@ -786,9 +798,9 @@ function changeUnfinished(tx: Tx, bank: { id: string; epoch: number }) {
 }
 
 /**
- * The chats refused as an edit of what they said before, not in Hindsight any
- * more, that are still to be learned by themselves. One an administrator set
- * aside is not.
+ * The chats that failed as an edit of what they said before, not in Hindsight
+ * any more, that are still to be learned by themselves. Not one an administrator
+ * set aside, nor one that only ever was sent by itself: that was its question.
  */
 function toLearnAlone(tx: Tx, unsent: FailedChat[], setAsides: SetAside[]) {
 	const own = unsent.filter(
@@ -804,15 +816,21 @@ function toLearnAlone(tx: Tx, unsent: FailedChat[], setAsides: SetAside[]) {
 			),
 	);
 	const refused = refusedChats(tx, own);
-	return own.filter(({ source: { id } }) => {
+	return own.filter(({ source: { id, predecessorSourceId }, tries }) => {
 		const source =
-			refused.has(id) &&
+			predecessorSourceId &&
 			tx
 				.select()
 				.from(memorySourceRevisions)
 				.where(eq(memorySourceRevisions.id, id))
 				.get();
-		return !!source && resendStandsAlone(tx, source) !== null;
+		return (
+			!!source &&
+			(refused.has(id) ||
+				!!tries.alone ||
+				parseJsonRecord(source.context)[RESEND_STANDS_ALONE] !== true) &&
+			resendStandsAlone(tx, source) !== null
+		);
 	});
 }
 
@@ -1319,13 +1337,11 @@ export function banksToRepair(
 					eq(memorySourceRevisions.nativeSubmitted, true),
 					inArray(memoryDeliveryJobs.errorCode, WAITED_FOR_BANK),
 					failedOutsideIn(memoryDeliveryJobs.errorCode),
-					// Refused as an edit, with a try by itself left (`toLearnAlone`).
-					sql`(${aloneTriesOf} < ${ALONE_DELAYS_MS.length}
-						AND EXISTS (SELECT 1 FROM ${memoryActions}
-							WHERE ${memoryActions.userId} = ${memoryDeliveryJobs.userId}
-								AND ${memoryActions.requestId} = ${memorySourceRevisions.id}
-								AND ${memoryActions.kind} = 'source_edit'
-								AND json_extract(${memoryActions.intentJson}, '$.outcome') = 'rejected'))`,
+					// Failed as an edit, with a try by itself left (`toLearnAlone`).
+					and(
+						isNotNull(memorySourceRevisions.predecessorSourceId),
+						sql`${aloneTriesOf} < ${ALONE_DELAYS_MS.length}`,
+					),
 				),
 			),
 		)
