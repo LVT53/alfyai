@@ -353,9 +353,6 @@ function oracle({
 		inOneWithReplaced,
 		halves,
 		isSaidTwice,
-		/** Whether a chat or a note says it, and not only messages of the conversation. */
-		isSaidElsewhere: (value: string) =>
-			[...(saying.get(value) ?? [])].some((by) => !by.startsWith("message-")),
 		say: (values: string[], by: string) => {
 			says(values, by);
 			for (const value of values) if (!gone.has(value)) wanted.add(value);
@@ -1264,13 +1261,10 @@ async function history(seed: number) {
 			.flat();
 	};
 	/**
-	 * What messages of the conversation said that stood in one entry with a changed
-	 * text stays out with it when the change is refused, until they are learned
-	 * again: their words could still say what is gone. What another chat or a note
-	 * said goes on in its own words.
+	 * What stood in one entry with a changed text stays out with it when the change
+	 * is refused: its wording could still say what is gone.
 	 */
-	const goesAlong = (held: string[]) => {
-		const values = held.filter((value) => !person.isSaidElsewhere(value));
+	const goesAlong = (values: string[]) => {
 		person.doubt(values);
 		for (const value of values) wentAlong.add(value);
 	};

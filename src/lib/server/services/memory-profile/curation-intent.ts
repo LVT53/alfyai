@@ -40,8 +40,7 @@ export interface ActionIntentRecord {
 	 * A changed resend refused for good: the facts of the chats it carried
 	 * that its refusal excludes the way a Remove excludes its facts, recorded
 	 * once with the `rejected` outcome (`excludeRefusedSourceEdit`) and read by
-	 * `excludedNativeEvidence`, which lets those another chat said stand in
-	 * their own words. Empty when the edit only added sentences;
+	 * `excludedNativeEvidence`. Empty when the edit only added sentences;
 	 * absent on an edit refused and put back before this rule, which excludes
 	 * nothing later.
 	 */
