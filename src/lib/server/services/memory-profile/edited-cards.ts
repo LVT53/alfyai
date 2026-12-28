@@ -425,10 +425,11 @@ export function editedCards(
 /**
  * The person's newest text is the newest word on a fact: once a later Edit
  * changed it or recorded that its text says it, what replaced it in an earlier
- * one counts no more. An Edit that is unclear about it, that was removed or
- * whose chat is gone says nothing, so there the old value stays away. Where the
- * later Edit's own word for the same value was replaced since, the fact tells an
- * old value again, by what replaced that.
+ * one counts no more. An Edit that is unclear about it, or that stands on nothing
+ * since its chat is gone, says nothing, so there the old value stays away. A
+ * Remove took of the facts what the card said; what it left has a line of its
+ * own. Where the later Edit's own word for the same value was replaced since, the
+ * fact tells an old value again, by what replaced that.
  */
 function dropRestated(cards: EditedCard[]) {
 	/** The last Edit that knew each fact, and whether it says it. */
@@ -452,9 +453,9 @@ function dropRestated(cards: EditedCard[]) {
 		}
 		card.replaced = replaced;
 		const stands =
-			card.ended !== "remove" &&
-			(card.own.length > 0 ||
-				card.replaced.some((fact) => fact.factIds.length));
+			card.ended === "remove" ||
+			card.own.length > 0 ||
+			card.replaced.some((fact) => fact.factIds.length);
 		for (const { id, covered, said } of card.facts)
 			if (!newest.has(id))
 				newest.set(id, {
