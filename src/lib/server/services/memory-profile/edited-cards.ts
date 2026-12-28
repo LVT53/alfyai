@@ -1022,7 +1022,8 @@ function wordsOfItsOwn(value: string, other: string) {
  * What an Edit remembers of the newer chat that replaced a fact of it, `saved`:
  * the words by which that chat's fact states the new value (none when no fact of
  * it does in a word of the judge's), and those by which `saved` stated the old
- * one. Nothing when it states no such value: the answer is about another fact.
+ * one. Nothing unless `saved` has every word that tells the old value from the
+ * new: the answer is about another fact.
  */
 export function replacementOf(
 	value: ReplacedValue,
@@ -1031,12 +1032,11 @@ export function replacementOf(
 	facts: readonly AcceptedFact[],
 ): Replacement | undefined {
 	const savedWords = new Set(wordsOf(saved));
-	if (!wordsOf(value.saved).some((word) => savedWords.has(word)))
+	const old = wordsOfItsOwn(value.saved, value.now);
+	const telling = old.length ? old : wordsOf(value.saved);
+	if (!telling.length || !telling.every((word) => savedWords.has(word)))
 		return undefined;
 	const wanted = wordsOfItsOwn(value.now, saved);
-	const old = wordsOfItsOwn(value.saved, value.now).filter((word) =>
-		savedWords.has(word),
-	);
 	// An answer that repeats more of the message than the value: the fact about
 	// what the Edit was about says it.
 	const [stating] = facts

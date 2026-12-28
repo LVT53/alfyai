@@ -407,3 +407,40 @@ describe("a value a chat replaced in an Edit, and another chat after that", () =
 		expect(said()).not.toContain(red.value);
 	});
 });
+
+describe("a judge that names the wrong fact of an Edit", () => {
+	it.each(["another", "every"])(
+		"ends only the one that has the old value, naming %s",
+		async (named) => {
+			const c = await steadyAccount(h);
+			await c.send("one", ["mug"]);
+			const [red, blue, oak] = [
+				c.claim("boat"),
+				c.claim("boat"),
+				c.claim("tent"),
+			];
+			await edit(c, "mug", `${red.text}; ${oak.text}`);
+			const judge = c.f.model.getMockImplementation();
+			c.f.model.mockImplementation(async (prompt, payload) => {
+				const answer = (await judge?.(prompt, payload)) as {
+					replaced?: Array<{ id: string }>;
+				};
+				const { saved_facts } = payload as { saved_facts?: { id: string }[] };
+				const [found] = answer?.replaced ?? [];
+				return found && saved_facts
+					? {
+							replaced: (named === "every" ? saved_facts : [{ id: "2" }]).map(
+								({ id }) => ({ ...found, id }),
+							),
+						}
+					: answer;
+			});
+			await saysLater(c, blue, [red.value]);
+			if (judge) c.f.model.mockImplementation(judge);
+			await c.send("more", ["bell"]);
+			const said = c.f.shown().flatMap(c.valuesIn);
+			expect(said).toEqual(expect.arrayContaining([oak.value, blue.value]));
+			expect(said.includes(red.value)).toBe(named === "another");
+		},
+	);
+});

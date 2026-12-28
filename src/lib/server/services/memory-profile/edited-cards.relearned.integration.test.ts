@@ -177,7 +177,8 @@ describe("an Edit that only took something away, its chat learned again", () => 
 			(payload as { newer_message?: unknown }).newer_message
 				? {
 						relation: "different_value",
-						saved_value: "The lamp is owned",
+						// Copied from the fact as it is worded now, as the question asks.
+						saved_value: "lamp",
 						new_value: "Owns a bell",
 					}
 				: judge?.(prompt, payload),
