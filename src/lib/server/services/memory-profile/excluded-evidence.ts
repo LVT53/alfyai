@@ -7,15 +7,8 @@ import {
 } from "$lib/server/db/schema";
 import type { Tx } from "../jobs/types";
 import { readAcknowledgedFacts } from "./accepted-facts";
-import {
-	EXPLICIT_EDIT_RETENTION_GUIDANCE,
-	type NativeMemory,
-} from "./contracts";
-import {
-	type ActionIntentRecord,
-	parseActionIntent,
-	sourceEditChangedFacts,
-} from "./curation-intent";
+import type { NativeMemory } from "./contracts";
+import { parseActionIntent } from "./curation-intent";
 import {
 	BANK_BUSY_WAITING,
 	REFUSED_BY_CHECK,
@@ -119,118 +112,6 @@ function heldByEnded(
 	return [...ids];
 }
 
-/** What publication leaves out of Hindsight's snapshot. */
-export interface ExcludedEvidence {
-	/** Facts left out, with every observation resting on one. */
-	factIds: Set<string>;
-	/** Sources left out with all their facts. */
-	sourceIds: Set<string>;
-	/** Facts that stand, in their own accepted words: only the observations resting on one are left out. */
-	aloneIds: Set<string>;
-}
-
-/**
- * Of the facts that stood in one entry with the earlier text of a message whose
- * change was refused for good (`excludedFactIds`), those another chat said. The
- * person took nothing of that chat away, so its fact goes on being remembered.
- * But Hindsight rebuilt that entry, and its words can still carry what was
- * taken, so only the words the fact was accepted with are shown
- * (`acceptedView`), never an observation resting on it.
- *
- * It goes by the sources and not by the saved proposal, which the release
- * before this one did not always record. Not among them, and left out for good:
- * a fact of any version of that message, of a chat the refused change had
- * rewritten, and of a message learned with that message in its context, directly
- * or through another one: its words can be the message's. Once that one is
- * learned again without it, its facts are new ones.
- */
-function saidElsewhere(
-	tx: Tx,
-	bank: { id: string; epoch: number },
-	edit: { id: string; requestId: string; intent: ActionIntentRecord },
-	factIds: ReadonlySet<string>,
-): string[] {
-	const sources = tx
-		.select()
-		.from(memorySourceRevisions)
-		.where(
-			and(
-				eq(memorySourceRevisions.bankId, bank.id),
-				eq(memorySourceRevisions.epoch, bank.epoch),
-			),
-		)
-		.all();
-	const changed = sources.find(({ id }) => id === edit.requestId);
-	if (!changed) return [];
-	const { intent } = edit;
-	const rewritten = new Set(
-		intent.proposal
-			? sourceEditChangedFacts(intent).map(({ sourceId }) => sourceId)
-			: [...intent.sourceIds, ...intent.facts.map(({ sourceId }) => sourceId)],
-	);
-	const tainted = new Set(
-		sources
-			.filter(
-				({ id, lineageId, context }) =>
-					lineageId === changed.lineageId ||
-					rewritten.has(id) ||
-					// An Edit's text is learned beside the entry it was made on.
-					context === EXPLICIT_EDIT_RETENTION_GUIDANCE,
-			)
-			.map(({ id }) => id),
-	);
-	const readTainted = (context: string) => {
-		const { messages, migrationDefaultHistory } = parseJsonRecord(context);
-		return (
-			// What Hindsight itself read beside it is not recorded.
-			migrationDefaultHistory === true ||
-			(Array.isArray(messages) &&
-				messages.some((message) => tainted.has(message?.sourceId)))
-		);
-	};
-	const conversation = sources.filter(
-		({ conversationId }) =>
-			conversationId && conversationId === changed.conversationId,
-	);
-	for (let before = -1; before !== tainted.size; ) {
-		before = tainted.size;
-		for (const { id, context } of conversation)
-			if (!tainted.has(id) && readTainted(context)) tainted.add(id);
-	}
-	const revoked = tx
-		.select()
-		.from(memoryRevocations)
-		.where(
-			and(
-				eq(memoryRevocations.bankId, bank.id),
-				eq(memoryRevocations.epoch, bank.epoch),
-				inArray(memoryRevocations.nativeFactId, [...factIds]),
-			),
-		)
-		.all();
-	return sources
-		.filter(
-			({ id, state, acceptedGeneration }) =>
-				// An Edit stages the chats it rewrote while its result is published.
-				(state === "accepted" || (state === "staged" && acceptedGeneration)) &&
-				!tainted.has(id),
-		)
-		.flatMap(({ acknowledgedFactsJson }) =>
-			readAcknowledgedFacts(acknowledgedFactsJson),
-		)
-		.filter(
-			({ id, text }) =>
-				factIds.has(id) &&
-				!revoked.some(
-					({ nativeFactId, nativeTextHash }) =>
-						nativeFactId === id &&
-						(nativeTextHash === null ||
-							nativeTextHash === memoryTextHash(text)),
-				),
-		)
-		.map(({ id }) => id);
-}
-
 /**
  * What publication leaves out for good instead of waiting on it, so a
  * refused item does not hold the bank's later learning.
@@ -249,8 +130,7 @@ function saidElsewhere(
  * resend refused for good leaves out, whatever its job is doing, every fact
  * its edit took away from the chats it carried, as its refusal recorded
  * them (`excludedFactIds`, the owner's privacy-first rule): a retry never
- * writes its proposal again. What another chat said in one entry with them
- * stands alone (`aloneIds`, `saidElsewhere`).
+ * writes its proposal again.
  * What an accepted Edit of the person's states is never left out for the
  * company Hindsight put it in (`factsOfStandingEdits`).
  * A source refused for its content (its delivery failed
@@ -264,10 +144,9 @@ export function excludedNativeEvidence(
 	tx: Tx,
 	bank: { id: string; userId: string; epoch: number },
 	ownActionId?: string,
-): ExcludedEvidence {
+) {
 	const factIds = new Set<string>();
 	const sourceIds = new Set<string>();
-	const aloneIds = new Set<string>();
 	const stated = factsOfStandingEdits(tx, bank);
 	/** Leaves out what an observation joined with something taken away. */
 	const addFamily = (ids: Iterable<string>) => {
@@ -318,11 +197,7 @@ export function excludedNativeEvidence(
 		}
 	}
 	for (const edit of tx
-		.select({
-			id: memoryActions.id,
-			requestId: memoryActions.requestId,
-			intentJson: memoryActions.intentJson,
-		})
+		.select({ intentJson: memoryActions.intentJson })
 		.from(memoryActions)
 		.where(
 			and(
@@ -333,16 +208,8 @@ export function excludedNativeEvidence(
 				sql`json_extract(${memoryActions.intentJson}, '$.outcome') = 'rejected'`,
 			),
 		)
-		.all()) {
-		const intent = parseActionIntent(edit.intentJson);
-		const family = new Set(intent.excludedFactIds);
-		if (!family.size) continue;
-		for (const id of saidElsewhere(tx, bank, { ...edit, intent }, family)) {
-			family.delete(id);
-			aloneIds.add(id);
-		}
-		addFamily(family);
-	}
+		.all())
+		addFamily(parseActionIntent(edit.intentJson).excludedFactIds ?? []);
 	const sources = tx
 		.select({
 			id: memorySourceRevisions.id,
@@ -427,7 +294,7 @@ export function excludedNativeEvidence(
 			new Set(ended.map(({ jobId }) => jobId)),
 		))
 			sourceIds.add(id);
-	return { factIds, sourceIds, aloneIds };
+	return { factIds, sourceIds };
 }
 
 /**
@@ -495,9 +362,8 @@ export function unpublishableEvidence(
 	tx: Tx,
 	bank: { id: string; userId: string; epoch: number },
 	ownActionId?: string,
-): ExcludedEvidence {
-	const excluded = excludedNativeEvidence(tx, bank, ownActionId);
-	const { factIds, sourceIds } = excluded;
+) {
+	const { factIds, sourceIds } = excludedNativeEvidence(tx, bank, ownActionId);
 	for (const id of factsTakenWithTheirEntry(tx, bank, ownActionId))
 		factIds.add(id);
 	for (const { id } of tx
@@ -514,33 +380,33 @@ export function unpublishableEvidence(
 		)
 		.all())
 		sourceIds.add(id);
-	return excluded;
+	return { factIds, sourceIds };
 }
 
 /**
  * Hindsight's snapshot without the excluded raw facts and without every
- * observation that rests on one of them, or on a fact that stands alone, even
- * in part: an observation is the smallest thing publication shows.
+ * observation that rests on one of them, even in part: an observation is the
+ * smallest thing publication shows.
  */
 export function withoutExcludedEvidence(
 	memories: NativeMemory[],
-	excluded: ExcludedEvidence,
+	excluded: {
+		factIds: ReadonlySet<string>;
+		sourceIds: ReadonlySet<string>;
+	},
 ) {
-	const { factIds, sourceIds, aloneIds } = excluded;
-	if (!factIds.size && !sourceIds.size && !aloneIds.size) return memories;
-	const dropped = new Set(factIds);
+	if (!excluded.factIds.size && !excluded.sourceIds.size) return memories;
+	const dropped = new Set(excluded.factIds);
 	for (const memory of memories)
 		if (
 			memory.fact_type !== "observation" &&
 			memory.document_id &&
-			sourceIds.has(memory.document_id)
+			excluded.sourceIds.has(memory.document_id)
 		)
 			dropped.add(memory.id);
 	return memories.filter((memory) =>
 		memory.fact_type === "observation"
-			? !(memory.source_memory_ids ?? []).some(
-					(id) => dropped.has(id) || aloneIds.has(id),
-				)
+			? !(memory.source_memory_ids ?? []).some((id) => dropped.has(id))
 			: !dropped.has(memory.id),
 	);
 }
@@ -621,7 +487,7 @@ export function unpublishedChats(
 ): {
 	chats: UnpublishedChat[];
 	/** What publication leaves out anyway (`excludedNativeEvidence`): it holds nothing. */
-	excluded: ExcludedEvidence;
+	excluded: ReturnType<typeof excludedNativeEvidence>;
 } {
 	const revisions = tx
 		.select({
@@ -648,11 +514,7 @@ export function unpublishedChats(
 	if (!revisions.length)
 		return {
 			chats: [],
-			excluded: {
-				factIds: new Set(),
-				sourceIds: new Set(),
-				aloneIds: new Set(),
-			},
+			excluded: { factIds: new Set<string>(), sourceIds: new Set<string>() },
 		};
 	const excluded = excludedNativeEvidence(tx, bank);
 	const left = new Set([...except, ...excluded.sourceIds]);
