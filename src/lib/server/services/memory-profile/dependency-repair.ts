@@ -47,6 +47,7 @@ import {
 	retainEndRecorded,
 	withoutRetainBookkeeping,
 } from "./revisions";
+import { contextSourceIds, type LearnedWith } from "./withdrawn-context";
 
 type Source = typeof memorySourceRevisions.$inferSelect;
 /** What the checks of `revisions.ts` say of a message that is not as it was. */
@@ -110,19 +111,6 @@ function sourceById(id: string) {
 	return source;
 }
 
-function contextSourceIds(source: Source): string[] {
-	const input = JSON.parse(source.context) as {
-		messages?: Array<{ sourceId?: string }>;
-	};
-	return [
-		...new Set(
-			(input.messages ?? [])
-				.map(({ sourceId }) => sourceId)
-				.filter((id): id is string => !!id && id !== "$current"),
-		),
-	];
-}
-
 /**
  * This revision's document is gone from Hindsight for good. The new wording of
  * a message sent again has nothing of it left to edit or to carry, so it is
@@ -177,10 +165,11 @@ export async function runDependencyRepair(
 			}>;
 			replays: ReplayCheck[];
 			assertContextCurrent: (tx: Tx) => void;
-		}) => Promise<void>;
+		}) => void;
 		replay: (
 			replacement: Source,
 			original: Source,
+			learnedWith: LearnedWith,
 		) => Promise<{
 			sourceIds: string[];
 			checks: ReplayCheck[];
@@ -811,17 +800,18 @@ export async function runDependencyRepair(
 			prior_memory: facts,
 		});
 	}
-	function assertContextCurrent(tx: Tx) {
-		for (const step of steps) {
-			let current: string;
-			try {
-				current = resolveContext(tx, step);
-			} catch {
-				throw new NativeMemoryError("memory_dependency_context_changed", true);
-			}
-			if (current !== step.submittedContext)
-				throw new NativeMemoryError("memory_dependency_context_changed", true);
+	function assertStepContextCurrent(tx: Tx, step: (typeof steps)[number]) {
+		let current: string;
+		try {
+			current = resolveContext(tx, step);
+		} catch {
+			throw new NativeMemoryError("memory_dependency_context_changed", true);
 		}
+		if (current !== step.submittedContext)
+			throw new NativeMemoryError("memory_dependency_context_changed", true);
+	}
+	function assertContextCurrent(tx: Tx) {
+		for (const step of steps) assertStepContextCurrent(tx, step);
 	}
 
 	const replayed: Array<Awaited<ReturnType<typeof input.replay>>> = [];
@@ -1209,7 +1199,15 @@ export async function runDependencyRepair(
 			}
 			replacement = sourceById(step.replacementId);
 			try {
-				replayed.push(await input.replay(replacement, original));
+				replayed.push(
+					await input.replay(replacement, original, {
+						context: step.submittedContext ?? "",
+						assertCurrent: (tx) => {
+							assertStepCurrent(tx, step.originalId, true);
+							assertStepContextCurrent(tx, step);
+						},
+					}),
+				);
 			} catch (error) {
 				throw changedMeanwhile(error);
 			}
@@ -1259,7 +1257,7 @@ export async function runDependencyRepair(
 		};
 	});
 	const replays = replayed.flatMap((replay) => replay.checks);
-	await input.verify?.({
+	input.verify?.({
 		originalFacts,
 		withdrawnFactIds,
 		withdrawnSourceIds: withdrawals,

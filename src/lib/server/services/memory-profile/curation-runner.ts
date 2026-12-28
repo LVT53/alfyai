@@ -115,7 +115,15 @@ import {
 	memorySourcePredecessors,
 	memoryTextHash,
 	recordMemorySource,
+	resolveMemorySourceContext,
 } from "./revisions";
+import { standsIn, tellingWords, tellsAll } from "./telling-words";
+import {
+	type LearnedWith,
+	restingOnWithdrawn,
+	tellingTakenAway,
+	withdrawnContextOf,
+} from "./withdrawn-context";
 
 type Context = JobRunContext<typeof memoryDeliveryJobs>;
 const collectiveRejection = "memory_dependency_check_rejected";
@@ -262,9 +270,20 @@ async function checkCandidate(
 					excluded.sourceIds.add(id);
 			// What publication leaves out was taken away, or is no longer the
 			// person's: its words never go to the model as something to preserve.
+			// Nor is what another job holds this one's to have lost.
 			const leftOut = new Set(excluded.factIds);
-			for (const fact of admittedNativeFacts(bank.userId, bank.id, tx))
-				if (excluded.sourceIds.has(fact.source.id)) leftOut.add(fact.id);
+			for (const { facts } of tx
+				.select({ facts: memorySourceRevisions.acknowledgedFactsJson })
+				.from(memorySourceRevisions)
+				.where(
+					and(
+						eq(memorySourceRevisions.bankId, bank.id),
+						inArray(memorySourceRevisions.state, ["accepted", "repair_held"]),
+						inArray(memorySourceRevisions.id, [...excluded.sourceIds]),
+					),
+				)
+				.all())
+				for (const { id } of readAcknowledgedFacts(facts)) leftOut.add(id);
 			return {
 				bank,
 				leftOut,
@@ -381,7 +400,14 @@ async function checkCandidate(
 		!previous.length
 	)
 		return;
-	const assertions = candidate.sourceAssertions ?? edit.sourceAssertions;
+	const assertions = (candidate.sourceAssertions ?? edit.sourceAssertions)?.map(
+		(assertion) => ({
+			...assertion,
+			...(sourcesFor(bank.id, [assertion.id]).some(wasTakenFrom) && {
+				isTakenFrom: true as const,
+			}),
+		}),
+	);
 	const dispatchedIds = new Set([
 		...previous.flatMap((row) => row.sourceFactIds),
 		...originalFacts.map((fact) => fact.id),
@@ -1258,9 +1284,10 @@ async function restoreCancelledEdit(
 		rebuildSourceIds: inventory.rebuild,
 		memories: restored,
 		compensate: true,
-		replay: (replacement, original) =>
+		replay: (replacement, original, learnedWith) =>
 			replaySourceCuration(ctx, client, replacement, model, {
 				replacesSourceId: original.id,
+				learnedWith,
 			}),
 	});
 	const withdrawnFactIds = new Set([
@@ -2052,9 +2079,10 @@ async function executeMemoryAction(
 					rootSourceIds: intent.sourceIds,
 					verifiedRoots: new Map(intent.sourceIds.map((id) => [id, id])),
 					memories,
-					replay: (replacement, original) =>
+					replay: (replacement, original, learnedWith) =>
 						replaySourceCuration(ctx, client, replacement, model, {
 							replacesSourceId: original.id,
+							learnedWith,
 						}),
 				})
 			: null;
@@ -3081,17 +3109,38 @@ async function replayRedactedRemoval(
  * those before it: theirs may still be what the person corrected since.
  */
 function rememberedFacts(lineage: Source[]) {
-	const facts: AcknowledgedFact[] = [];
+	const facts: Array<AcknowledgedFact & { messageHash: string }> = [];
 	let replaced: string | null = null;
 	for (const previous of lineage) {
 		if (previous.id !== replaced)
-			facts.push(...readAcknowledgedFacts(previous.acknowledgedFactsJson));
+			facts.push(
+				...readAcknowledgedFacts(previous.acknowledgedFactsJson).map(
+					(fact) => ({ ...fact, messageHash: previous.textHash }),
+				),
+			);
 		if (!previous.acceptedGeneration) continue;
 		if (parseJsonRecord(previous.context)[RESEND_STANDS_ALONE] === true) break;
 		if (previous.eventId.startsWith("dependency:"))
 			replaced = previous.predecessorSourceId;
 	}
 	return facts;
+}
+
+/** The facts an Edit of the Memory page changed: what they said is not put back. */
+function factsEdited(changes: ReturnType<typeof pageChangesOn>) {
+	return new Set(
+		changes.flatMap(({ action, intent }) => {
+			if (action.kind === "remove" || action.kind === "migration_remove")
+				return [];
+			const { own, replaced } = editFacts(intent);
+			const now = new Map(intent.proposal?.map(({ id, text }) => [id, text]));
+			return [
+				...own,
+				...replaced,
+				...intent.facts.filter(({ id, text }) => now.get(id) !== text),
+			].map(({ id }) => id);
+		}),
+	);
 }
 
 /**
@@ -3108,6 +3157,16 @@ function rememberedFacts(lineage: Source[]) {
  * good, and nothing is refused: the rest of the message is learned. A fact in
  * words that are still remembered is let in, and what the judge cannot tell
  * stays out until the person says it again.
+ *
+ * So is what the message only says with the help of one that was deleted since
+ * (`restingOnWithdrawn`), in the same way.
+ *
+ * Hindsight can put what goes and what the person left into one fact. Then that
+ * fact stays in the words that were remembered before, if it says all of them,
+ * the message still does, and they rest on nothing deleted.
+ *
+ * Returns the facts it changed, with the words they have now: none for one left
+ * out.
  */
 export async function leaveOutTakenAway(
 	ctx: Context,
@@ -3118,19 +3177,21 @@ export async function leaveOutTakenAway(
 	modelOverride?: CurationModel,
 	/** Facts a repair wrote as the person's own Edit has them. */
 	settled: ReadonlySet<string> = new Set(),
-): Promise<Set<string>> {
+	learnedWith?: LearnedWith,
+): Promise<Map<string, string>> {
 	const lineage = db.transaction((tx) => [
 		...memorySourcePredecessors(tx, source),
 	]);
 	const earlierIds = new Set(lineage.map(({ id }) => id));
-	const changes = db.transaction((tx) =>
-		pageChangesOn(
+	const { changes, withdrawn } = db.transaction((tx) => ({
+		changes: pageChangesOn(
 			tx,
 			{ id: source.bankId, epoch: source.epoch },
 			new Set([source.id, ...earlierIds]),
 		),
-	);
-	if (!changes.length) return new Set();
+		withdrawn: withdrawnContextOf(tx, source),
+	}));
+	if (!changes.length && !withdrawn.length) return new Map();
 	const before = db
 		.select()
 		.from(memoryRevocations)
@@ -3155,7 +3216,12 @@ export async function leaveOutTakenAway(
 			fact.fact_type !== "observation" && fact.document_id === source.id,
 	);
 	const facts = own.filter((fact) => !isRevoked(fact) && !settled.has(fact.id));
-	const byChange = new Set(changes.map(({ action }) => action.id));
+	const byChange = new Set(
+		changes.flatMap(({ action, intent }) => [
+			action.id,
+			...(intent.replayOriginActionId ? [intent.replayOriginActionId] : []),
+		]),
+	);
 	const overruled = changes.flatMap(
 		({ intent }) => intent.overruledFacts ?? [],
 	);
@@ -3193,15 +3259,14 @@ export async function leaveOutTakenAway(
 	const byPerson = before.filter(
 		({ actionId }) => !actionId || !cautious.has(actionId),
 	);
+	const remembered = rememberedFacts(lineage).filter(
+		(fact) =>
+			!isRevoked(fact, byPerson) &&
+			!overruledIds.has(fact.id) &&
+			!takenHashes.has(memoryTextHash(fact.text)),
+	);
 	const kept = [
-		...rememberedFacts(lineage)
-			.filter(
-				(fact) =>
-					!isRevoked(fact, byPerson) &&
-					!overruledIds.has(fact.id) &&
-					!takenHashes.has(memoryTextHash(fact.text)),
-			)
-			.map(factWords),
+		...remembered.map(factWords),
 		...db.transaction((tx) =>
 			wordsOfEdits(
 				tx,
@@ -3213,31 +3278,115 @@ export async function leaveOutTakenAway(
 		),
 	];
 	const known = new Set(kept);
-	const unfamiliar = facts.filter(
-		(fact) => !repeated.has(fact.id) && !known.has(factWords(fact)),
+	const edited = factsEdited(changes);
+	/** What the person left of the message, and it still says. */
+	let standing = [
+		...new Map(
+			remembered.map((fact) => [
+				factWords(fact),
+				{ ...fact, text: factWords(fact) },
+			]),
+		).values(),
+	].filter(
+		({ id, text, messageHash }) =>
+			!edited.has(id) &&
+			tellingWords(text).length > 0 &&
+			(messageHash === source.textHash || tellsAll(source.text, text)),
 	);
-	if (unfamiliar.length)
-		try {
-			for (const id of await repeatsOf(
-				source,
+	const contextOf = (tx: Tx) =>
+		learnedWith?.context ?? resolveMemorySourceContext(tx, source);
+	const context = db.transaction(contextOf);
+	// Nothing withdrawn while this waits for the judge is sent to it.
+	const model = guardedModel(ctx, modelOverride, (tx) => {
+		if (learnedWith) learnedWith.assertCurrent(tx);
+		else if (contextOf(tx) !== context)
+			throw new NativeMemoryError("memory_dependency_context_changed", true);
+	});
+	try {
+		const rest = facts.filter(({ id }) => !repeated.has(id));
+		// Of a message Hindsight now learned nothing of the old kind from at all,
+		// what it says itself. An Edit's or a Remove's own review looks for that.
+		const forgotten =
+			learnedWith && ctx.row.kind === "source_cleanup"
+				? standing.filter(
+						(old) =>
+							tellsAll(source.text, old.text) &&
+							!own.some(({ text }) =>
+								tellingWords(old.text).some(standsIn(text)),
+							),
+					)
+				: [];
+		if (withdrawn.length && (facts.length || forgotten.length)) {
+			standing = standing.filter(
+				(old) =>
+					forgotten.includes(old) ||
+					facts.some(({ text }) => tellsAll(text, old.text)),
+			);
+			const { resting, known: stillKnown } = await restingOnWithdrawn(
 				{
-					earlier: takenFrom(lineage, changes),
-					kept,
-					now: source.text,
-					facts: unfamiliar,
+					message: source.text,
+					known: context,
+					withdrawn,
+					facts: [...rest, ...standing],
 				},
-				guardedModel(ctx, modelOverride),
-			))
-				repeated.add(id);
-		} catch (error) {
-			if (
-				standsAlone &&
-				error instanceof NativeMemoryError &&
-				judgeAway(error.code)
-			)
-				await takeBack(ctx, client, source.id);
-			throw error;
+				model,
+			);
+			for (const { id } of rest) if (resting.has(id)) repeated.add(id);
+			standing = standing.filter(({ id }) => stillKnown.has(id));
+			// No other try finds more in the same document: the deletion ends the
+			// other way, where the message is learned once more (`action-way-out.ts`).
+			if (forgotten.some(({ id }) => stillKnown.has(id)))
+				throw new NativeMemoryError(collectiveRejection, false);
 		}
+		const unfamiliar = changes.length
+			? rest.filter(
+					(fact) => !repeated.has(fact.id) && !known.has(factWords(fact)),
+				)
+			: [];
+		if (unfamiliar.length) {
+			const question = {
+				earlier: takenFrom(lineage, changes),
+				kept,
+				now: source.text,
+				facts: unfamiliar,
+			};
+			for (const id of await repeatsOf(source, question, model))
+				repeated.add(id);
+			if (ctx.row.kind === "source_cleanup")
+				for (const id of await tellingTakenAway(question, model))
+					repeated.add(id);
+		}
+	} catch (error) {
+		if (
+			standsAlone &&
+			error instanceof NativeMemoryError &&
+			judgeAway(error.code)
+		)
+			await takeBack(ctx, client, source.id);
+		throw error;
+	}
+	/** Every fact that changes, with the words it has from now on. */
+	const changed = new Map<string, string>();
+	for (const { id, text } of facts) {
+		if (!repeated.has(id)) continue;
+		const left = standing.filter(
+			(old) =>
+				tellsAll(text, old.text) &&
+				!facts.some(
+					(other) => !repeated.has(other.id) && tellsAll(other.text, old.text),
+				),
+		);
+		standing = standing.filter((old) => !left.includes(old));
+		changed.set(id, left.map((old) => old.text).join("; "));
+	}
+	// Written before anything is recorded: stopped in between, the next try finds
+	// remembered words and lets them in.
+	for (const [id, text] of changed) {
+		if (!text) continue;
+		repeated.delete(id);
+		await fence(ctx);
+		await client.editFact(id, { text });
+	}
 	if (
 		repeated.size &&
 		!(await ctx.write((tx) => {
@@ -3260,13 +3409,13 @@ export async function leaveOutTakenAway(
 		(fact) => repeated.has(fact.id) || isRevoked(fact),
 	);
 	for (const fact of leaving) {
+		changed.set(fact.id, "");
 		await fence(ctx);
 		await client.editFact(fact.id, {
 			state: "invalidated",
 			reason: "Taken away by the user on their Memory page",
 		});
 	}
-	const left = new Set(leaving.map(({ id }) => id));
 	if (
 		!(await ctx.write((tx) => {
 			actionFence(tx, ctx);
@@ -3274,16 +3423,19 @@ export async function leaveOutTakenAway(
 				tx,
 				source.id,
 				changes.map(({ action }) => action.id),
-				own.filter(({ id }) => !left.has(id)),
+				own.flatMap(({ id, text }) => {
+					const now = changed.get(id) ?? text;
+					return now ? [{ id, text: now }] : [];
+				}),
 			);
 		}))
 	)
 		throw new NativeMemoryError("memory_cancelled", false);
-	if (leaving.length && native !== "inRepair") {
+	if (changed.size && native !== "inRepair") {
 		await fence(ctx);
 		await native.settle(client, [await client.consolidate()], ctx.signal);
 	}
-	return left;
+	return changed;
 }
 
 /**
@@ -3408,7 +3560,7 @@ export async function replaySourceCuration(
 	client: HindsightClient,
 	source: Source,
 	modelOverride?: CurationModel,
-	options?: { replacesSourceId: string },
+	options?: { replacesSourceId: string; learnedWith: LearnedWith },
 ) {
 	const actions = sourceCurationActions(source, options?.replacesSourceId);
 	const expected = new Map<string, string>();
@@ -3420,6 +3572,13 @@ export async function replaySourceCuration(
 		intent: ActionIntentRecord;
 	}> = [];
 	const checks: ReplayCheck[] = [];
+	// A Remove whose words are gone has nothing to do over again but to keep out
+	// what it took. Where a deletion learns the message again, that is for
+	// `leaveOutTakenAway` to decide, below. Only an Edit that is done again as
+	// well needs it out of its way first.
+	const isDecidedThere =
+		ctx.row.kind === "source_cleanup" &&
+		actions.every(({ intent }) => intent.redactedRemoval);
 	for (const entry of actions) {
 		const { action } = entry;
 		let { intent } = entry;
@@ -3524,37 +3683,39 @@ export async function replaySourceCuration(
 		const before = recovered?.before ?? saved.before;
 		const proposal: EditedFact[] =
 			resumed?.proposal ??
-			(intent.redactedRemoval && !recovered
-				? await replayRedactedRemoval(
-						intent.replayOriginActionId ?? action.id,
-						source,
-						originals,
-						intent.sourceIds,
-						{
-							earlier:
-								(options &&
-									sourcesFor(source.bankId, [options.replacesSourceId])[0]
-										?.text) ??
-								source.text,
-							now: source.text,
-						},
-						model,
-					)
-				: await applyMemoryEdit(
-						{
-							before,
-							after,
-							intent: replayPlan,
-							facts: originals.map(({ id, text }) => ({ id, text })),
-							newFacts: verifyCorrectionDates ? undefined : newFacts,
-							removalOnly: intent.removalOnly,
-							verifyCorrectionDates,
-							...(action.kind === "source_edit" && {
-								message: { isTakenFrom: false },
-							}),
-						},
-						model,
-					));
+			(intent.redactedRemoval && !recovered && isDecidedThere
+				? originals
+				: intent.redactedRemoval && !recovered
+					? await replayRedactedRemoval(
+							intent.replayOriginActionId ?? action.id,
+							source,
+							originals,
+							intent.sourceIds,
+							{
+								earlier:
+									(options &&
+										sourcesFor(source.bankId, [options.replacesSourceId])[0]
+											?.text) ??
+									source.text,
+								now: source.text,
+							},
+							model,
+						)
+					: await applyMemoryEdit(
+							{
+								before,
+								after,
+								intent: replayPlan,
+								facts: originals.map(({ id, text }) => ({ id, text })),
+								newFacts: verifyCorrectionDates ? undefined : newFacts,
+								removalOnly: intent.removalOnly,
+								verifyCorrectionDates,
+								...(action.kind === "source_edit" && {
+									message: { isTakenFrom: false },
+								}),
+							},
+							model,
+						));
 		const dates = new Map<string, string>();
 		if (verifyCorrectionDates) {
 			const local = new Map(
@@ -3689,7 +3850,7 @@ export async function replaySourceCuration(
 				originals.map(({ id, text }) => [id, text] as const),
 			),
 		);
-		const leftOut = await leaveOutTakenAway(
+		const changed = await leaveOutTakenAway(
 			ctx,
 			client,
 			"inRepair",
@@ -3701,11 +3862,16 @@ export async function replaySourceCuration(
 					replayed.has(id) && replayed.get(id) !== text ? [id] : [],
 				),
 			),
+			options.learnedWith,
 		);
-		// Not lost: neither the replay nor its review looks for them.
-		for (const id of leftOut) if (expected.has(id)) expected.set(id, "");
+		// Not lost: neither the replay nor its review looks for what is gone.
+		for (const [id, words] of changed)
+			if (expected.has(id)) expected.set(id, words);
 		for (const check of checks)
-			check.originals = check.originals.filter(({ id }) => !leftOut.has(id));
+			check.originals = check.originals.flatMap((fact) => {
+				const text = changed.get(fact.id) ?? fact.text;
+				return text ? [{ ...fact, text }] : [];
+			});
 	}
 	return {
 		sourceIds: [...new Set(updates.flatMap((u) => u.sourceIds))],
@@ -4627,25 +4793,66 @@ export async function excludeRefusedSourceEdit(
 	await native.settle(client, [await client.consolidate()], ctx.signal);
 }
 
-export async function checkDeletedSourceRepair(
+/**
+ * The last check of a deletion before it is published. No model is asked: each
+ * thing that has to be so can be looked up. What was withdrawn is out of
+ * Hindsight, with everything Hindsight made of it, and what other messages have
+ * on the page is still there as it was. Which facts of the messages learned
+ * again may stay was decided one by one (`leaveOutTakenAway`), and what the
+ * person's Edits say of them where those were done again.
+ */
+export function checkDeletedSourceRepair(
 	ctx: Context,
-	result: CandidateCheck & {
-		withdrawnSourceIds: string[];
-		sourceAssertions: SourceAssertions;
-	},
+	result: CandidateCheck & { withdrawnSourceIds: string[] },
 ) {
-	await checkCandidate(
-		ctx,
-		result,
-		{
-			before: "",
-			after: "",
-			intent: { forget: [], replace: [], preserve: [] },
-			sourceAssertions: result.sourceAssertions,
-			withdrawnSourceIds: result.withdrawnSourceIds,
-		},
-		guardedModel(ctx),
-	);
+	db.transaction((tx) => {
+		const bank = actionFence(tx, ctx);
+		result.assertContextCurrent?.(tx);
+		const replays = result.replays ?? [];
+		for (const replay of replays) replay.assertProvenance?.(tx);
+		const withdrawn = new Set(result.withdrawnSourceIds);
+		const live = new Set(result.memories.map(({ id }) => id));
+		if (
+			result.memories.some(
+				({ document_id: document, source_memory_ids: ids }) =>
+					withdrawn.has(document ?? "") || ids?.some((id) => !live.has(id)),
+			)
+		)
+			throw new NativeMemoryError("memory_cleanup_incomplete", true);
+		if (!bank.generation) return;
+		const sourceIds = new Set([
+			...result.sourceIds,
+			...replays.flatMap(({ sources }) => sources),
+		]);
+		const excluded = evidenceLeftOut(tx, ctx, bank, sourceIds);
+		const onPage = new Set(
+			shownRows(tx, bank, bank.generation).rows.flatMap((row) =>
+				statedFacts(row).map(({ id }) => id),
+			),
+		);
+		const view = acceptedView(tx, bank, result.memories, {
+			excluded,
+			stagedSourceIds: sourceIds,
+		});
+		const now = new Map(view.memories.map((memory) => [memory.id, memory]));
+		const shown = new Set(
+			view.memories.flatMap((memory) => memory.source_memory_ids ?? []),
+		);
+		for (const { covered } of view.cardRows.values())
+			for (const { id } of covered) shown.add(id);
+		if (
+			admittedNativeFacts(bank.userId, bank.id, tx).some(
+				({ id, text, source }) =>
+					onPage.has(id) &&
+					!sourceIds.has(source.id) &&
+					!excluded.sourceIds.has(source.id) &&
+					!excluded.factIds.has(id) &&
+					// An edited entry stands on what was accepted, also once Hindsight lost it.
+					!(shown.has(id) && (now.get(id)?.text ?? text) === text),
+			)
+		)
+			throw new NativeMemoryError(collectiveRejection, true);
+	});
 }
 
 function verifySourceResult(

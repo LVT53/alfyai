@@ -10,6 +10,38 @@ export function withDatedNativeFacts(model: CurationModel): CurationModel {
 			schema,
 			...(thinkingMode ? ([thinkingMode] as const) : []),
 		);
+		// What a message says without a deleted one: all of it, unless a test answers.
+		if (
+			isJsonRecord(input) &&
+			Array.isArray(input.known_context) &&
+			!(isJsonRecord(result) && "answers" in result)
+		)
+			return {
+				answers: (input.facts as Array<{ id: string }>).map(({ id }) => ({
+					id,
+					known: true,
+				})),
+			};
+		// The same answer to the question about what was taken away, fact by fact.
+		if (
+			isJsonRecord(input) &&
+			Array.isArray(input.still_remembered) &&
+			isJsonRecord(schema.properties) &&
+			"answers" in schema.properties &&
+			isJsonRecord(result) &&
+			Array.isArray(result.repeated_fact_ids)
+		) {
+			const { repeated_fact_ids: repeated, unclear } = result;
+			return {
+				answers: (input.proposed_facts as Array<{ id: string }>).map(
+					({ id }) => ({
+						id,
+						taken_away: repeated.includes(id) ? [id] : [],
+						unclear,
+					}),
+				),
+			};
+		}
 		// What the saved text says of the entry's facts, unless a test answers it:
 		// a fact all of whose words stand in it is said, any other is not.
 		if (
