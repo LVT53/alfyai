@@ -187,6 +187,126 @@ describe("two deletions side by side, interrupted", () => {
 	);
 });
 
+describe("two deletions that each left what they learned unpublished", () => {
+	/** The first tries of these end once what they learned again is in Hindsight. */
+	async function endingHalfway(c: SteadyAccount, count: number) {
+		const { NativeMemoryError } = await import("./contracts");
+		const left = new Set<string>();
+		const native = c.f.fetcher.getMockImplementation();
+		c.f.fetcher.mockImplementation(async (url, init) => {
+			const job = deletions(c).find(({ status }) => status === "running");
+			const learned = c.f.db
+				.select()
+				.from(c.f.s.memorySourceRevisions)
+				.all()
+				.some(
+					({ eventId, nativeAcknowledged }) =>
+						nativeAcknowledged && eventId.startsWith(`dependency:${job?.id}:`),
+				);
+			if (job && learned && !left.has(job.id) && left.size < count) {
+				left.add(job.id);
+				throw new NativeMemoryError("memory_edit_rejected", false);
+			}
+			return native?.(url, init) ?? new Response("{}");
+		});
+		return left;
+	}
+
+	it.each([1, 2])("%i of them: neither holds the other", async (count) => {
+		const c = await chats(2);
+		const left = await endingHalfway(c, count);
+		await deleteMessage("first-0");
+		await deleteMessage("first-1");
+		await c.f.drain();
+		expect(left.size).toBe(count);
+		// The one that was not stopped is done, beside what the other left there.
+		expect(deletions(c).map(({ status }) => status)).toEqual(
+			count === 1 ? ["failed", "succeeded"] : ["failed", "failed"],
+		);
+		expect(page(c)).toEqual(count === 1 ? [KEPT[1]] : []);
+		await c.tick();
+		// Both as they were meant, on their second try.
+		expect(
+			deletions(c).map(({ status, attemptCount }) => [status, attemptCount]),
+		).toEqual([
+			["succeeded", 2],
+			["succeeded", count],
+		]);
+		expect(page(c)).toEqual(KEPT.slice(0, 2).sort());
+		expect(c.jobs()).toEqual([]);
+		expect(inHindsight(c)).toEqual(
+			expect.not.arrayContaining([...GONE, ...TAKEN]),
+		);
+	});
+
+	it.each([
+		["what the two learned", [KEPT[0], KEPT[1]]],
+		["what one learned and an older message", [KEPT[0], "kite"]],
+	])("with %s in one entry of Hindsight's", async (_, joined) => {
+		const c = await chats(2);
+		c.things.set("kite", null);
+		await c.send("older", ["kite"], "", "chat-older");
+		const native = c.f.fetcher.getMockImplementation();
+		c.f.fetcher.mockImplementation(async (url, init) => {
+			const answer = (await native?.(url, init)) ?? new Response("{}");
+			const { hindsight } = c.f;
+			const facts = [...hindsight.facts].flatMap(([id, { text }]) =>
+				c.valuesIn(text).some((value) => joined.includes(value)) ? [id] : [],
+			);
+			// Whatever each was in goes: Hindsight shows one entry of them all.
+			if (init?.method === "POST" && String(url).endsWith("/memories"))
+				hindsight.observations = [
+					...hindsight.observations.filter(
+						(row) => !row.facts.some((id) => facts.includes(id)),
+					),
+					{
+						id: `joined-${facts.join()}`,
+						text: joined.map((value) => `Owns a ${value}`).join("; "),
+						facts,
+					},
+				];
+			return answer;
+		});
+		await endingHalfway(c, 1);
+		await deleteMessage("first-0");
+		await deleteMessage("first-1");
+		await c.f.drain();
+		await c.tick();
+		expect(c.jobs()).toEqual([]);
+		expect(new Set(page(c))).toEqual(new Set(KEPT.slice(0, 2)));
+		expect(c.f.shown().flatMap(c.valuesIn)).toContain("kite");
+	});
+
+	it("four of one account, with new messages behind them, are done in minutes", async () => {
+		const c = await chats();
+		await endingHalfway(c, CHATS.length);
+		const { coordinateBankRepairs } = await import("./bank-repair-steps");
+		const { retryDeletions } = await import("./deletion-retry");
+		const { memoryDeliveryJob: kind, enqueueMemoryMutation: enqueue } =
+			await import("./delivery-job");
+		for (const n of CHATS.keys()) await deleteMessage(`first-${n}`);
+		await c.f.drain();
+		expect(deletions(c).map(({ status }) => status)).toEqual(
+			CHATS.map(() => "failed"),
+		);
+		c.things.set("kite", null);
+		await c.write("new", ["kite"], "", "chat-new");
+		// The clock as it runs, no wait cut short: the worker's tick each half minute.
+		for (let n = 0; n < 6; n++) {
+			vi.setSystemTime(Date.now() + 30_000);
+			await retryDeletions({ kind, enqueue });
+			await coordinateBankRepairs({ kind, enqueue });
+			await h.engine.drain(kind);
+		}
+		expect(c.jobs()).toEqual([]);
+		expect(page(c)).toEqual([...KEPT].sort());
+		expect(c.f.shown().flatMap(c.valuesIn)).toContain("kite");
+		expect(inHindsight(c)).toEqual(
+			expect.not.arrayContaining([...GONE, ...TAKEN]),
+		);
+	});
+});
+
 describe("one earlier message deleted", () => {
 	/** What Hindsight makes of a message from now on, and what the judge answers. */
 	const relearns = (
