@@ -518,6 +518,20 @@ describe("createAccountDataArchive", () => {
 			previousText: "Green kayak",
 			resultRowId: "native",
 			intentJson: JSON.stringify({
+				revision: 0,
+				request: {
+					kind: "edit",
+					requestId: "00000000-0000-4000-8000-000000000001",
+					text: "The kayak is now purple",
+					ref: {
+						scope: { kind: "personal" },
+						generation: "generation",
+						rowId: "native",
+					},
+				},
+				before: "Green kayak",
+				sourceIds: ["source"],
+				facts: [{ id: "fact", text: "Green kayak", sourceId: "source" }],
 				outcome: "accepted",
 				resultGeneration: "generation",
 			}),
@@ -580,7 +594,7 @@ describe("createAccountDataArchive", () => {
 		);
 		expect(
 			await revoked.file("Memory/Memory.html")?.async("string"),
-		).not.toContain("Purple kayak");
+		).not.toMatch(/purple/i);
 	});
 	it("creates a human-readable archive for the signed-in user only", async () => {
 		await seedArchiveUser();

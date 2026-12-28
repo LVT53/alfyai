@@ -58,6 +58,7 @@ import {
 	runDependencyRepair,
 } from "./dependency-repair";
 import {
+	askedWords,
 	type EditedCard,
 	editFacts,
 	isDoubtful,
@@ -2882,9 +2883,7 @@ export function prepareUnchangedSourceCuration(
 		replayOrder: intent.replayOrder,
 		sources: sourceIds,
 		originals: [],
-		before: intent.before,
-		after: action.text ?? "",
-		intent: requirePlan(intent),
+		...asked(action, intent, requirePlan(intent)),
 		assertProvenance: (tx) => {
 			const bank = actionFence(tx, ctx);
 			assertCurrent(tx);
@@ -3477,8 +3476,9 @@ export async function replaySourceCuration(
 			...sourcesFor(source.bankId, permitted),
 			...originals,
 		]);
-		const replayPlan = recovered?.plan ?? requirePlan(intent);
-		const before = recovered?.before ?? intent.before;
+		const saved = asked(action, intent, recovered?.plan ?? requirePlan(intent));
+		const { after, intent: replayPlan } = saved;
+		const before = recovered?.before ?? saved.before;
 		const proposal: EditedFact[] =
 			resumed?.proposal ??
 			(intent.redactedRemoval && !recovered
@@ -3500,7 +3500,7 @@ export async function replaySourceCuration(
 				: await applyMemoryEdit(
 						{
 							before,
-							after: action.text ?? "",
+							after,
 							intent: replayPlan,
 							facts: originals.map(({ id, text }) => ({ id, text })),
 							newFacts: verifyCorrectionDates ? undefined : newFacts,
@@ -3630,7 +3630,7 @@ export async function replaySourceCuration(
 			sources: [...permitted, ...(sourceEditId ? [sourceEditId] : [])],
 			originals: reviewed,
 			before,
-			after: action.text ?? "",
+			after,
 			intent: replayPlan,
 			chatRevision: action.kind === "source_edit",
 			assertProvenance,
@@ -4051,6 +4051,23 @@ export async function prepareSourceCuration(
 	};
 }
 
+/** What a question names an earlier Edit by (`askedWords`). */
+function asked(
+	action: typeof memoryActions.$inferSelect,
+	intent: ActionIntentRecord,
+	plan: NonNullable<ActionIntentRecord["plan"]>,
+) {
+	return db.transaction((tx) => {
+		const bank = tx
+			.select()
+			.from(memoryBanks)
+			.where(eq(memoryBanks.id, action.bankId))
+			.get();
+		if (!bank) throw new NativeMemoryError("memory_bank_unavailable", false);
+		return askedWords(tx, bank, action, intent, plan);
+	});
+}
+
 function requirePlan(intent: ActionIntentRecord) {
 	if (!intent.plan) throw Error("memory_action_corrupt");
 	return intent.plan;
@@ -4284,9 +4301,8 @@ export async function checkSourceDependencyCuration(
 			replayOrder: saved.replayOrder,
 			sources: [...new Set([...directIds, ...manualIds])],
 			originals: [],
-			before: recovered?.before ?? saved.before,
-			after: prior.text ?? "",
-			intent: plan,
+			...asked(prior, saved, plan),
+			...(recovered && { before: recovered.before }),
 			chatRevision: prior.kind === "source_edit",
 		});
 	}

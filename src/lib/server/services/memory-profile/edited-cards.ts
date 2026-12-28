@@ -150,6 +150,55 @@ function standingSources(tx: Tx, bank: Bank, staged: ReadonlySet<string>) {
 }
 
 /**
+ * Whether the words an Edit stored, before it and after, may still be read: they
+ * can repeat what a chat said that was deleted since, or what a Remove took. So
+ * every chat they may be from has to stand, also that of a fact the entry only
+ * may have said (`besideFacts`).
+ */
+function originsOf(tx: Tx, bank: Bank, staged: ReadonlySet<string>) {
+	let standing: ReturnType<typeof standingSources> | undefined;
+	const sources = () => (standing ??= standingSources(tx, bank, staged));
+	/** Whether a source is `id`'s own text again: a repair's replacement, a message sent again unchanged. */
+	const repeats = (
+		source: typeof memorySourceRevisions.$inferSelect,
+		id: string,
+	) => {
+		for (const previous of memorySourcePredecessors(tx, source)) {
+			if (previous.textHash !== source.textHash) return false;
+			if (previous.id === id) return true;
+		}
+		return false;
+	};
+	const removed = new Set(
+		tx
+			.select({ factId: memoryRevocations.nativeFactId })
+			.from(memoryRevocations)
+			.innerJoin(
+				memoryActions,
+				eq(memoryActions.id, memoryRevocations.actionId),
+			)
+			.where(
+				and(
+					eq(memoryRevocations.bankId, bank.id),
+					eq(memoryRevocations.epoch, bank.epoch),
+					inArray(memoryActions.kind, ["remove", "migration_remove"]),
+				),
+			)
+			.all()
+			.map(({ factId }) => factId),
+	);
+	const sourceStands = (id: string) =>
+		sources().some((source) => source.id === id || repeats(source, id));
+	const stands = (fact: { id: string; sourceId: string }) =>
+		!removed.has(fact.id) && sourceStands(fact.sourceId);
+	const originsStand = (intent: ActionIntentRecord, factIds: string[]) =>
+		(intent.resultOriginSourceIds ?? intent.sourceIds).every(sourceStands) &&
+		!factIds.some((id) => removed.has(id)) &&
+		(intent.besideFacts ?? []).every(stands);
+	return { sources, repeats, stands, originsStand };
+}
+
+/**
  * The accepted Edits of a bank as cards. `pending` is an Edit judged or
  * published now, before its acceptance is recorded: it counts as accepted, and
  * ends the cards it edits.
@@ -181,21 +230,11 @@ export function editedCards(
 		.orderBy(sql`rowid`)
 		.all();
 	if (!actions.length) return [];
-	let standing: ReturnType<typeof standingSources> | undefined;
-	const sources = () => (standing ??= standingSources(tx, bank, staged));
-	/** Whether a source is `id`'s own text again: a repair's replacement, a message sent again unchanged. */
-	const repeats = (
-		source: typeof memorySourceRevisions.$inferSelect,
-		id: string,
-	) => {
-		for (const previous of memorySourcePredecessors(tx, source)) {
-			if (previous.textHash !== source.textHash) return false;
-			if (previous.id === id) return true;
-		}
-		return false;
-	};
-	const sourceStands = (id: string) =>
-		sources().some((source) => source.id === id || repeats(source, id));
+	const {
+		sources,
+		repeats,
+		originsStand: mayBeRead,
+	} = originsOf(tx, bank, staged);
 	/**
 	 * What became of a fact of an Edit: itself, or what its chat says instead once
 	 * it was learned again. In the same words that is known; in others, it is each
@@ -271,24 +310,6 @@ export function editedCards(
 				? [fact.id]
 				: [],
 		);
-	const removed = new Set(
-		tx
-			.select({ factId: memoryRevocations.nativeFactId })
-			.from(memoryRevocations)
-			.innerJoin(
-				memoryActions,
-				eq(memoryActions.id, memoryRevocations.actionId),
-			)
-			.where(
-				and(
-					eq(memoryRevocations.bankId, bank.id),
-					eq(memoryRevocations.epoch, bank.epoch),
-					inArray(memoryActions.kind, ["remove", "migration_remove"]),
-				),
-			)
-			.all()
-			.map(({ factId }) => factId),
-	);
 	const cards = actions.flatMap((action): EditedCard[] => {
 		const intent =
 			action.id === pending?.actionId ? pending.intent : readableIntent(action);
@@ -337,12 +358,10 @@ export function editedCards(
 		// A card always stands on something of its chat, until it ended.
 		if (!own.found.length && !intent.ended) own.found = own.standsBy;
 		const ownIds = new Set(own.found.map(({ id }) => id));
-		const originsStand =
-			(intent.resultOriginSourceIds ?? intent.sourceIds).every(sourceStands) &&
-			![
-				...intent.entryFactIds,
-				...[...all, ...recorded.covered].map(({ id }) => id),
-			].some((id) => removed.has(id));
+		const originsStand = mayBeRead(intent, [
+			...intent.entryFactIds,
+			...[...all, ...recorded.covered].map(({ id }) => id),
+		]);
 		// Also when one it may say is gone: its words could still tell it.
 		const whole =
 			!own.missing && !stated.missing && !unclear.missing && !replaced.length;
@@ -1237,14 +1256,100 @@ export function wordsOfEdits(
 	return edits.flatMap(({ action, intent }) => {
 		const card = cards.get(action.id);
 		if (card) return card.words ? [card.words] : [];
-		const before = new Map(intent.facts.map(({ id, text }) => [id, text]));
-		return [...(intent.nativeFacts ?? []), ...(intent.proposal ?? [])].flatMap(
-			({ id, text }) => {
-				const fact = accepted.get(id);
-				return fact && before.get(id) !== text ? [factWords(fact)] : [];
-			},
-		);
+		return ownWords(intent, accepted);
 	});
+}
+
+/**
+ * An accepted Edit in the words a question may name it by: its saved ones while
+ * every fact that may be behind them stands, else what it was made of and made,
+ * without what only the gone fact said. A gone fact the entry was sure to say
+ * keeps the Edit out of the question altogether.
+ */
+export function askedWords(
+	tx: Tx,
+	bank: Bank,
+	action: Action,
+	intent: ActionIntentRecord,
+	plan: NonNullable<ActionIntentRecord["plan"]>,
+) {
+	const { stands } = originsOf(tx, bank, new Set());
+	const gone = (intent.besideFacts ?? []).filter((fact) => !stands(fact));
+	if (!gone.length)
+		return { before: intent.before, after: action.text ?? "", intent: plan };
+	const entry = new Set(intent.entryFactIds);
+	const isEntry = ({ id }: { id: string }) => entry.has(id);
+	const before = intent.facts.filter(isEntry).map(factWords);
+	const after = [
+		...(intent.proposal ?? []).filter(isEntry),
+		...(intent.nativeFacts ?? []),
+	].map(factWords);
+	const kept = standsIn([...before, ...after].join(" "));
+	const taken = gone
+		.flatMap((fact) => tellingWords(factWords(fact)))
+		.filter((word) => !kept(word));
+	const isFree = (part: string) => !taken.some(standsIn(part));
+	return {
+		before: before.join("; "),
+		after: after.filter(Boolean).join("; "),
+		intent: {
+			forget: plan.forget.filter(isFree),
+			replace: plan.replace.filter(isFree),
+			preserve: plan.preserve.filter(isFree),
+		},
+	};
+}
+
+/** What an Edit without a card still says: what it added or changed. */
+function ownWords(
+	intent: ActionIntentRecord,
+	accepted: ReadonlyMap<string, AcceptedFact>,
+) {
+	const before = new Map(intent.facts.map(({ id, text }) => [id, text]));
+	return [...(intent.nativeFacts ?? []), ...(intent.proposal ?? [])].flatMap(
+		({ id, text }) => {
+			const fact = accepted.get(id);
+			return fact && before.get(id) !== text ? [factWords(fact)] : [];
+		},
+	);
+}
+
+/**
+ * An action as its entry's history may tell it, on the detail page and in the
+ * owner's export alike. An Edit made before cards has none, so its stored words
+ * are read only while all it was made on stands.
+ */
+export function toldInHistory(
+	tx: Tx,
+	bank: Bank,
+	{ accepted, cards }: Pick<ReturnType<typeof shownRows>, "accepted" | "cards">,
+) {
+	const byAction = new Map(cards.map((card) => [card.action.id, card]));
+	const { originsStand } = originsOf(tx, bank, new Set());
+	return (action: Action): Action => {
+		const card = byAction.get(action.id);
+		if (card)
+			return {
+				...action,
+				text: card.ended && card.originsStand ? action.text : card.words,
+				previousText: card.originsStand ? action.previousText : null,
+			};
+		if (action.kind !== "edit") return action;
+		const intent = readableIntent(action);
+		if (
+			intent &&
+			originsStand(intent, [
+				...intent.facts.map(({ id }) => id),
+				...(intent.nativeFacts ?? []).map(({ id }) => id),
+			])
+		)
+			return action;
+		return {
+			...action,
+			text: intent ? ownWords(intent, accepted).join("; ") || null : null,
+			previousText: null,
+		};
+	};
 }
 
 /**
@@ -1261,7 +1366,11 @@ export function shownRows(
 		withdrawn?: ActionIntentRecord["facts"];
 		mode?: "memory" | "owner-export";
 	} = {},
-): { rows: ShownRow[]; cards: EditedCard[] } {
+): {
+	rows: ShownRow[];
+	cards: EditedCard[];
+	accepted: ReadonlyMap<string, AcceptedFact>;
+} {
 	const rows = publishedRowsForGeneration(tx, bank.id, bank.epoch, generation);
 	const accepted = acceptedFacts(tx, bank, new Map(), new Set(), options.mode);
 	const sources = new Map(
@@ -1279,5 +1388,5 @@ export function shownRows(
 			accepted.set(id, { id, text, source, saidAt: 0 });
 	}
 	const cards = editedCards(tx, bank, accepted);
-	return { rows: withEditedCards(rows, cards, accepted), cards };
+	return { rows: withEditedCards(rows, cards, accepted), cards, accepted };
 }

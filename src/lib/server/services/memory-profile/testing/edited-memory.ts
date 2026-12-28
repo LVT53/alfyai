@@ -92,7 +92,9 @@ export async function editedMemory(h: EngineHarness) {
 						? JSON.parse(item.content).after
 						: item.content,
 				);
-				const id = `corrected-${++typed}`;
+				do typed++;
+				while (hindsight.facts.has(`corrected-${typed}`));
+				const id = `corrected-${typed}`;
 				hindsight.facts.set(id, {
 					text: after,
 					document: item.document_id,
