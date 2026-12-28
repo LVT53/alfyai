@@ -14,9 +14,12 @@ import {
 	hasExactCarryOwner,
 	memorySourcePredecessors,
 } from "./curation-lineage";
+import { parseJsonRecord } from "./internal-json";
 
 type Source = typeof memorySourceRevisions.$inferSelect;
 const LIMIT = 64;
+/** On a message held to be learned again: the job that does it (`markHeld`). Of that revision only. */
+export const HELD_BY = "heldBy";
 
 const sourceRow = (tx: Tx, id: string) =>
 	tx
@@ -549,6 +552,49 @@ function planOf(
 	};
 }
 
+/**
+ * Writes on every message of a job's plan that this job holds it, in the write
+ * that saves the plan. A plan goes with its try, and from what is changed the
+ * next one may not find them all again: a later message can hang on it by an
+ * earlier wording alone, which the first try has withdrawn.
+ */
+export function markHeld(tx: Tx, plan: RepairPlan, jobId: string) {
+	for (const { originalId } of plan.steps) {
+		const source = sourceRow(tx, originalId);
+		if (source?.state !== "repair_held") continue;
+		const context = parseJsonRecord(source.context);
+		if (context[HELD_BY] === jobId) continue;
+		tx.update(memorySourceRevisions)
+			.set({ context: JSON.stringify({ ...context, [HELD_BY]: jobId }) })
+			.where(eq(memorySourceRevisions.id, originalId))
+			.run();
+	}
+}
+
+/** The messages an earlier try of this job held and nobody has learned since. */
+export function heldByJob(
+	tx: Tx,
+	owner: Pick<Source, "userId" | "bankId" | "epoch">,
+	jobId: string,
+): Source[] {
+	return tx
+		.select()
+		.from(memorySourceRevisions)
+		.where(
+			and(
+				eq(memorySourceRevisions.userId, owner.userId),
+				eq(memorySourceRevisions.bankId, owner.bankId),
+				eq(memorySourceRevisions.epoch, owner.epoch),
+				eq(memorySourceRevisions.state, "repair_held"),
+			),
+		)
+		.all()
+		.filter(
+			(source) =>
+				!isDraft(source) && parseJsonRecord(source.context)[HELD_BY] === jobId,
+		);
+}
+
 /** A document of a plan with nothing left to learn again, and what is learned in its place. */
 export interface SupersededStep {
 	step: RepairStep;
@@ -587,6 +633,7 @@ export function followLivingMessages(
 		);
 	};
 	plan.steps = plan.steps.filter((step) => !isOwn(step));
+	add(planOf(plan, heldByJob(tx, owner, jobId)));
 	const superseded: SupersededStep[] = [];
 	// Grows while it is read: what is added may itself be an earlier version.
 	for (const step of plan.steps) {

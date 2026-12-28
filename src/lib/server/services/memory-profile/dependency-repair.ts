@@ -23,6 +23,7 @@ import {
 	createDependencyRepairPlan,
 	followLivingMessages,
 	giveToLivingWording,
+	markHeld,
 	orderDependencySources,
 	presentRevisionId,
 	type RepairPlan,
@@ -248,6 +249,7 @@ export async function runDependencyRepair(
 						.where(eq(memoryActions.id, ctx.row.actionId))
 						.run();
 				}
+				markHeld(tx, plan, ctx.row.id);
 				return { dependencyRepair: plan };
 			},
 		});
