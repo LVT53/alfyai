@@ -677,7 +677,8 @@ export const cardRowId = (actionId: string) => `edit:${actionId}`;
  * never says it, so the judge was asked, with the Edit's plan, which of them the
  * saved text says (`said`). One it does not clearly say stays an ordinary fact
  * and is shown, since a doubled line is better than a missing one. An Edit that
- * only took something away and reworded nothing has what it left for its own.
+ * only took something away, or only worded the entry anew, has for its own what
+ * the saved text still says of it.
  */
 export function editFacts(intent: ActionIntentRecord): {
 	own: RecordedFact[];
@@ -701,7 +702,7 @@ export function editFacts(intent: ActionIntentRecord): {
 		.map(({ id, text }) => ({ id, text, sourceId: before.get(id)?.sourceId }));
 	const isUnchanged = ({ id, text }: RecordedFact) =>
 		before.get(id)?.text === text;
-	const own: RecordedFact[] = [
+	const made: RecordedFact[] = [
 		...(intent.nativeFacts ?? []).map(({ id, text }) => ({
 			id,
 			text,
@@ -716,9 +717,13 @@ export function editFacts(intent: ActionIntentRecord): {
 	const beside = (intent.besideFacts ?? [])
 		.map((fact) => ({ ...fact, text: proposed.get(fact.id) ?? fact.text }))
 		.filter(({ id, text }) => !entry.has(id) && text.trim());
+	// An Edit that only takes away or words anew has for its own what it still
+	// says, and only if that is not known all it was made on.
+	const stated = left.filter(({ id }) => isStated(id) === "yes");
+	const own = [made, stated].find((facts) => facts.length) ?? left;
 	return {
-		own: own.length ? own : left,
-		covered: [...(own.length ? left.filter(isUnchanged) : []), ...beside].map(
+		own,
+		covered: [...left.filter((fact) => !own.includes(fact)), ...beside].map(
 			(fact) => ({ ...fact, covered: true as const, said: isStated(fact.id) }),
 		),
 		replaced: [],
