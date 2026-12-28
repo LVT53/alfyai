@@ -73,6 +73,12 @@ const NAMES_WHAT_WAS_TAKEN = new Set([
 const OF_A_CHAT = new Set(["facts", "original_facts", "proposed_facts"]);
 /** All a message still holds, so that it may say it again: what a newer chat replaced too. */
 const OF_THE_MESSAGE = new Set(["still_remembered"]);
+/** What a newer chat is compared with. */
+const OF_AN_ENTRY = new Set([
+	"saved_memory",
+	"saved_facts",
+	"previous_displayed_observations",
+]);
 
 interface MadeEdit {
 	id: string;
@@ -211,6 +217,8 @@ function oracle({
 			if (!gone.has(value)) gone.set(value, why);
 		}
 	};
+	/** Answers that took one of two sayings of a value away: the other is not asked about. */
+	const spent = new Set<string>();
 	const says = (values: Iterable<string>, by: string) => {
 		for (const value of values) {
 			saying.set(value, new Set([...(saying.get(value) ?? []), by]));
@@ -338,7 +346,10 @@ function oracle({
 				lose(
 					valuesIn(text).filter((value) => {
 						const thing = things.get(value);
-						return thing && about.has(thing);
+						if (!thing || !about.has(thing)) return false;
+						if (isSaidTwice(value)) spent.add(`${key} ${value}`);
+						else if (spent.has(`${key} ${value}`)) return false;
+						return true;
 					}),
 					"corrected",
 				);
@@ -404,7 +415,11 @@ function oracle({
 								(held) =>
 									held.has(value) &&
 									own(edit).some(
-										(mine) => held.has(mine) && !isSaidTwice(mine),
+										(mine) =>
+											held.has(mine) &&
+											!isSaidTwice(mine) &&
+											// Left with a line of its own, it is not the card's.
+											!unclear.has(mine),
 									),
 							)
 						)
@@ -580,6 +595,13 @@ function oracle({
 									) &&
 									!(
 										OF_THE_MESSAGE.has(name) && gone.get(value) === "replaced"
+									) &&
+									// It took the place of one Edit's value and is what another one
+									// corrects: asked about once more as what replaced the first.
+									!(
+										OF_AN_ENTRY.has(name) &&
+										gone.get(value) === "corrected" &&
+										instead.has(value)
 									) &&
 									// Asked again whether the entry still says it, until that is clear.
 									!(name === "entry_facts" && unclear.has(value)),
@@ -1291,6 +1313,8 @@ it.each(SEEDS)(
 			await history(seed);
 		try {
 			for (let step = 0; step < STEPS; step++) {
+				// The person takes their time: what they say next is said later.
+				vi.setSystemTime(Date.now() + 60_000);
 				await steps[
 					pick([
 						"learn",

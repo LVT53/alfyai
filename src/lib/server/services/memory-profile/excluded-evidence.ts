@@ -131,8 +131,8 @@ function heldByEnded(
  * its edit took away from the chats it carried, as its refusal recorded
  * them (`excludedFactIds`, the owner's privacy-first rule): a retry never
  * writes its proposal again.
- * What an accepted Edit of the person's states is never left out for the
- * company Hindsight put it in (`factsOfStandingEdits`).
+ * What an Edit of the person's states, accepted or being published now, is
+ * never left out for the company Hindsight put it in (`factsOfStandingEdits`).
  * A source refused for its content (its delivery failed
  * `memory_dependency_check_rejected`, or its changed resend's source edit was
  * refused for good) never published, and its native facts are left out with
@@ -147,7 +147,7 @@ export function excludedNativeEvidence(
 ) {
 	const factIds = new Set<string>();
 	const sourceIds = new Set<string>();
-	const stated = factsOfStandingEdits(tx, bank);
+	const stated = factsOfStandingEdits(tx, bank, ownActionId);
 	/** Leaves out what an observation joined with something taken away. */
 	const addFamily = (ids: Iterable<string>) => {
 		for (const id of ids) if (!stated.has(id)) factIds.add(id);

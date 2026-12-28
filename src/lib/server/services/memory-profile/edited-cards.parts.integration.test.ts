@@ -468,3 +468,24 @@ describe("a judge that names the wrong fact of an Edit", () => {
 		},
 	);
 });
+
+describe("an Edit of what Hindsight had joined with something whose Remove is not done", () => {
+	it.each([
+		["words it anew", "Has got a lamp"],
+		["adds to it", "Owns a lamp; Owns a drum"],
+	])("is on the page at once when it %s", async (_how, text) => {
+		const c = await steadyAccount(h);
+		await c.send("one", ["mug"]);
+		await c.f.say("lamp-chat", "Owns a lamp", LATE);
+		c.join(["mug"], ["lamp"]);
+		c.refuseResult.on = true;
+		await c.change("remove", "mug");
+		c.refuseResult.on = false;
+		expect(c.jobs()).toEqual([
+			"action failed memory_dependency_check_rejected",
+		]);
+		expect(await edit(c, "lamp", text)).toMatchObject(applied);
+		expect(c.f.shown()).toContain(text);
+		expect(c.page()).not.toContain("mug");
+	});
+});
