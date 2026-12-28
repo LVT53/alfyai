@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { bootEngine, type EngineHarness } from "../jobs/testing/harness";
 import { type SteadyAccount, steadyAccount } from "./testing/steady-account";
 
@@ -88,4 +88,34 @@ it("an Edit that failed for it changes nothing", async () => {
 	});
 	await retry(c);
 	expect(c.page()).toEqual(["lamp", "mug", "rug"]);
+});
+
+describe("a change of an earlier message, a later one sent again unchanged and then changed", () => {
+	it.each(["edit", "remove", "delete"] as const)(
+		"goes through (%s)",
+		async (how) => {
+			const c = await steadyAccount(h);
+			await c.send("first", ["mug", "vase"]);
+			await c.send("second", ["lamp"]);
+			await c.send("again", ["lamp"], "second");
+			await c.send("changed", ["lamp", "drum"], "again");
+			expect(c.page()).toEqual(["drum", "lamp", "mug", "vase"]);
+			if (how === "delete") {
+				const { revokeDeletedMemoryMessages } = await import("./chat-delivery");
+				const { deleteMessages } = await import("../messages");
+				await revokeDeletedMemoryMessages(["first"]);
+				await deleteMessages(["first", "first-reply"]);
+				await c.f.drain();
+			} else
+				expect(await c.change(how, "mug")).toMatchObject({ status: "applied" });
+			expect(c.jobs()).toEqual([]);
+			expect(c.page()).toEqual(
+				{
+					edit: ["bell", "drum", "lamp", "vase"],
+					remove: ["drum", "lamp", "vase"],
+					delete: ["drum", "lamp"],
+				}[how],
+			);
+		},
+	);
 });
