@@ -782,7 +782,10 @@ describe("a person's deletion", () => {
 			f.hindsight.keepsMerged = true;
 			const { chat, wait } = await merged(f);
 			await wait(3);
-			expect(f.cleanupOf(chat)?.errorCode).toBe("memory_cleanup_incomplete");
+			// The chat's own document is gone: Hindsight is not done with the rest.
+			expect(f.cleanupOf(chat)?.errorCode).toBe(
+				"native_consolidation_incomplete",
+			);
 			expect(await page(f)).toMatchObject({
 				state: "stuck",
 				reason: "deletion_waiting",

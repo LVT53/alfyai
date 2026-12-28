@@ -690,6 +690,16 @@ export async function runMemoryDelivery(
 			// Whatever its row says: one to be sent again was sent before, and
 			// Hindsight keeps a document it found no fact in.
 			await client.deleteDocument(source.id);
+			const { endStuckDeletion } = await import("./action-way-out");
+			if (
+				await endStuckDeletion(
+					ctx,
+					client,
+					{ capture: captureSettledNative, settle },
+					source.id,
+				)
+			)
+				return;
 			// The withdrawn chat is out of Hindsight. Its repair waits while
 			// another chat is in flight (a DELETE of a missing document is a
 			// no-op, so the retry deletes again harmlessly), and never writes into
