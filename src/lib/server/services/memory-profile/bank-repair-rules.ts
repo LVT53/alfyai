@@ -57,7 +57,19 @@
 // one. Its new chats wait for the delay too, so an outage spends one try of a
 // bank at a time.
 //
-// At most three set-asides a day per bank.
+// At most three set-asides a day per bank; those of one chat on the next lines
+// count once.
+//
+// Refused as an edit of what the chat said before, and set aside or never sent:
+//
+//   it can be learned by itself     reopen: at once, a day later and three days
+//   (`resendStandsAlone`)           after that; refused each time, it stays out
+//
+// It is another question than the one it was refused on, so it is asked, but
+// never while an Edit or Remove of the bank is unfinished, which is often what
+// it was refused for: what is to be taken away must be known before the message
+// is learned (`leaveOutTakenAway`). Any other chat refused for its content would
+// only be refused again, and waits for a person.
 //
 //   (*) it is a statement the person wrote themselves. Nothing else: the later
 //   chats its own repair had held are left out of publication until the
@@ -90,8 +102,7 @@
 // alone: `memory_dependency_check_rejected`, or a changed resend whose
 // `source_edit` was recorded `rejected`, which the delivery does for every end
 // no retry of that edit can change (`refusedForGood`, `delivery-runner.ts`).
-// With no such record those codes are "anything else". Once set aside, a Retry
-// learns such a message on its own instead (`resendStandsAlone`).
+// With no such record those codes are "anything else".
 
 import { and, desc, eq, gte, inArray, lt, or, sql } from "drizzle-orm";
 import { db } from "$lib/server/db";
@@ -113,6 +124,7 @@ import {
 	UNPUBLISHED_CHAT_FACTS,
 	WORKER_LOST,
 } from "./delivery-policy";
+import { resendStandsAlone } from "./edited-resend";
 import {
 	failedOutside,
 	failedOutsideIn,
@@ -150,6 +162,11 @@ const CRASH_LIMIT = FIRST_CRASHES + 9;
 /** How many chats of one bank may be set aside within a day. */
 const SET_ASIDE_LIMIT = 3;
 const DAY_MS = 86_400_000;
+/** How long after its last end a refused edit is learned by itself: once for each. */
+const ALONE_DELAYS_MS = [0, DAY_MS, 3 * DAY_MS];
+/** How often that was done. One damaged row must not stop everybody's repair. */
+const aloneTriesOf = sql`coalesce(CASE WHEN json_valid(${memoryDeliveryJobs.retryState})
+	THEN json_extract(${memoryDeliveryJobs.retryState}, '$.repair.alone') END, 0)`;
 const MINUTE_MS = 60_000;
 /** How many waiting chats one step reopens; the next tick takes the rest. */
 const FREED_AT_ONCE = 25;
@@ -180,7 +197,13 @@ function reopensWithin(totalMs: number, delay: (times: number) => number) {
 	return times;
 }
 
-export type ReopenReason = "outage" | "proven" | "try" | "freed" | "test";
+export type ReopenReason =
+	| "outage"
+	| "proven"
+	| "try"
+	| "freed"
+	| "test"
+	| "alone";
 
 export type RepairStep =
 	| { do: "reopen"; why: ReopenReason; jobIds: string[] }
@@ -736,6 +759,63 @@ function setAsidesOf(tx: Tx, bankId: string): SetAside[] {
 		}));
 }
 
+/** Whether an Edit or a Remove of the bank is at work, or ended with something left to do. */
+function changeUnfinished(tx: Tx, bank: { id: string; epoch: number }) {
+	return (
+		halfDoneEdits(tx, bank).length > 0 ||
+		!!tx
+			.select({ id: memoryActions.id })
+			.from(memoryActions)
+			.leftJoin(
+				memoryDeliveryJobs,
+				eq(memoryDeliveryJobs.actionId, memoryActions.id),
+			)
+			.where(
+				and(
+					eq(memoryActions.bankId, bank.id),
+					eq(memoryActions.epoch, bank.epoch),
+					inArray(memoryActions.kind, ["edit", "remove"]),
+					or(
+						eq(memoryActions.cleanupPending, true),
+						inArray(memoryDeliveryJobs.status, LIVE),
+					),
+				),
+			)
+			.get()
+	);
+}
+
+/**
+ * The chats refused as an edit of what they said before, not in Hindsight any
+ * more, that are still to be learned by themselves. One an administrator set
+ * aside is not.
+ */
+function toLearnAlone(tx: Tx, unsent: FailedChat[], setAsides: SetAside[]) {
+	const own = unsent.filter(
+		({ job, source, tries }) =>
+			!failedOutside(job.errorCode) &&
+			!WAITED_FOR_BANK.includes(job.errorCode ?? "") &&
+			(tries.alone ?? 0) < ALONE_DELAYS_MS.length &&
+			!setAsides.some(
+				(aside) =>
+					aside.byPerson &&
+					aside.sourceId === source.id &&
+					aside.at >= endedAt(job),
+			),
+	);
+	const refused = refusedChats(tx, own);
+	return own.filter(({ source: { id } }) => {
+		const source =
+			refused.has(id) &&
+			tx
+				.select()
+				.from(memorySourceRevisions)
+				.where(eq(memorySourceRevisions.id, id))
+				.get();
+		return !!source && resendStandsAlone(tx, source) !== null;
+	});
+}
+
 /** The Edits and Removes that hold the bank's publications and whose job ended. */
 function unfinishedChanges(
 	tx: Tx,
@@ -933,6 +1013,7 @@ export function planBankRepair(
 			WAITED_FOR_BANK.includes(chat.job.errorCode ?? "") ||
 			standing(chat) === "proven",
 	);
+	const alone = toLearnAlone(tx, unsent, setAsides);
 	const refused = refusedChats(tx, sent);
 	const kept = mayNotBeSetAside(
 		tx,
@@ -995,7 +1076,7 @@ export function planBankRepair(
 				? hindsightAwaySince(tx, bankId)
 				: null,
 			goesOn: [
-				...new Set([...goesOn, ...followed].map(({ job }) => job.id)),
+				...new Set([...goesOn, ...followed, ...alone].map(({ job }) => job.id)),
 				...(options.repairJobId ? [options.repairJobId] : []),
 			].filter((id) => !stuck.has(id) && !over.has(id)),
 		};
@@ -1050,9 +1131,7 @@ export function planBankRepair(
 					? plan({ do: editEnded ? "nothing" : "wait" }, !editEnded)
 					: plan({ do: "reopen", why: "try", jobIds: [job.id] }, true);
 		}
-		if (
-			setAsides.filter(({ at }) => at >= now - DAY_MS).length >= SET_ASIDE_LIMIT
-		) {
+		if (setAsidesToday(tx, setAsides, now) >= SET_ASIDE_LIMIT) {
 			blockers.push(blocker(bankId, "set_aside_limit", job));
 			if (about !== "unproven") return plan({ do: "nothing" }, false);
 			// Another try is all there is until tomorrow, and it may be enough.
@@ -1082,7 +1161,19 @@ export function planBankRepair(
 		return plan(next.step, true, { holdsAfter: next.holdsAfter });
 	}
 
-	if (!waiting.length) return plan({ do: "nothing" }, false);
+	if (!waiting.length) {
+		const due = alone.find(
+			({ job, tries }) =>
+				now >= endedAt(job) + ALONE_DELAYS_MS[tries.alone ?? 0],
+		);
+		if (!due) return plan({ do: "nothing" }, false);
+		return plan(
+			busy || changeUnfinished(tx, bank)
+				? { do: "wait" }
+				: { do: "reopen", why: "alone", jobIds: [due.job.id] },
+			false,
+		);
+	}
 	// An unfinished Edit or Remove refuses every chat for certain: nothing to
 	// test, and nothing to do before it ends or a person retries it.
 	if (publicationHeld(tx, bank))
@@ -1109,6 +1200,34 @@ export function planBankRepair(
 			: { do: "reopen", why: "test", jobIds: [job.id] },
 		false,
 	);
+}
+
+/**
+ * The bank's set-asides of the last day. Those of one chat count once when it was
+ * tried by itself: its tries have an end of their own, and say nothing of the bank.
+ */
+function setAsidesToday(tx: Tx, setAsides: SetAside[], now: number) {
+	const today = setAsides.filter(({ at }) => at >= now - DAY_MS);
+	if (today.length < SET_ASIDE_LIMIT) return today.length;
+	const alone = new Set(
+		tx
+			.select({ id: memoryDeliveryJobs.sourceId })
+			.from(memoryDeliveryJobs)
+			.where(
+				and(
+					eq(memoryDeliveryJobs.kind, "source"),
+					inArray(
+						memoryDeliveryJobs.sourceId,
+						today.flatMap(({ sourceId }) => sourceId ?? []),
+					),
+					sql`${aloneTriesOf} > 0`,
+				),
+			)
+			.all()
+			.map(({ id }) => id),
+	);
+	const others = today.filter(({ sourceId }) => !alone.has(sourceId));
+	return alone.size + others.length;
 }
 
 /** One chat's set-aside: queued now, or taken up again after a growing delay when the last one failed. */
@@ -1200,6 +1319,13 @@ export function banksToRepair(
 					eq(memorySourceRevisions.nativeSubmitted, true),
 					inArray(memoryDeliveryJobs.errorCode, WAITED_FOR_BANK),
 					failedOutsideIn(memoryDeliveryJobs.errorCode),
+					// Refused as an edit, with a try by itself left (`toLearnAlone`).
+					sql`(${aloneTriesOf} < ${ALONE_DELAYS_MS.length}
+						AND EXISTS (SELECT 1 FROM ${memoryActions}
+							WHERE ${memoryActions.userId} = ${memoryDeliveryJobs.userId}
+								AND ${memoryActions.requestId} = ${memorySourceRevisions.id}
+								AND ${memoryActions.kind} = 'source_edit'
+								AND json_extract(${memoryActions.intentJson}, '$.outcome') = 'rejected'))`,
 				),
 			),
 		)

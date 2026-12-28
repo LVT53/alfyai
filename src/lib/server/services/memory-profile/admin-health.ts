@@ -93,6 +93,7 @@ const REPAIR_FIELDS = [
 	REPAIR_OUTAGES_FIELD,
 	"repair.proven",
 	"repair.tests",
+	"repair.alone",
 ];
 
 /** How many problems an account's detail lists. */
@@ -1152,7 +1153,8 @@ function readMovement(userId: string | null): Map<string, Movement> {
  * The people one of whose banks had so many chats set aside in a day that repair
  * stopped, while that still shows: one of those chats is still set aside, or the
  * limit keeps another in the bank. A repair that found nothing left to do
- * settled nothing and is not counted (`setAsideToday` in bank-repair-rules.ts).
+ * settled nothing and is not counted, and those of a chat tried by itself count
+ * once (`setAsidesToday` in bank-repair-rules.ts).
  */
 function readRepeatedSetAsides(
 	now: number,
@@ -1173,7 +1175,11 @@ function readRepeatedSetAsides(
 			AND j.cleanup_settled = 1 AND j.completed_at >= ${from}
 			${userId === null ? sql`` : sql`AND j.user_id = ${userId}`}
 		GROUP BY j.user_id, j.bank_id
-		HAVING count(*) >= ${MEMORY_HEALTH_LIMITS.setAsides}`);
+		HAVING count(DISTINCT CASE WHEN EXISTS (
+			SELECT 1 FROM memory_delivery_jobs alone
+			WHERE alone.source_id = ${repairedChat(sql`j`)} AND alone.kind = 'source'
+				AND (${json(sql`alone.retry_state_json`, "repair.alone")}) > 0
+		) THEN ${repairedChat(sql`j`)} ELSE j.id END) >= ${MEMORY_HEALTH_LIMITS.setAsides}`);
 	const latest = new Map<string, number>();
 	for (const { owner, at, open } of rows)
 		if (open || limited.has(owner))

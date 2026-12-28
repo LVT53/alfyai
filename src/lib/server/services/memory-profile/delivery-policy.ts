@@ -93,6 +93,8 @@ export interface RepairTries {
 	judged: number;
 	/** Reopened as `proven` once more, because the try before it never sent the chat. */
 	idle?: number;
+	/** Reopened, refused as an edit of what the chat said before, to be learned by itself. */
+	alone?: number;
 }
 
 export const NO_REPAIR_TRIES: Readonly<RepairTries> = {
@@ -188,6 +190,7 @@ function repairTriesIn(value: unknown): RepairTries {
 		tests: attemptsIn(record.tests),
 		judged: attemptsIn(record.judged),
 		...(attemptsIn(record.idle) && { idle: attemptsIn(record.idle) }),
+		...(attemptsIn(record.alone) && { alone: attemptsIn(record.alone) }),
 	};
 }
 
