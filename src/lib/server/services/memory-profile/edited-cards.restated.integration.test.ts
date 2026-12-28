@@ -262,6 +262,27 @@ describe("a value the person put back after a chat had replaced it", () => {
 		expect(await c.said("green", "blue", "lamp")).toEqual([]);
 	});
 
+	it("stays on its own line when the person removes the card, which says it no more", async () => {
+		const c = await correctedBack();
+		c.f.answer(keepsEverything);
+		// Without that chat the card says only what the edit added.
+		await c.f.forget(c.blue.source.id);
+		expect(c.f.shown()).toEqual(
+			expect.arrayContaining(["The kayak is green", BACK]),
+		);
+		c.judge({ changes: { "The kayak is green": "" }, forget: ["it"] });
+		const card = c.f.pub
+			.readPublishedMemory(h.userId, c.f.bank.id)
+			.find(({ text }) => text === "The kayak is green");
+		expect(
+			await c.f.act({ kind: "remove", rowId: card?.nativeId ?? "" }),
+		).toMatchObject(applied);
+		expect(c.f.shown()).toContain(BACK);
+		c.f.answer(keepsEverything);
+		await c.f.say("maps", "Collects maps", later());
+		expect(c.f.shown()).toContain(BACK);
+	});
+
 	it("goes with the chat its edit stood on, as nothing says any more that it was put back", async () => {
 		const c = await correctedBack({ learns: false });
 		c.f.answer(keepsEverything);

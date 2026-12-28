@@ -24,12 +24,20 @@ afterEach(() => {
 
 type Edited = Awaited<ReturnType<typeof editedMemory>>;
 
-/** Corrects `from` to `to` in the facts of an entry and leaves the others. */
-const correcting = (f: Edited, from: string, to: string) =>
+/**
+ * Corrects `from` to `to` in the facts of an entry and leaves the others. What
+ * the saved text says of them it knows from their words, or it cannot tell.
+ */
+const correcting = (f: Edited, from: string, to: string, canTell = true) =>
 	f.model.mockImplementation(async (_prompt, input) => {
 		const payload = input as Record<string, unknown>;
 		if (!("edit_plan" in payload))
-			return { forget: [], replace: [to], preserve: [] };
+			return {
+				forget: [],
+				replace: [to],
+				preserve: [],
+				...(!canTell && { fully_said: null }),
+			};
 		if ("displayed_observations" in payload || "proposed_facts" in payload)
 			return "newer_message" in payload || "older_message" in payload
 				? keepsEverything(input as Payload)
@@ -147,7 +155,7 @@ describe("the words of an Edit that repeat a chat the person then deletes", () =
 	/** "Zebrine" was said in the chat that goes; "Graz" is what they corrected. */
 	const whole = "Owns a boat called Zebrine, moored in Graz";
 	const chats = {
-		"this release": async () => {
+		"this release": async (canTell = true) => {
 			const f = await editedMemory(h);
 			f.answer(keepsEverything);
 			const boat = await f.say("boat", "Owns a boat called Zebrine", LATE);
@@ -158,7 +166,7 @@ describe("the words of an Edit that repeat a chat the person then deletes", () =
 					facts: ["boat", "moor"],
 				});
 			});
-			correcting(f, "in Vienna", "in Graz");
+			correcting(f, "in Vienna", "in Graz", canTell);
 			// Of the person's own words Hindsight takes what is new in them.
 			f.hindsight.takes = () => "The boat is moored in Graz";
 			await f.act({ kind: "edit", rowId: "o-boat", text: whole });
@@ -238,6 +246,124 @@ describe("the words of an Edit that repeat a chat the person then deletes", () =
 			expect(stored(f)).not.toContain("Zebrine");
 		},
 	);
+
+	it.each([
+		["this release", true],
+		["this release", false],
+		["the live release", true],
+		["the live release", false],
+	] as const)(
+		"are read nowhere either once the entry was edited again (first on %s, the judge can tell: %s)",
+		async (release, canTell) => {
+			const { f, sourceId } = await chats[release](canTell);
+			if (release === "this release")
+				expect(f.shown().includes("Owns a boat called Zebrine")).toBe(!canTell);
+			correcting(f, "in Graz", "in Linz", canTell);
+			f.hindsight.takes = () => "The boat is moored in Linz";
+			const row = f.pub
+				.readPublishedMemory(h.userId, f.bank.id)
+				.find(({ text }) => text === whole);
+			const now = "Owns a boat called Zebrine, now moored in Linz";
+			expect(
+				await f.act({ kind: "edit", rowId: row?.nativeId ?? "", text: now }),
+			).toMatchObject({ status: "applied" });
+			expect(f.shown()).toContain(now);
+			// What the person saved before is in the entry's history and the export.
+			expect(
+				thatSay(await everyReader(h, f, ["boat"]), "called Zebrine"),
+			).toEqual(expect.arrayContaining(["details", "export"]));
+
+			f.answer(keepsEverything);
+			await f.forget(sourceId);
+			f.model.mockClear();
+			await f.say("ghent", "Moors the boat in Ghent", LATE, () => {
+				f.hindsight.observations.push({
+					id: "o-late",
+					text: "The boat is moored in Ghent",
+					facts: [
+						"ghent",
+						...[...f.hindsight.facts.keys()].filter((id) =>
+							id.startsWith("corrected"),
+						),
+					],
+				});
+			});
+			expect(f.shown().join()).toContain("Linz");
+			expect(modelRead(f)).toContain("Linz");
+			expect(modelRead(f)).not.toContain("Zebrine");
+			const after = await everyReader(h, f, ["boat", "zebrine"]);
+			expect(thatSay(after, "called Zebrine")).toEqual([]);
+		},
+	);
+
+	it.each(["with", "without"] as const)(
+		"are not in the history of an entry that said them once (Edits %s a card)",
+		async (card) => {
+			const { f, sourceId } = await chats["this release"]();
+			f.model.mockImplementation(async (_prompt, input) => {
+				const payload = input as Record<string, unknown>;
+				if (!("edit_plan" in payload))
+					return { forget: ["Zebrine"], replace: [], preserve: [] };
+				if ("displayed_observations" in payload || "proposed_facts" in payload)
+					return valid;
+				return {
+					facts: (payload.facts as Array<{ id: string; text: string }>).map(
+						({ id, text }) => ({
+							id,
+							text: text.includes("Zebrine") ? "" : text,
+						}),
+					),
+				};
+			});
+			const row = f.pub
+				.readPublishedMemory(h.userId, f.bank.id)
+				.find(({ text }) => text === whole);
+			const now = "The boat is moored in Graz";
+			expect(
+				await f.act({ kind: "edit", rowId: row?.nativeId ?? "", text: now }),
+			).toMatchObject({ status: "applied" });
+			// The release before this one recorded no entry on an Edit.
+			if (card === "without")
+				h.sqlite
+					.prepare(
+						"update memory_actions set intent_json = json_remove(intent_json, '$.entryFactIds', '$.statedFacts')",
+					)
+					.run();
+			f.answer(keepsEverything);
+			await f.say("maps", "Collects maps", NEWER);
+			if (card === "without") {
+				// It knew the row an Edit made by what the row rests on and says.
+				const { memorySupportFingerprint, memoryPresentationFingerprint } =
+					await import("./accepted-facts");
+				const { generation } = f.db.select().from(f.s.memoryBanks).get() ?? {};
+				const made = f.db
+					.select()
+					.from(f.s.memoryPublishedRows)
+					.all()
+					.find((r) => r.generation === generation && r.text.includes("Graz"));
+				if (!made) throw Error("no row of the Edit");
+				h.sqlite
+					.prepare(
+						"update memory_actions set result_row_id = ?, intent_json = json_set(intent_json, '$.resultSupport', ?, '$.resultPresentation', ?) where text = ?",
+					)
+					.run(
+						made.nativeId,
+						memorySupportFingerprint(JSON.parse(made.sourceFingerprintsJson)),
+						memoryPresentationFingerprint(made.text, made.nativeText),
+						now,
+					);
+			}
+			expect(
+				thatSay(await everyReader(h, f, ["boat"]), "called Zebrine"),
+			).toEqual(expect.arrayContaining(["details"]));
+			await f.forget(sourceId);
+			await f.say("tea", "Drinks green tea", NEWER);
+			expect(f.shown().join()).toContain("Graz");
+			expect(
+				thatSay(await everyReader(h, f, ["boat", "zebrine"]), "called Zebrine"),
+			).toEqual([]);
+		},
+	);
 });
 
 describe("what the live release left behind", () => {
@@ -306,3 +432,85 @@ it("reads a message's edited memory in the person's words, also after the messag
 	);
 	expect(thatSay(read, "green boat")).toEqual(["details"]);
 });
+
+it.each([
+	["an Edit", true],
+	["the second of two Edits, the judge unclear about that chat,", false],
+] as const)(
+	"asks about a changed message without what %s said of a deleted chat",
+	async (_edit, canTell) => {
+		const { f, write } = await editedMemoryChat(h);
+		await write("harp", "Owns a harp");
+		await f.drain();
+		await f.say("boat", "The boat is zebrine", LATE, () => {
+			f.hindsight.observations = f.hindsight.observations.filter(
+				({ id }) => id !== "o-harp",
+			);
+			f.hindsight.observations.push({
+				id: "o-both",
+				text: "Owns a harp. The boat is zebrine",
+				facts: ["harp", "boat"],
+			});
+		});
+		// Not the fact's very words: those need no answer of the judge.
+		const text = "Owns a harp. Has a zebrine boat. Plays a drum";
+		const payloads: Array<Record<string, unknown>> = [];
+		f.model.mockImplementation(async (_prompt, input) => {
+			const payload = input as Record<string, unknown>;
+			payloads.push(payload);
+			if ("still_remembered" in payload)
+				return { repeated_fact_ids: [], unclear: false };
+			if (!("edit_plan" in payload))
+				return {
+					forget: [],
+					replace: [
+						/Sings|drum$/.exec(String(payload.user_saved_after))?.[0] ?? "lute",
+					],
+					preserve: [],
+					fully_said: (
+						(payload.entry_facts ?? []) as Array<{
+							id: string;
+							text: string;
+						}>
+					)
+						.filter(({ text }) => canTell || !text.includes("zebrine"))
+						.map(({ id }) => id),
+					not_said: [],
+				};
+			if ("proposed_facts" in payload || "displayed_observations" in payload)
+				return valid;
+			return { facts: payload.facts };
+		});
+		f.hindsight.takes = () => "Plays a drum";
+		expect(await f.act({ kind: "edit", rowId: "o-both", text })).toMatchObject({
+			status: "applied",
+		});
+		expect(f.shown()).toContain(text);
+		if (!canTell) {
+			const more = `${text}. Sings`;
+			f.hindsight.takes = () => "Sings";
+			const row = f.pub
+				.readPublishedMemory(h.userId, f.bank.id)
+				.find((r) => r.text === text);
+			expect(
+				await f.act({ kind: "edit", rowId: row?.nativeId ?? "", text: more }),
+			).toMatchObject({ status: "applied" });
+			expect(f.shown()).toEqual(
+				expect.arrayContaining([more, "The boat is zebrine"]),
+			);
+		}
+		const boat = [...f.hindsight.facts.values()].find(({ text }) =>
+			text.includes("zebrine"),
+		);
+		await f.forget(boat?.document ?? "");
+		expect(f.shown().join()).not.toContain("zebrine");
+		payloads.length = 0;
+		await write("lute", "Owns a harp. Owns a lute", "harp");
+		await f.drain();
+		expect(payloads.some((payload) => "still_remembered" in payload)).toBe(
+			true,
+		);
+		expect(JSON.stringify(payloads)).not.toContain("zebrine");
+		expect(JSON.stringify(payloads)).toContain("Plays a drum");
+	},
+);

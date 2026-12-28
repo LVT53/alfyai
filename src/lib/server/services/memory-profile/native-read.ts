@@ -34,7 +34,7 @@ import {
 	searchTerms,
 } from "$lib/shared/workspace-search-text";
 import type { Tx } from "../jobs/types";
-import { shownRows } from "./edited-cards";
+import { shownRows, toldInHistory } from "./edited-cards";
 import { isJsonRecord } from "./internal-json";
 import {
 	MemoryRequestError,
@@ -690,14 +690,17 @@ export function verifiedMemoryHistory(
 	if (!bank?.generation) return [];
 	return (
 		publishedMemoryHistory(bank, bank.generation, database).get(nativeId) ?? []
-	).map(({ action }) => action);
+	).flatMap(({ action }) =>
+		// Nothing is left to tell of an Edit whose words may not be read any more.
+		action.kind === "edit" && !action.text ? [] : [action],
+	);
 }
 
 /**
  * What the person did to each entry, by its row id, the latest first. An edited
  * memory's own Edit is known by its card, which also says how much of the words
- * the person once saved may still be read (`edited-cards.ts`): those that repeat
- * a chat deleted since are gone from here too.
+ * the person once saved may still be read (`toldInHistory`): those that repeat a
+ * chat deleted since are gone from here too, also with an Edit that has no card.
  */
 function publishedMemoryHistory(
 	bank: typeof memoryBanks.$inferSelect,
@@ -709,6 +712,7 @@ function publishedMemoryHistory(
 		mode: "owner-export",
 	});
 	const cards = new Map(page.cards.map((card) => [card.action.id, card]));
+	const told = toldInHistory(database as Tx, bank, page);
 	const cardRowIds = new Map(
 		page.rows.flatMap(({ editActionId, nativeId }) =>
 			editActionId ? [[editActionId, nativeId] as const] : [],
@@ -745,13 +749,7 @@ function publishedMemoryHistory(
 			if (!isJsonRecord(intent) || intent.outcome !== "accepted") continue;
 			const card = cards.get(action.id);
 			history.set(action.id, {
-				action: card
-					? {
-							...action,
-							text: card.ended && card.originsStand ? action.text : card.words,
-							previousText: card.originsStand ? action.previousText : null,
-						}
-					: action,
+				action: told(action),
 				sourceIds: Array.isArray(intent.resultOriginSourceIds)
 					? [
 							...intent.resultOriginSourceIds.filter(

@@ -29,7 +29,7 @@
 import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import {
 	memoryActions,
-	type memoryBanks,
+	memoryBanks,
 	type memoryPublishedRows,
 	memoryRevocations,
 	memorySourceRevisions,
@@ -150,6 +150,55 @@ function standingSources(tx: Tx, bank: Bank, staged: ReadonlySet<string>) {
 }
 
 /**
+ * Whether the words an Edit stored, before it and after, may still be read: they
+ * can repeat what a chat said that was deleted since, or what a Remove took. So
+ * every chat they may be from has to stand, also that of a fact the entry only
+ * may have said (`besideFacts`).
+ */
+function originsOf(tx: Tx, bank: Bank, staged: ReadonlySet<string>) {
+	let standing: ReturnType<typeof standingSources> | undefined;
+	const sources = () => (standing ??= standingSources(tx, bank, staged));
+	/** Whether a source is `id`'s own text again: a repair's replacement, a message sent again unchanged. */
+	const repeats = (
+		source: typeof memorySourceRevisions.$inferSelect,
+		id: string,
+	) => {
+		for (const previous of memorySourcePredecessors(tx, source)) {
+			if (previous.textHash !== source.textHash) return false;
+			if (previous.id === id) return true;
+		}
+		return false;
+	};
+	const removed = new Set(
+		tx
+			.select({ factId: memoryRevocations.nativeFactId })
+			.from(memoryRevocations)
+			.innerJoin(
+				memoryActions,
+				eq(memoryActions.id, memoryRevocations.actionId),
+			)
+			.where(
+				and(
+					eq(memoryRevocations.bankId, bank.id),
+					eq(memoryRevocations.epoch, bank.epoch),
+					inArray(memoryActions.kind, ["remove", "migration_remove"]),
+				),
+			)
+			.all()
+			.map(({ factId }) => factId),
+	);
+	const sourceStands = (id: string) =>
+		sources().some((source) => source.id === id || repeats(source, id));
+	const stands = (fact: { id: string; sourceId: string }) =>
+		!removed.has(fact.id) && sourceStands(fact.sourceId);
+	const originsStand = (intent: ActionIntentRecord, factIds: string[]) =>
+		(intent.resultOriginSourceIds ?? intent.sourceIds).every(sourceStands) &&
+		!factIds.some((id) => removed.has(id)) &&
+		(intent.besideFacts ?? []).every(stands);
+	return { sources, repeats, stands, originsStand };
+}
+
+/**
  * The accepted Edits of a bank as cards. `pending` is an Edit judged or
  * published now, before its acceptance is recorded: it counts as accepted, and
  * ends the cards it edits.
@@ -181,21 +230,11 @@ export function editedCards(
 		.orderBy(sql`rowid`)
 		.all();
 	if (!actions.length) return [];
-	let standing: ReturnType<typeof standingSources> | undefined;
-	const sources = () => (standing ??= standingSources(tx, bank, staged));
-	/** Whether a source is `id`'s own text again: a repair's replacement, a message sent again unchanged. */
-	const repeats = (
-		source: typeof memorySourceRevisions.$inferSelect,
-		id: string,
-	) => {
-		for (const previous of memorySourcePredecessors(tx, source)) {
-			if (previous.textHash !== source.textHash) return false;
-			if (previous.id === id) return true;
-		}
-		return false;
-	};
-	const sourceStands = (id: string) =>
-		sources().some((source) => source.id === id || repeats(source, id));
+	const {
+		sources,
+		repeats,
+		originsStand: mayBeRead,
+	} = originsOf(tx, bank, staged);
 	/**
 	 * What became of a fact of an Edit: itself, or what its chat says instead once
 	 * it was learned again. In the same words that is known; in others, it is each
@@ -271,24 +310,6 @@ export function editedCards(
 				? [fact.id]
 				: [],
 		);
-	const removed = new Set(
-		tx
-			.select({ factId: memoryRevocations.nativeFactId })
-			.from(memoryRevocations)
-			.innerJoin(
-				memoryActions,
-				eq(memoryActions.id, memoryRevocations.actionId),
-			)
-			.where(
-				and(
-					eq(memoryRevocations.bankId, bank.id),
-					eq(memoryRevocations.epoch, bank.epoch),
-					inArray(memoryActions.kind, ["remove", "migration_remove"]),
-				),
-			)
-			.all()
-			.map(({ factId }) => factId),
-	);
 	const cards = actions.flatMap((action): EditedCard[] => {
 		const intent =
 			action.id === pending?.actionId ? pending.intent : readableIntent(action);
@@ -337,12 +358,10 @@ export function editedCards(
 		// A card always stands on something of its chat, until it ended.
 		if (!own.found.length && !intent.ended) own.found = own.standsBy;
 		const ownIds = new Set(own.found.map(({ id }) => id));
-		const originsStand =
-			(intent.resultOriginSourceIds ?? intent.sourceIds).every(sourceStands) &&
-			![
-				...intent.entryFactIds,
-				...[...all, ...recorded.covered].map(({ id }) => id),
-			].some((id) => removed.has(id));
+		const originsStand = mayBeRead(intent, [
+			...intent.entryFactIds,
+			...[...all, ...recorded.covered].map(({ id }) => id),
+		]);
 		// Also when one it may say is gone: its words could still tell it.
 		const whole =
 			!own.missing && !stated.missing && !unclear.missing && !replaced.length;
@@ -425,10 +444,11 @@ export function editedCards(
 /**
  * The person's newest text is the newest word on a fact: once a later Edit
  * changed it or recorded that its text says it, what replaced it in an earlier
- * one counts no more. An Edit that is unclear about it, that was removed or
- * whose chat is gone says nothing, so there the old value stays away. Where the
- * later Edit's own word for the same value was replaced since, the fact tells an
- * old value again, by what replaced that.
+ * one counts no more. An Edit that is unclear about it, or that stands on nothing
+ * since its chat is gone, says nothing, so there the old value stays away. A
+ * Remove took of the facts what the card said; what it left has a line of its
+ * own. Where the later Edit's own word for the same value was replaced since, the
+ * fact tells an old value again, by what replaced that.
  */
 function dropRestated(cards: EditedCard[]) {
 	/** The last Edit that knew each fact, and whether it says it. */
@@ -452,9 +472,9 @@ function dropRestated(cards: EditedCard[]) {
 		}
 		card.replaced = replaced;
 		const stands =
-			card.ended !== "remove" &&
-			(card.own.length > 0 ||
-				card.replaced.some((fact) => fact.factIds.length));
+			card.ended === "remove" ||
+			card.own.length > 0 ||
+			card.replaced.some((fact) => fact.factIds.length);
 		for (const { id, covered, said } of card.facts)
 			if (!newest.has(id))
 				newest.set(id, {
@@ -566,13 +586,13 @@ const tellingWords = (text: string) => [
 
 /**
  * Whether words speak against what the judge answered of a fact, that a text
- * says it or that it does not: they have no telling word in common, or the text
- * has them all. The answer is then as good as none.
+ * says it or that it does not: they have no telling word in common, or they
+ * have one. The answer is then as good as none: a text that says a part of a
+ * fact must not go on saying it once the fact is gone.
  */
 export function isDoubtful(text: string, fact: string, isSaid: boolean) {
-	return isSaid
-		? !tellingWords(fact).some(standsIn(text))
-		: tellsAll(text, fact);
+	const telling = tellingWords(fact);
+	return !telling.length || telling.some(standsIn(text)) !== isSaid;
 }
 
 const standsIn = (text: string) => {
@@ -657,7 +677,8 @@ export const cardRowId = (actionId: string) => `edit:${actionId}`;
  * never says it, so the judge was asked, with the Edit's plan, which of them the
  * saved text says (`said`). One it does not clearly say stays an ordinary fact
  * and is shown, since a doubled line is better than a missing one. An Edit that
- * only took something away and reworded nothing has what it left for its own.
+ * only took something away, or only worded the entry anew, has for its own what
+ * the saved text still says of it.
  */
 export function editFacts(intent: ActionIntentRecord): {
 	own: RecordedFact[];
@@ -681,7 +702,7 @@ export function editFacts(intent: ActionIntentRecord): {
 		.map(({ id, text }) => ({ id, text, sourceId: before.get(id)?.sourceId }));
 	const isUnchanged = ({ id, text }: RecordedFact) =>
 		before.get(id)?.text === text;
-	const own: RecordedFact[] = [
+	const made: RecordedFact[] = [
 		...(intent.nativeFacts ?? []).map(({ id, text }) => ({
 			id,
 			text,
@@ -696,9 +717,13 @@ export function editFacts(intent: ActionIntentRecord): {
 	const beside = (intent.besideFacts ?? [])
 		.map((fact) => ({ ...fact, text: proposed.get(fact.id) ?? fact.text }))
 		.filter(({ id, text }) => !entry.has(id) && text.trim());
+	// An Edit that only takes away or words anew has for its own what it still
+	// says, and only if that is not known all it was made on.
+	const stated = left.filter(({ id }) => isStated(id) === "yes");
+	const own = [made, stated].find((facts) => facts.length) ?? left;
 	return {
-		own: own.length ? own : left,
-		covered: [...(own.length ? left.filter(isUnchanged) : []), ...beside].map(
+		own,
+		covered: [...left.filter((fact) => !own.includes(fact)), ...beside].map(
 			(fact) => ({ ...fact, covered: true as const, said: isStated(fact.id) }),
 		),
 		replaced: [],
@@ -1213,6 +1238,126 @@ export function endEditsOf(
 }
 
 /**
+ * What these Edits still say, for a question to the judge. The text a person
+ * saved can repeat a chat they deleted since, which is told no one: then it is
+ * the words of the Edit's own facts that stand, as on the page. So it is for an
+ * Edit without a card too (`entryFactIds`), since nobody can tell.
+ */
+export function wordsOfEdits(
+	tx: Tx,
+	bankId: string,
+	edits: Array<{ action: Action; intent: ActionIntentRecord }>,
+): string[] {
+	const bank = tx
+		.select()
+		.from(memoryBanks)
+		.where(eq(memoryBanks.id, bankId))
+		.get();
+	if (!bank || !edits.length) return [];
+	const accepted = acceptedFacts(tx, bank, new Map(), new Set());
+	const cards = new Map(
+		editedCards(tx, bank, accepted).map((card) => [card.action.id, card]),
+	);
+	return edits.flatMap(({ action, intent }) => {
+		const card = cards.get(action.id);
+		if (card) return card.words ? [card.words] : [];
+		return ownWords(intent, accepted);
+	});
+}
+
+/**
+ * An accepted Edit in the words a question may name it by: its saved ones while
+ * every fact that may be behind them stands, else what it was made of and made,
+ * without what only the gone fact said. A gone fact the entry was sure to say
+ * keeps the Edit out of the question altogether.
+ */
+export function askedWords(
+	tx: Tx,
+	bank: Bank,
+	action: Action,
+	intent: ActionIntentRecord,
+	plan: NonNullable<ActionIntentRecord["plan"]>,
+) {
+	const { stands } = originsOf(tx, bank, new Set());
+	const gone = (intent.besideFacts ?? []).filter((fact) => !stands(fact));
+	if (!gone.length)
+		return { before: intent.before, after: action.text ?? "", intent: plan };
+	const entry = new Set(intent.entryFactIds);
+	const isEntry = ({ id }: { id: string }) => entry.has(id);
+	const before = intent.facts.filter(isEntry).map(factWords);
+	const after = [
+		...(intent.proposal ?? []).filter(isEntry),
+		...(intent.nativeFacts ?? []),
+	].map(factWords);
+	const kept = standsIn([...before, ...after].join(" "));
+	const taken = gone
+		.flatMap((fact) => tellingWords(factWords(fact)))
+		.filter((word) => !kept(word));
+	const isFree = (part: string) => !taken.some(standsIn(part));
+	return {
+		before: before.join("; "),
+		after: after.filter(Boolean).join("; "),
+		intent: {
+			forget: plan.forget.filter(isFree),
+			replace: plan.replace.filter(isFree),
+			preserve: plan.preserve.filter(isFree),
+		},
+	};
+}
+
+/** What an Edit without a card still says: what it added or changed. */
+function ownWords(
+	intent: ActionIntentRecord,
+	accepted: ReadonlyMap<string, AcceptedFact>,
+) {
+	const before = new Map(intent.facts.map(({ id, text }) => [id, text]));
+	return [...(intent.nativeFacts ?? []), ...(intent.proposal ?? [])].flatMap(
+		({ id, text }) => {
+			const fact = accepted.get(id);
+			return fact && before.get(id) !== text ? [factWords(fact)] : [];
+		},
+	);
+}
+
+/**
+ * An action as its entry's history may tell it, on the detail page and in the
+ * owner's export alike. An Edit made before cards has none, so its stored words
+ * are read only while all it was made on stands.
+ */
+export function toldInHistory(
+	tx: Tx,
+	bank: Bank,
+	{ accepted, cards }: Pick<ReturnType<typeof shownRows>, "accepted" | "cards">,
+) {
+	const byAction = new Map(cards.map((card) => [card.action.id, card]));
+	const { originsStand } = originsOf(tx, bank, new Set());
+	return (action: Action): Action => {
+		const card = byAction.get(action.id);
+		if (card)
+			return {
+				...action,
+				text: card.ended && card.originsStand ? action.text : card.words,
+				previousText: card.originsStand ? action.previousText : null,
+			};
+		if (action.kind !== "edit") return action;
+		const intent = readableIntent(action);
+		if (
+			intent &&
+			originsStand(intent, [
+				...intent.facts.map(({ id }) => id),
+				...(intent.nativeFacts ?? []).map(({ id }) => id),
+			])
+		)
+			return action;
+		return {
+			...action,
+			text: intent ? ownWords(intent, accepted).join("; ") || null : null,
+			previousText: null,
+		};
+	};
+}
+
+/**
  * The rows of a generation as they read (`withEditedCards`), also those a
  * withdrawal hides, whose words no reader may show, and the cards laid over
  * them. `withdrawn` are facts to read as if they still stood: those a Remove
@@ -1226,7 +1371,11 @@ export function shownRows(
 		withdrawn?: ActionIntentRecord["facts"];
 		mode?: "memory" | "owner-export";
 	} = {},
-): { rows: ShownRow[]; cards: EditedCard[] } {
+): {
+	rows: ShownRow[];
+	cards: EditedCard[];
+	accepted: ReadonlyMap<string, AcceptedFact>;
+} {
 	const rows = publishedRowsForGeneration(tx, bank.id, bank.epoch, generation);
 	const accepted = acceptedFacts(tx, bank, new Map(), new Set(), options.mode);
 	const sources = new Map(
@@ -1244,5 +1393,5 @@ export function shownRows(
 			accepted.set(id, { id, text, source, saidAt: 0 });
 	}
 	const cards = editedCards(tx, bank, accepted);
-	return { rows: withEditedCards(rows, cards, accepted), cards };
+	return { rows: withEditedCards(rows, cards, accepted), cards, accepted };
 }

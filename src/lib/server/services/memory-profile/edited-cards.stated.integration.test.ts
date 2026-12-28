@@ -274,6 +274,66 @@ describe("a fact the entry held and the saved text does not say", () => {
 	});
 });
 
+describe("an Edit that only words the entry differently", () => {
+	it.each([
+		["denies", says(garden.own)],
+		[
+			"leaves out",
+			(facts: EntryFact[]) => ({ ...says(garden.own)(facts), not_said: [] }),
+		],
+	] as Array<[string, Answer]>)(
+		"keeps the line of a fact the judge %s, however Hindsight files it",
+		async (_answer, answer) => {
+			const reworded = { ...garden, card: "There is a shed", adds: "" };
+			const { page, splitUp, change, remove } = await edited(reworded, answer);
+			expect(page()).toEqual([garden.other, "There is a shed"]);
+			await splitUp();
+			expect(page()).toEqual([garden.other, "There is a shed"]);
+			change({ own: "" }, { forget: ["shed"] });
+			expect(await remove("There is a shed")).toMatchObject(applied);
+			expect(page()).toEqual([garden.other]);
+		},
+	);
+
+	it("holds all it was made on when the judge says none of it is said", async () => {
+		const reworded = { ...garden, card: "There is a shed", adds: "" };
+		const { page, first, f } = await edited(reworded, () => ({
+			fully_said: [],
+			not_said: [],
+		}));
+		expect(page()).toContain("There is a shed");
+		await f.forget(first.source.id);
+		expect(page().join()).not.toContain("shed");
+	});
+});
+
+describe("a fact the card says in part, of which the judge says it does not", () => {
+	const bela: Entry = {
+		own: "Has a shed",
+		other: "Owns a cat called Bela",
+		card: "Has a big shed and a cat",
+		adds: "The shed is big",
+	};
+
+	it("leaves the page whole when its chat is deleted", async () => {
+		const c = await edited(bela, says(bela.own));
+		expect(c.page()).toEqual([bela.card, bela.other]);
+		await c.f.forget(c.second.source.id);
+		expect(c.page()).toEqual([bela.own, bela.adds].sort());
+		expect(c.isSaid("cat")).toBe(false);
+	});
+
+	it("leaves the page whole when the person removes its line", async () => {
+		const c = await edited(bela, says(bela.own));
+		c.change({ other: "" }, { forget: ["it"] });
+		expect(await c.remove(bela.other)).toMatchObject(applied);
+		expect(c.page()).toEqual([bela.own, bela.adds].sort());
+		c.f.answer(keepsEverything);
+		await c.f.say("last", "Sings", after());
+		expect(c.isSaid("cat")).toBe(false);
+	});
+});
+
 describe("the answer about an entry's facts", () => {
 	it("is asked for once, with the plan, by short ids", async () => {
 		const c = await edited(garden, says(garden.own));

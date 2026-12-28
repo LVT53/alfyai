@@ -92,16 +92,22 @@ export async function editedMemory(h: EngineHarness) {
 						? JSON.parse(item.content).after
 						: item.content,
 				);
-				const id = `corrected-${++typed}`;
-				hindsight.facts.set(id, {
-					text: after,
-					document: item.document_id,
-					at: item.timestamp,
-				});
+				do typed++;
+				while (hindsight.facts.has(`corrected-${typed}`));
+				const id = `corrected-${typed}`;
+				// Of words that say nothing new it learns nothing.
+				if (after)
+					hindsight.facts.set(id, {
+						text: after,
+						document: item.document_id,
+						at: item.timestamp,
+					});
 				const joined = hindsight.observations.find(
 					(row) => row.id === joining?.id,
 				);
-				if (joined && joining) {
+				if (!after) {
+					// Nothing to show either.
+				} else if (joined && joining) {
 					joined.text = joining.text;
 					joined.facts = [...joined.facts, id];
 					joining = undefined;
