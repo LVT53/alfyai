@@ -611,15 +611,28 @@ export async function editedMemoryChat(h: EngineHarness) {
 		.values({ id: "boat-chat", userId: h.userId, title: "Boat" })
 		.run();
 	let sequence = 0;
-	/** Writes a message, `replaces` being the one it edits, and queues its delivery. */
-	const write = async (id: string, text: string, replaces?: string) => {
+	/**
+	 * Writes a message, `replaces` being the one it edits, and queues its delivery.
+	 * One of another chat has only that chat's messages as its context.
+	 */
+	const write = async (
+		id: string,
+		text: string,
+		replaces?: string,
+		conversationId = "boat-chat",
+	) => {
+		f.db
+			.insert(f.s.conversations)
+			.values({ id: conversationId, userId: h.userId, title: "Boat" })
+			.onConflictDoNothing()
+			.run();
 		if (replaces)
 			await deleteMessages([replaces, `${replaces}-reply`], {
 				editSourceMessageId: replaces,
 			});
 		const memoryAcceptance = chat.captureMemoryTurnAcceptance(
 			h.userId,
-			"boat-chat",
+			conversationId,
 		);
 		const createdAt = new Date(Date.now() + ++sequence * 10_000);
 		for (const role of ["user", "assistant"] as const)
@@ -627,7 +640,7 @@ export async function editedMemoryChat(h: EngineHarness) {
 				.insert(f.s.messages)
 				.values({
 					id: role === "user" ? id : `${id}-reply`,
-					conversationId: "boat-chat",
+					conversationId,
 					role,
 					content: role === "user" ? text : "Understood.",
 					messageSequence: sequence * 2 + (role === "user" ? 0 : 1),
@@ -637,7 +650,7 @@ export async function editedMemoryChat(h: EngineHarness) {
 		await chat.deliverCompletedMemoryTurn({
 			memoryAcceptance,
 			userId: h.userId,
-			conversationId: "boat-chat",
+			conversationId,
 			userMessageId: id,
 			assistantMessageId: `${id}-reply`,
 			...(replaces && {

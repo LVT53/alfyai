@@ -1,4 +1,4 @@
-import { and, eq, inArray, ne, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
 import {
 	memoryActions,
 	memoryDeliveryJobs,
@@ -357,6 +357,14 @@ export function factsTakenWithTheirEntry(
  * good left its facts unpublished in Hindsight, which then ended the cleanup,
  * each blocking the other. What Hindsight merged with a withdrawn fact stays
  * out too, until a publication after the cleanup.
+ *
+ * And with every message held for another job, which was accepted and is to be
+ * learned again: deleting several messages holds what came after each of them at
+ * once, and their documents stay until each deletion's turn. No page shows them
+ * meanwhile. A message is held until a job has learned it again, and a job that
+ * fails or is ended another way still owes that (`deletion-retry.ts`), so
+ * leaving it out here loses nothing. The job that holds it has its rebuild in
+ * its place.
  */
 export function unpublishableEvidence(
 	tx: Tx,
@@ -374,8 +382,15 @@ export function unpublishableEvidence(
 				eq(memorySourceRevisions.userId, bank.userId),
 				eq(memorySourceRevisions.bankId, bank.id),
 				eq(memorySourceRevisions.epoch, bank.epoch),
-				// Sent or not: one that was to be sent again was sent before.
-				eq(memorySourceRevisions.state, "revoked"),
+				or(
+					// Sent or not: one that was to be sent again was sent before.
+					eq(memorySourceRevisions.state, "revoked"),
+					// Its rebuild is a writer of its own, and waited for (`unpublishedChats`).
+					and(
+						eq(memorySourceRevisions.state, "repair_held"),
+						isNotNull(memorySourceRevisions.acceptedGeneration),
+					),
+				),
 			),
 		)
 		.all())
