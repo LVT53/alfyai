@@ -694,6 +694,25 @@ function seedDocuments() {
 	}
 }
 
+/** The seeded rows have no files behind them, which fails the admin's account archive. */
+function removeSeededDocuments() {
+	const databasePath = process.env.DATABASE_PATH;
+	if (!databasePath) return;
+	const db = new Database(databasePath);
+	try {
+		db.pragma("foreign_keys = ON");
+		const remove = db.prepare("DELETE FROM artifacts WHERE id = ?");
+		db.transaction(() => {
+			for (const { id } of SEED_DOCUMENTS) remove.run(id);
+			db.prepare("DELETE FROM conversations WHERE id = ?").run(
+				SEED_CONVERSATION_ID,
+			);
+		})();
+	} finally {
+		db.close();
+	}
+}
+
 async function json(route: import("@playwright/test").Route, body: unknown) {
 	await route.fulfill({
 		status: 200,
@@ -813,6 +832,7 @@ test.describe("everyday redesign screens", () => {
 	test.beforeEach(async ({ page }) => {
 		await login(page);
 	});
+	test.afterEach(removeSeededDocuments);
 
 	for (const theme of ["light", "dark"] as const) {
 		test(`knowledge Memory list (${theme})`, async ({ page }) => {

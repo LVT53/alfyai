@@ -254,7 +254,14 @@ test.describe("Search Modal Visual Tests", () => {
 		const modal = page.getByRole("dialog", { name: "Search" });
 		await modal.waitFor({ state: "visible" });
 
-		for (const scope of ["all", "chats", "documents", "media", "apps"]) {
+		for (const scope of [
+			"all",
+			"chats",
+			"memory",
+			"documents",
+			"media",
+			"apps",
+		]) {
 			const chip = modal.getByTestId(`search-scope-${scope}`);
 			await expect(chip).toBeEnabled();
 			await chip.focus();
@@ -267,9 +274,10 @@ test.describe("Search Modal Visual Tests", () => {
 		await expect(modal.getByTestId("search-scope-media")).toContainText(
 			"Pictures & videos",
 		);
-		// The shared admin is not on native Memory, so there is nothing to search
-		// there and no Memory chip.
-		await expect(modal.getByTestId("search-scope-memory")).toHaveCount(0);
+		// Every account starts on Hindsight, so what is remembered can be searched.
+		await expect(modal.getByTestId("search-scope-memory")).toContainText(
+			"Memory",
+		);
 	});
 
 	test("an empty kind's chip looks unavailable and does not light up", async ({
