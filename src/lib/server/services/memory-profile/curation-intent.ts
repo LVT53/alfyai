@@ -106,9 +106,11 @@ export interface ActionIntentRecord {
 	 * It is being ended another way (`action-way-out.ts`), and Hindsight may
 	 * already have lost what it touched: every chat to be learned again. Written
 	 * before the first is deleted, and gone only once each is recorded to be
-	 * learned, so nothing that stops the job in between forgets one.
+	 * learned, so nothing that stops the job in between forgets one. `cleared`:
+	 * Hindsight holds nothing of them any more, so it still owes them and holds
+	 * nobody's publication (`assertCurationPublication`).
 	 */
-	wayOut?: { begun: true; sourceIds?: string[] };
+	wayOut?: { begun: true; sourceIds?: string[]; cleared?: true };
 	/**
 	 * A per-chat forget step for an approved unlocated removal (migration.ts):
 	 * the chat revisions whose native facts it began to edit, those whose

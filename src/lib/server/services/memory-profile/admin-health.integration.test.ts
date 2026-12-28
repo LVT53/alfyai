@@ -639,7 +639,7 @@ const CASES: Case[] = [
 		{ state: "needs_look", reason: "deletion_failed", since: HOUR },
 	],
 	[
-		"a failed Remove, with Memory switched off since",
+		"a failed Remove, with Memory switched off since: it goes on by itself",
 		{
 			off: HOUR,
 			jobs: [

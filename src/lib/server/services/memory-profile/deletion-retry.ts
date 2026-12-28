@@ -17,7 +17,7 @@
 // Not taken up: one whose own row is damaged, which no wait mends, and one that
 // must not delete any more (`stillToDelete`, `ownerReopenVerdict`).
 
-import { and, asc, eq, inArray, or, type SQL, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, not, or, type SQL, sql } from "drizzle-orm";
 import { db } from "$lib/server/db";
 import {
 	memoryAccounts,
@@ -28,6 +28,7 @@ import {
 	users,
 } from "$lib/server/db/schema";
 import type { Tx } from "../jobs/types";
+import { WILL_NOT_LEAVE } from "./action-way-out";
 import { type MemoryQueue, reopenOwner } from "./bank-repair-steps";
 import { type OwnerVerdict, ownerReopenVerdict } from "./bank-retry-rules";
 import { errorClass } from "./delivery-errors";
@@ -101,37 +102,31 @@ function triesAfter(
 	return { ...before, outages: before.outages + 1 };
 }
 
-/** The deletions that ended unfinished, whoever's they are, the oldest first. */
-function failedDeletions(tx: Tx): Job[] {
-	return failedJobs(
-		tx,
-		or(
-			inArray(memoryDeliveryJobs.kind, ["cleanup", "source_cleanup"]),
-			and(
-				eq(memoryDeliveryJobs.kind, "action"),
-				eq(memoryActions.kind, "remove"),
-				eq(memoryActions.cleanupPending, true),
-			),
-		),
-	);
-}
+/** The deletions that ended unfinished, whoever's they are. */
+const DELETIONS = or(
+	inArray(memoryDeliveryJobs.kind, ["cleanup", "source_cleanup"]),
+	and(
+		eq(memoryDeliveryJobs.kind, "action"),
+		eq(memoryActions.kind, "remove"),
+		eq(memoryActions.cleanupPending, true),
+	),
+);
 
 /** The Edits that ended half done, or half undone: `ownerReopenVerdict` says which hold their bank. */
-function failedEdits(tx: Tx): Job[] {
-	return failedJobs(
-		tx,
-		and(
-			eq(memoryDeliveryJobs.kind, "action"),
-			eq(memoryActions.kind, "edit"),
-			or(
-				eq(memoryActions.cleanupPending, true),
-				sql`json_extract(${memoryActions.intentJson}, '$.outcome') IS NULL`,
-				sql`json_extract(${memoryActions.intentJson}, '$.rollbackPending') = 1`,
-			),
-		),
-	);
-}
+const HALF_DONE_EDITS = and(
+	eq(memoryDeliveryJobs.kind, "action"),
+	eq(memoryActions.kind, "edit"),
+	or(
+		eq(memoryActions.cleanupPending, true),
+		sql`json_extract(${memoryActions.intentJson}, '$.outcome') IS NULL`,
+		sql`json_extract(${memoryActions.intentJson}, '$.rollbackPending') = 1`,
+	),
+);
 
+/** What is being ended another way (`action-way-out.ts`). */
+const ON_ITS_WAY_OUT = sql`coalesce(json_type(${memoryActions.intentJson}, '$.wayOut'), '') = 'object'`;
+
+/** The failed ones of these, the oldest first. */
 function failedJobs(tx: Tx, which: SQL | undefined): Job[] {
 	return tx
 		.select({ job: memoryDeliveryJobs })
@@ -213,9 +208,22 @@ function stillToDelete(
 	};
 }
 
-/** The failed deletions that go on by themselves, due or not: for Administration. */
+/**
+ * The failed deletions that go on by themselves, due or not, and the Edits that
+ * are being ended another way: for Administration. Not one whose document
+ * Hindsight answers for and does not delete: it is tried again too, but that
+ * will not end it, so somebody has to look.
+ */
 export function deletionsGoingOn(tx: Tx): string[] {
-	return failedDeletions(tx)
+	return failedJobs(
+		tx,
+		and(
+			or(DELETIONS, and(HALF_DONE_EDITS, ON_ITS_WAY_OUT)),
+			not(
+				sql`(${ON_ITS_WAY_OUT} AND coalesce(${memoryDeliveryJobs.errorCode}, '') = ${WILL_NOT_LEAVE})`,
+			),
+		),
+	)
 		.filter(({ id }) => stillToDelete(tx, id, Number.POSITIVE_INFINITY).applies)
 		.map(({ id }) => id);
 }
@@ -235,7 +243,7 @@ export async function retryDeletions(queue: MemoryQueue): Promise<void> {
 		});
 	}
 	const { jobs, workedSince } = db.transaction((tx) => ({
-		jobs: [...failedDeletions(tx), ...failedEdits(tx)],
+		jobs: [...failedJobs(tx, DELETIONS), ...failedJobs(tx, HALF_DONE_EDITS)],
 		workedSince: hindsightWorkedSince(tx),
 	}));
 	for (const job of jobs) {

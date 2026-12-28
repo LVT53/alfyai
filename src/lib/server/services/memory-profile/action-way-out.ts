@@ -21,6 +21,13 @@
 // refused and being undone. Memory switched off, a pause, a restart, a Retry or
 // a release that knows none of this may stop the job in between. None ends the
 // debt: only recording the messages does, or the person deleting them.
+//
+// It has two states there. Begun, it holds the bank's publications: what it is
+// deleting may still be in Hindsight. Cleared, once a list shows that nothing of
+// it is, it holds nobody. Several being ended at once each reach the second
+// without a publication, so none waits for another. A document Hindsight will
+// not let go of keeps it in the first: it is tried for ever, an hour apart, and
+// Administration says so (`deletionsGoingOn`).
 
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray, like, ne, or } from "drizzle-orm";
@@ -56,6 +63,15 @@ type Context = JobRunContext<typeof memoryDeliveryJobs>;
 const OWN_TRIES = 1;
 /** Failures of Hindsight's, each after Hindsight was known to have worked again. */
 const PROVEN_TRIES = 2;
+
+/** Hindsight answers, and does not let go of a document. */
+export const WILL_NOT_LEAVE = "memory_cleanup_incomplete";
+
+/** Hindsight said no to a request, rather than nothing. */
+const isRefusal = (error: unknown) =>
+	error instanceof NativeMemoryError &&
+	error.code === "native_unavailable" &&
+	!error.retryable;
 
 /** Whether an Edit or Remove reopened with these tries takes the way out. */
 export function wayOutIsDue({ tried, proven }: Readonly<RepairTries>) {
@@ -243,13 +259,16 @@ export async function endStuckAction(
 		!(await ctx.write((tx) => {
 			const { action, intent } = fence(tx);
 			work = touched(tx, ctx, action, intent);
+			const owed = [...work.messages.flat(), ...work.notes].map(({ id }) => id);
+			const known = new Set(intent.wayOut?.sourceIds);
 			const begun: ActionIntentRecord = {
 				...intent,
 				wayOut: {
 					begun: true,
-					sourceIds: [...work.messages.flat(), ...work.notes].map(
-						({ id }) => id,
-					),
+					sourceIds: owed,
+					// Still true of these, unless one was learned anew since.
+					...(intent.wayOut?.cleared &&
+						owed.every((id) => known.has(id)) && { cleared: true }),
 				},
 				// From here on an Edit is refused and being undone, and whatever knows
 				// that of any other knows it of this one: Memory off and on again,
@@ -289,10 +308,17 @@ export async function endStuckAction(
 	// A retain still at work would write its facts after the delete.
 	if (operations.length)
 		await native.settle(client, operations, ctx.signal, true, "retain");
-	// Whatever a row says of having been sent.
+	// Whatever a row says of having been sent. One that is gone already counts as
+	// deleted; one Hindsight refuses to delete does not keep the others there.
+	let refused = false;
 	for (const id of documents) {
 		ctx.signal.throwIfAborted();
-		await client.deleteDocument(id, () => db.transaction(fence));
+		try {
+			await client.deleteDocument(id, () => db.transaction(fence));
+		} catch (error) {
+			if (!isRefusal(error)) throw error;
+			refused = true;
+		}
 	}
 
 	// A note is the person's own words and has no message to learn it from
@@ -340,14 +366,34 @@ export async function endStuckAction(
 	const held = new Set(memories.map(({ id }) => id));
 	const gone = new Set(documents);
 	if (
-		memories.some(
-			(memory) =>
-				gone.has(memory.document_id ?? "") ||
-				// It may still say what the fact said that it rested on.
-				memory.source_memory_ids?.some((id) => !held.has(id)),
+		refused ||
+		memories.some(({ document_id }) => gone.has(document_id ?? ""))
+	)
+		throw new NativeMemoryError(WILL_NOT_LEAVE, true);
+	// An entry may still say what the fact said that it rested on. Hindsight is
+	// not done with it: that is waited for, as any of its work is.
+	if (
+		memories.some(({ source_memory_ids }) =>
+			source_memory_ids?.some((id) => !held.has(id)),
 		)
 	)
-		throw new NativeMemoryError("memory_cleanup_incomplete", true);
+		throw new NativeMemoryError("native_consolidation_incomplete", true);
+	if (
+		!(await ctx.write((tx) => {
+			const { intent } = fence(tx);
+			if (!intent.wayOut) return;
+			tx.update(memoryActions)
+				.set({
+					intentJson: JSON.stringify({
+						...intent,
+						wayOut: { ...intent.wayOut, cleared: true },
+					}),
+				})
+				.where(eq(memoryActions.id, actionId))
+				.run();
+		}))
+	)
+		return true;
 	// All is out. The messages are learned again only while Memory is on, so the
 	// rest waits for that, as every deletion's last part does.
 	if (!db.transaction(isOn))
