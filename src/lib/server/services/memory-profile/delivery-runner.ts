@@ -731,9 +731,10 @@ export async function runMemoryDelivery(
 					rootSourceIds: [source.id],
 					memories,
 					verify: (result) => checkDeletedSourceRepair(ctx, result),
-					replay: (replacement, original) =>
+					replay: (replacement, original, learnedWith) =>
 						replaySourceCuration(ctx, client, replacement, undefined, {
 							replacesSourceId: original.id,
+							learnedWith,
 						}),
 				},
 			);
@@ -1099,9 +1100,10 @@ export async function runMemoryDelivery(
 						replayed.assertCurrent(tx);
 					},
 					memories,
-					replay: (replacement, original) =>
+					replay: (replacement, original, learnedWith) =>
 						replaySourceCuration(ctx, client, replacement, undefined, {
 							replacesSourceId: original.id,
+							learnedWith,
 						}),
 				},
 			);
@@ -1459,9 +1461,10 @@ export async function runMemoryDelivery(
 						...unchangedRoots.map((id) => [id, source.id] as const),
 					]),
 				memories,
-				replay: (replacement, original) =>
+				replay: (replacement, original, learnedWith) =>
 					replaySourceCuration(ctx, client, replacement, undefined, {
 						replacesSourceId: original.id,
+						learnedWith,
 					}),
 			},
 		);

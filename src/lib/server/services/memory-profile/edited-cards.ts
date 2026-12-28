@@ -34,9 +34,8 @@ import {
 	memoryRevocations,
 	memorySourceRevisions,
 } from "$lib/server/db/schema";
-import { foldForSearch } from "$lib/shared/workspace-search-text";
 import type { Tx } from "../jobs/types";
-import { mentionWords, sameWord } from "../memory-context/earlier-mention";
+import { mentionWords } from "../memory-context/earlier-mention";
 import {
 	type AcceptedFact,
 	type AcknowledgedFact,
@@ -56,6 +55,7 @@ import {
 } from "./curation-intent";
 import { memorySaidAt, memorySourcePredecessors } from "./curation-lineage";
 import { memoryTextHash } from "./revisions";
+import { standsIn, tellingWords, tellsAll, wordsOf } from "./telling-words";
 
 const STOOD_FOR = "stood-for:";
 
@@ -585,12 +585,6 @@ function saidWith(
 	return undefined;
 }
 
-/** The words that tell one text from another: the significant ones and the numbers. */
-const tellingWords = (text: string) => [
-	...mentionWords(text),
-	...wordsOf(text).filter((word) => /\p{N}/u.test(word)),
-];
-
 /**
  * Whether words speak against what the judge answered of a fact, that a text
  * says it or that it does not: they have no telling word in common, or they
@@ -601,15 +595,6 @@ export function isDoubtful(text: string, fact: string, isSaid: boolean) {
 	const telling = tellingWords(fact);
 	return !telling.length || telling.some(standsIn(text)) !== isSaid;
 }
-
-const standsIn = (text: string) => {
-	const words = wordsOf(text);
-	return (word: string) => words.some((mine) => sameWord(mine, word));
-};
-
-/** Whether every word that tells a fact stands in this text. */
-const tellsAll = (text: string, fact: string) =>
-	tellingWords(fact).every(standsIn(text));
 
 /** How many significant words two texts share. */
 function sharedWords(text: string, other: string) {
@@ -667,12 +652,21 @@ function resolveAll(
 	};
 }
 
-/** Whether a card's own facts, as recorded or as they are now, are among these. */
+/**
+ * Whether a card's own facts, as recorded or as they are now, are among these.
+ * One that has a line of its own too is that line's, while the card has others.
+ */
 function restsOn(card: EditedCard, factIds: Iterable<string>) {
 	const ids = new Set(factIds);
-	return [...card.own, ...editFacts(card.intent).own].some(({ id }) =>
-		ids.has(id),
+	const recorded = editFacts(card.intent).own;
+	const shared = new Set(
+		[...card.facts, ...recorded].flatMap((fact) =>
+			fact.shared ? [fact.id] : [],
+		),
 	);
+	const own = [...card.own, ...recorded];
+	const alone = own.filter(({ id }) => !shared.has(id));
+	return (alone.length ? alone : own).some(({ id }) => ids.has(id));
 }
 
 /** A card's row id when the one it had is taken by an entry of its own. */
@@ -730,8 +724,14 @@ export function editFacts(intent: ActionIntentRecord): {
 	const stated = left.filter(({ id }) => isStated(id) === "yes");
 	const mayStand = left.filter(({ id }) => isStated(id) !== "no");
 	const own = [made, stated, mayStand].find((facts) => facts.length) ?? left;
+	const shared = new Set(intent.sharedFactIds);
 	return {
-		own,
+		// What the Edit left as it was, the judge was asked about (`said`).
+		own: own.map((fact) =>
+			shared.has(fact.id) && !isUnchanged(fact)
+				? { ...fact, shared: true as const }
+				: fact,
+		),
 		covered: [...left.filter((fact) => !own.includes(fact)), ...beside].map(
 			(fact) => ({ ...fact, covered: true as const, said: isStated(fact.id) }),
 		),
@@ -864,6 +864,34 @@ export function isRetold(
 }
 
 /**
+ * The facts of an Edit another line had rested on, which say more than their cards.
+ * The person changed one entry: what the page said of such a fact besides has to
+ * stay there. The fact says it in the words the Edit left of it, for any other
+ * could still tell what the person took away.
+ */
+function saidBesides(
+	{ ended, facts, own }: EditedCard,
+	cards: readonly EditedCard[],
+) {
+	if (ended) return [];
+	const shared = new Set(
+		facts.flatMap((fact) =>
+			fact.shared && !fact.covered && !fact.replaced ? [fact.id] : [],
+		),
+	);
+	return own.filter(
+		(fact) =>
+			shared.has(fact.id) &&
+			!cards.some(
+				(card) =>
+					!card.ended &&
+					card.own.some(({ id }) => id === fact.id) &&
+					tellsAll(card.words, factWords(fact)),
+			),
+	);
+}
+
+/**
  * What the cards leave of everything else a page would show, `rows` being those
  * of the generation read or built on.
  */
@@ -874,6 +902,8 @@ export function cardRule(cards: EditedCard[], rows: readonly Row[]) {
 	/** Facts only a card stated that states them no more. */
 	const uncovered = new Set<string>();
 	const replaced = new Map<string, ReplacedFact[]>();
+	/** Own facts of a card that say more than it does, by the words left of them. */
+	const besides = new Map<string, string>();
 	/** What the edited entries held, their Edits standing. */
 	const within = new Set<string>();
 	for (const card of cards) {
@@ -889,6 +919,8 @@ export function cardRule(cards: EditedCard[], rows: readonly Row[]) {
 			if (card.ended) hidden.add(id);
 			else own.set(id, card);
 		}
+		for (const fact of saidBesides(card, cards))
+			besides.set(fact.id, factWords(fact));
 		const states = !card.ended && card.whole && card.own.length > 0;
 		for (const { id } of card.covered)
 			if (states) covered.add(id);
@@ -899,6 +931,7 @@ export function cardRule(cards: EditedCard[], rows: readonly Row[]) {
 	);
 	for (const id of [...own.keys(), ...hidden, ...replaced.keys()])
 		covered.delete(id);
+	for (const id of [...hidden, ...replaced.keys()]) besides.delete(id);
 	/** Whether an entry over a replaced fact may say the old value as if it held. */
 	const isOutdated = (factIds: readonly string[], text: string) =>
 		factIds
@@ -932,6 +965,8 @@ export function cardRule(cards: EditedCard[], rows: readonly Row[]) {
 			factIds: readonly string[],
 			text: string,
 		): "shown" | "left_out" | "covered" {
+			if (factIds.length === 1 && besides.get(factIds[0]) === text)
+				return "shown";
 			if (
 				factIds.some((id) => own.has(id) || hidden.has(id)) ||
 				isOutdated(factIds, text)
@@ -947,7 +982,11 @@ export function cardRule(cards: EditedCard[], rows: readonly Row[]) {
 		},
 		/** Whether a fact may stand on the page by itself. */
 		isFree: (id: string) =>
-			!own.has(id) && !hidden.has(id) && !covered.has(id) && !replaced.has(id),
+			besides.has(id) ||
+			(!own.has(id) &&
+				!hidden.has(id) &&
+				!covered.has(id) &&
+				!replaced.has(id)),
 	};
 }
 
@@ -1130,11 +1169,6 @@ export function recordOnEdit(
 		.run();
 }
 
-const wordsOf = (text: string) =>
-	foldForSearch(text)
-		.split(/[^\p{L}\p{N}]+/u)
-		.filter(Boolean);
-
 /** The words a value has and another text has not: the telling ones, if any is. */
 function wordsOfItsOwn(value: string, other: string) {
 	const shared = new Set(wordsOf(other));
@@ -1204,8 +1238,9 @@ export function withReplaced(
 /**
  * The accepted facts beside an Edit that one of these entries holds at most
  * without saying it, and that have to say it themselves, each group being one:
- * what replaced a fact of the Edit, and what nobody can tell whether its text
- * says. A person who removes the card must see that this is still remembered.
+ * what replaced a fact of the Edit, what nobody can tell whether its text says,
+ * and what another line said of a fact it changed (`saidBesides`). A person who
+ * removes the card must see that this is still remembered.
  */
 export function unsaidFacts(
 	cards: readonly EditedCard[],
@@ -1216,21 +1251,29 @@ export function unsaidFacts(
 			({ factIds, text }) =>
 				ids.some((id) => factIds.includes(id)) && states(text),
 		);
-	return cards.flatMap(({ replaced, ended, own, facts }) => [
-		...replaced.flatMap(({ by, newerIds }) =>
-			by.words.length > 0 &&
-			newerIds.length > 0 &&
-			!isSaid(newerIds, (text) => statesValue(text, by.words))
-				? [newerIds]
-				: [],
-		),
-		...(!ended && own.length ? facts : []).flatMap(
-			({ id, text, covered, said }) =>
-				covered && !said && !isSaid([id], (entry) => tellsAll(entry, text))
-					? [[id]]
+	return cards.flatMap((card) => {
+		const { replaced, ended, own, facts } = card;
+		return [
+			...replaced.flatMap(({ by, newerIds }) =>
+				by.words.length > 0 &&
+				newerIds.length > 0 &&
+				!isSaid(newerIds, (text) => statesValue(text, by.words))
+					? [newerIds]
 					: [],
-		),
-	]);
+			),
+			...(!ended && own.length ? facts : []).flatMap(
+				({ id, text, covered, said }) =>
+					covered && !said && !isSaid([id], (entry) => tellsAll(entry, text))
+						? [[id]]
+						: [],
+			),
+			...saidBesides(card, cards).flatMap((fact) =>
+				isSaid([fact.id], (entry) => entry === factWords(fact))
+					? []
+					: [[fact.id]],
+			),
+		];
+	});
 }
 
 /** Whether a text states the value these words tell (`replacementOf`). */

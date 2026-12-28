@@ -79,6 +79,11 @@ export interface ActionIntentRecord {
 	 * too: its text may say it, and Hindsight may still have it in that entry.
 	 */
 	besideFacts?: ActionIntentRecord["facts"];
+	/**
+	 * Those of the entry's facts that another line of the page rested on too: what
+	 * the Edit leaves of one it changes is not only its card's to say (`cardRule`).
+	 */
+	sharedFactIds?: string[];
 	/** Of the facts this action read, those Hindsight no longer held. */
 	lostFactIds?: string[];
 	/**
@@ -93,6 +98,8 @@ export interface ActionIntentRecord {
 		sourceId?: string;
 		covered?: true;
 		said?: "yes" | "no";
+		/** As in `sharedFactIds`. */
+		shared?: true;
 		replaced?: Replacement;
 	}>;
 	overruledFacts?: Array<{ id: string; sourceId: string; textHash: string }>;
@@ -228,7 +235,7 @@ export function parseActionIntent(json: string | null): ActionIntentRecord {
 		(value.familyFactIds !== undefined &&
 			(!Array.isArray(value.familyFactIds) ||
 				value.familyFactIds.some((id) => typeof id !== "string"))) ||
-		[value.entryFactIds, value.lostFactIds].some(
+		[value.entryFactIds, value.lostFactIds, value.sharedFactIds].some(
 			(ids) =>
 				ids !== undefined &&
 				(!Array.isArray(ids) || ids.some((id) => typeof id !== "string")),

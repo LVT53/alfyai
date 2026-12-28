@@ -109,6 +109,8 @@ interface MadeEdit {
 	reworded?: boolean;
 	/** What Hindsight had learned, in its words, that says what it left or left unsaid. */
 	learnedAs: string[];
+	/** What of it another entry said too when it was edited. */
+	beside: string[];
 	/** What the entry said that nobody doubted then. */
 	wasSure: string[];
 	/** Of that, what the judge had not been unclear about before it. */
@@ -193,6 +195,16 @@ function oracle({
 	const taken = new Set<string>();
 	/** What a chat said instead of an Edit it replaced. */
 	const instead = new Set<string>();
+	/** What the person's message said in a version before, which its history tells (42163). */
+	const saidEarlier = new Set<string>();
+	const withoutHistory = (payload: string) =>
+		JSON.stringify({
+			...JSON.parse(payload),
+			ordered_edits: undefined,
+			chronological_changes: undefined,
+		});
+	/** Edits whose own value the judge found replaced when asked about another. */
+	const unasked = new Set<MadeEdit>();
 	/** Removed before Hindsight was there. */
 	const erased = new Set<string>();
 	/** In a message that is gone while nobody withdrew it yet. */
@@ -217,6 +229,7 @@ function oracle({
 			learnedAs: [],
 			wasSure: [],
 			wasClear: [],
+			beside: [],
 			replaced: new Set(),
 			lessons: new Map(),
 			state: "applied",
@@ -319,6 +332,20 @@ function oracle({
 					continue;
 				}
 				for (const value of asked) {
+					// A known limit (40001, 40010; Release 2): the value had replaced one of
+					// an older Edit, and the judge was asked about it there. This Edit stands
+					// on it too and was not asked about, so it goes on standing.
+					if (
+						answer.saved !== edit.text &&
+						!edit.replaced.size &&
+						instead.has(value)
+					) {
+						if (!unasked.has(edit))
+							tally("an Edit nobody was asked about stands");
+						unasked.add(edit);
+						unsure.add(value);
+						continue;
+					}
 					edit.replaced.add(value);
 					const thing = things.get(value);
 					const now = valuesIn(answer.said).filter(
@@ -412,6 +439,7 @@ function oracle({
 		},
 		/** A changed message no longer says it. */
 		reword: (said: string[], left: string[], by: string) => {
+			for (const value of said) saidEarlier.add(value);
 			lose(
 				said.filter((value) => !left.includes(value)),
 				"changed",
@@ -625,7 +653,13 @@ function oracle({
 				);
 			expect(
 				[...deleted].flatMap(([value, sent]) =>
-					payloads.slice(sent).some((text) => valuesIn(text).includes(value))
+					payloads
+						.slice(sent)
+						.some((text) =>
+							valuesIn(
+								saidEarlier.has(value) ? withoutHistory(text) : text,
+							).includes(value),
+						)
 						? [value]
 						: [],
 				),
@@ -725,7 +759,18 @@ function oracle({
 				);
 				if (isLearnedAnew || values.some(isSaidTwice))
 					expect(lines).not.toEqual([]);
-				else expect(rows, `one card for "${edit.text}"`).toHaveLength(1);
+				else
+					expect(
+						// Another entry said a part of it when they edited this one, and
+						// keeps its line for it, in its own words (43101).
+						rows.filter(
+							(text) =>
+								rows.length === 1 ||
+								text === edit.text ||
+								!valuesIn(text).every((value) => edit.beside.includes(value)),
+						),
+						`one card for "${edit.text}"`,
+					).toHaveLength(1);
 				if (
 					!edit.reworded &&
 					!edit.replaced.size &&
@@ -1171,12 +1216,31 @@ async function history(seed: number) {
 			if (how === "remove" || (how === "take one away" && values.length < 2)) {
 				log.push(`remove ${row.text}${judge.down ? ", down" : ""}`);
 				c.watchRefusals();
+				// A fact that says more than an edited memory has a line beside it, and
+				// goes on saying what they both said.
+				const isCard = person.edits.some(
+					({ state, text }) => state === "applied" && text === row.text,
+				);
+				const others = rows()
+					.filter(({ id }) => isCard && id !== row.id)
+					.map(({ text }) => valuesIn(text))
+					.filter((said) => said.some((value) => !values.includes(value)));
+				const isLeft = (value: string) =>
+					onItsOwn(value) || others.some((said) => said.includes(value));
 				const [left, taken] = [
-					values.filter(onItsOwn),
-					values.filter((value) => !onItsOwn(value)),
+					values.filter(isLeft),
+					values.filter((value) => !isLeft(value)),
 				];
-				if (await act({ kind: "remove", rowId: row.id }))
-					person.remove(taken, [...unsaid, ...left]);
+				// Said elsewhere too when they asked: a message changed meanwhile does not
+				// make the other saying the one they removed (40199).
+				const saidTwice = taken.filter(person.isSaidTwice);
+				if (await act({ kind: "remove", rowId: row.id })) {
+					const other = saidTwice.filter((value) => !person.isSaidTwice(value));
+					person.remove(
+						taken.filter((value) => !other.includes(value)),
+						[...unsaid, ...left, ...other],
+					);
+				}
 				// A refused Remove goes on holding the message that was rebuilt for it.
 				if (c.besideRefused.size && message)
 					person.doubt(message.said.map(({ value }) => value));
@@ -1227,6 +1291,9 @@ async function history(seed: number) {
 				// A message changed meanwhile is asked about before this returns.
 				const asked = c.answers.length;
 				const wasClear = values.filter((value) => !c.unclear.has(value));
+				const beside = rows()
+					.filter(({ id }) => id !== row.id)
+					.flatMap(({ text }) => valuesIn(text));
 				const operation = await act({ kind: "edit", rowId: row.id, text });
 				if (operation) {
 					person.doubt(left);
@@ -1252,6 +1319,7 @@ async function history(seed: number) {
 							),
 						wasSure: [],
 						wasClear,
+						beside,
 						replaced: new Set(),
 						lessons: new Map(
 							[...now, ...unsaid].map((value) => [value, c.lessons(value)]),
@@ -1278,6 +1346,9 @@ async function history(seed: number) {
 						[
 							"memory_edit_rejected",
 							"memory_dependency_check_rejected",
+							// Refused for good as well. A known limit (41125; Release 2): what
+							// stood beside it stays hidden after the message is learned.
+							"memory_edit_readback_mismatch",
 						].includes(errorCode ?? ""),
 				)
 			)

@@ -289,9 +289,8 @@ it.each([
 			mode === "physical parent withdrawn at publication"
 		)
 			expect(forwarded).toMatchObject({
-				source_assertions: [
-					{ priorContext: expect.stringContaining(parent.text) },
-				],
+				message: reply.text,
+				known_context: [parent.text],
 			});
 		else expect(forwarded).toBeUndefined();
 		if (mode === "live carried parent") {
@@ -584,6 +583,7 @@ async function nativeFixture(retainContents = (content: string) => [content]) {
 			proposed_facts: Array<{ text: string }>;
 			displayed_observations: Array<{ text: string }>;
 		};
+		if (!input.original_facts) return { valid: true, issues: [] };
 		const absent = input.original_facts.filter(
 			({ text }) =>
 				!input.proposed_facts.some((fact) => fact.text === text) ||
@@ -1405,7 +1405,9 @@ it.each([false, true])(
 				})
 				.where(awaitEq(f.s.memorySourceRevisions.id, source.id))
 				.run();
-		const { publishNativeSnapshot } = await import("./publication");
+		const { publishNativeSnapshot, readPublishedMemory } = await import(
+			"./publication"
+		);
 		f.db.transaction((tx) =>
 			publishNativeSnapshot(tx, {
 				userId: h.userId,
@@ -1446,17 +1448,18 @@ it.each([false, true])(
 		const work = await f.remove(root);
 		await h.engine.drain(f.jobs.memoryDeliveryJob);
 		expect(checker).toHaveBeenCalledTimes(1);
-		if (late) {
-			expect(forwarded).toEqual([]);
-			expect(
-				f.db
-					.select()
-					.from(f.s.memoryDeliveryJobs)
-					.where(awaitEq(f.s.memoryDeliveryJobs.id, work.row.id))
-					.get()?.errorCode,
-			).toBe("memory_dependency_source_changed");
-			return;
-		}
+		expect(
+			f.db
+				.select()
+				.from(f.s.memoryDeliveryJobs)
+				.where(awaitEq(f.s.memoryDeliveryJobs.id, work.row.id))
+				.get()?.status,
+		).toBe("succeeded");
+		expect(
+			readPublishedMemory(h.userId, f.bank.id)
+				.map(({ text }) => text)
+				.sort(),
+		).toEqual([reply.text, survivor.text].sort());
 		const payload = forwarded[0];
 		expect(JSON.stringify(payload)).not.toContain("RUSTFINCH");
 		expect(JSON.stringify(payload)).not.toContain(receiptMarker);
@@ -1465,14 +1468,7 @@ it.each([false, true])(
 		)?.items[0].context;
 		expect(context).toContain(survivor.text);
 		expect(context).not.toContain(receiptMarker);
-		expect(payload).toMatchObject({
-			previous_displayed_observations: expect.arrayContaining([
-				expect.objectContaining({
-					text: survivor.text,
-					sourceFactIds: [`fact:${survivor.id}`],
-				}),
-			]),
-		});
+		expect(payload).toMatchObject({ known_context: [survivor.text] });
 	},
 );
 
@@ -1558,14 +1554,19 @@ it.each(["display", "prior context"] as const)(
 		const work = await f.remove(root);
 		await h.engine.drain(f.jobs.memoryDeliveryJob);
 		expect(removalAcknowledged).toBe(true);
-		expect(forwarded).toEqual([]);
+		if (surface === "prior context") expect(forwarded).toEqual([]);
+		expect(JSON.stringify(forwarded)).not.toContain("RUSTFINCH");
 		expect(
 			f.db
 				.select()
 				.from(f.s.memoryDeliveryJobs)
 				.where(awaitEq(f.s.memoryDeliveryJobs.id, work.row.id))
 				.get()?.errorCode,
-		).toBe("memory_curation_publication_held");
+		).toBe(
+			surface === "prior context"
+				? "memory_dependency_context_changed"
+				: "memory_curation_publication_held",
+		);
 	},
 );
 
@@ -2103,12 +2104,7 @@ it("lifecycle regression: source deletion holds a replacement that loses a child
 	});
 	const curation = await import("./curation");
 	const model = vi.fn(async (_prompt, input) => ({
-		valid: input.proposed_facts.some(({ text }: { text: string }) =>
-			text.includes("bicycle"),
-		),
-		issues: input.proposed_facts.length
-			? []
-			: [{ id: "bicycle", problem: "Independent bicycle assertion missing" }],
+		answers: input.facts.map(({ id }: { id: string }) => ({ id, known: true })),
 	}));
 	vi.spyOn(curation, "createCurationModel").mockReturnValue(
 		withDatedNativeFacts(model),
@@ -2124,8 +2120,8 @@ it("lifecycle regression: source deletion holds a replacement that loses a child
 	).not.toBe("succeeded");
 	expect(model).toHaveBeenCalledTimes(1);
 	expect(model.mock.calls[0][1]).toMatchObject({
-		original_facts: [{ text: "I own a bicycle." }],
-		proposed_facts: [],
+		message: child.text,
+		facts: [{ text: "I own a bicycle." }],
 	});
 	expect(
 		f.db
@@ -2287,7 +2283,7 @@ it("a new Clear Memory resumes a durable interrupted reset without advancing the
 });
 
 it.each([false, true])(
-	"source deletion admits an empty replacement but rejects context-dependent resurrection (%s)",
+	"source deletion admits an empty replacement and leaves out context-dependent resurrection (%s)",
 	async (resurrected) => {
 		const f = await nativeFixture();
 		const root = f.source([], "My kayak is green.");
@@ -2304,21 +2300,17 @@ it.each([false, true])(
 		const curation = await import("./curation");
 		vi.spyOn(curation, "createCurationModel").mockReturnValue(
 			vi.fn(async (_prompt, payload: unknown) => {
-				const input = payload as {
-					proposed_facts: Array<{ text: string }>;
-					source_assertions: Array<{ assertion: string; priorContext: string }>;
+				expect(JSON.stringify(payload)).not.toContain("My kayak is green.");
+				const { message, known_context, facts } = payload as {
+					message: string;
+					known_context: string[];
+					facts: Array<{ id: string }>;
 				};
-				expect(input.source_assertions[0].assertion).toBe("Yes.");
-				expect(input.source_assertions[0].priorContext).not.toContain("kayak");
-				const leaks = input.proposed_facts.some(({ text }) =>
-					text.includes("kayak"),
-				);
-				return {
-					valid: !leaks,
-					issues: leaks
-						? [{ id: "context", problem: "The deleted assertion returned." }]
-						: [],
-				};
+				expect({ message, known_context }).toEqual({
+					message: "Yes.",
+					known_context: [],
+				});
+				return { answers: facts.map(({ id }) => ({ id, known: false })) };
 			}),
 		);
 		const job = await f.remove(root);
@@ -2328,7 +2320,8 @@ it.each([false, true])(
 			.from(f.s.memoryDeliveryJobs)
 			.where(awaitEq(f.s.memoryDeliveryJobs.id, job.row.id))
 			.get();
-		expect(verdict?.status).toBe(resurrected ? "queued" : "succeeded");
+		expect(verdict?.status).toBe("succeeded");
+		expect([...f.facts.values()]).toEqual([]);
 		const { readPublishedMemory } = await import("./publication");
 		expect(readPublishedMemory(h.userId, f.bank.id)).toEqual([]);
 	},
@@ -2882,7 +2875,9 @@ it.each([
 			.fn(async (_prompt, payload: unknown): Promise<unknown> => {
 				const input = payload as Record<string, unknown>;
 				payloads.push(input);
-				const proposed = input.proposed_facts as Array<{ text: string }>;
+				const proposed = (input.proposed_facts ?? input.facts) as Array<{
+					text: string;
+				}>;
 				return (!rejectRecovery || !input.source_assertions) &&
 					proposed.some((f) => f.text === independent)
 					? { valid: true, issues: [] }
@@ -3003,7 +2998,9 @@ it.each([
 				expect(retryRetain?.operation_id).not.toBe(firstRetain?.operation_id);
 			}
 		}
-		expect(payloads.at(-1)).toMatchObject({
+		expect(
+			payloads.findLast((payload) => "source_assertions" in payload),
+		).toMatchObject({
 			source_assertions: [
 				{
 					assertion: child.text,

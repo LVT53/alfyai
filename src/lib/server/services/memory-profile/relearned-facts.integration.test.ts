@@ -94,6 +94,90 @@ it("does not go by an older version once the person removed all the newest said"
 	expect(inHindsight(c)).not.toContain("vase");
 });
 
+describe("a changed message that says again what it had said", () => {
+	it.each([true, false])(
+		"is not refused for leaving out what the person took away (removed: %s)",
+		async (removed) => {
+			const c = await steadyAccount(h);
+			await c.send("first", ["mug", "drum"]);
+			if (removed) await c.change("remove", "drum");
+			/** Whether each check of the change was told so. */
+			const told: boolean[] = [];
+			const judged = c.f.model.getMockImplementation();
+			c.f.model.mockImplementation(async (prompt, input) => {
+				const payload = input as {
+					original_facts?: unknown;
+					proposed_facts?: Array<{ text: string }>;
+				};
+				if (payload.original_facts && payload.proposed_facts) {
+					told.push(prompt.includes("was taken away by the person"));
+					// Both messages say it, and no fact does.
+					const said = payload.proposed_facts.flatMap(({ text }) =>
+						c.valuesIn(text),
+					);
+					if (!told.at(-1) && !["mug", "drum"].every((v) => said.includes(v)))
+						return { valid: false, issues: ["missing"] };
+				}
+				return judged?.(prompt, input);
+			});
+			await c.send("again", ["drum", "mug", "bell"], "first");
+			expect(c.jobs()).toEqual([]);
+			expect(told.length).toBeGreaterThan(1);
+			expect(new Set(told)).toEqual(new Set([removed]));
+			expect(c.page()).toEqual(
+				removed ? ["bell", "mug"] : ["bell", "drum", "mug"],
+			);
+		},
+	);
+});
+
+describe("a changed message that says nothing else of the person", () => {
+	/** Every question of the change, by what it asks. */
+	async function changed(said: string[]) {
+		const c = await steadyAccount(h);
+		await c.send("first", ["mug", "drum"]);
+		const asked: Array<{ prompt: string; about: string }> = [];
+		const judged = c.f.model.getMockImplementation();
+		c.f.model.mockImplementation(async (prompt, input) => {
+			const payload = input as Record<string, unknown>;
+			asked.push({
+				prompt,
+				about: payload.facts
+					? "facts"
+					: payload.displayed_observations
+						? "page"
+						: payload.proposed_facts
+							? "result"
+							: "plan",
+			});
+			return judged?.(prompt, input);
+		});
+		await c.send("again", said, "first");
+		return { c, asked };
+	}
+
+	it("keeps its facts as they are without asking, when no word is gone", async () => {
+		const { c, asked } = await changed(["mug, by the way", "drum"]);
+		expect(asked.map(({ about }) => about)).toEqual(["plan", "page"]);
+		expect(c.jobs()).toEqual([]);
+		expect(c.page()).toEqual(["drum", "mug"]);
+	});
+
+	it("is asked about by what it says of the person, at every step", async () => {
+		const { c, asked } = await changed(["drum", "mug, any tips"]);
+		expect(asked.map(({ about }) => about)).toEqual([
+			"plan",
+			"facts",
+			"result",
+			"page",
+		]);
+		for (const { prompt } of asked)
+			expect(prompt).toContain("How something is said is no information");
+		expect(c.jobs()).toEqual([]);
+		expect(c.page()).toEqual(["drum", "mug"]);
+	});
+});
+
 describe("a draft of another Remove that a way out deletes", () => {
 	it("is learned anew by its owner, not accepted as saying nothing", async () => {
 		const { NativeMemoryError } = await import("./contracts");

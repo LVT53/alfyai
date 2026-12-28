@@ -31,6 +31,13 @@ export async function steadyAccount(h: EngineHarness) {
 		const operation = String(url).split("/operations/")[1];
 		if (operation && operation !== "consolidation" && !asked.has(operation))
 			return new Response("{}", { status: 404 });
+		// What it made of a fact's old words goes with them, and is made anew.
+		if (init?.method === "PATCH" && JSON.parse(String(init.body)).text) {
+			const id = String(url).split("/").at(-1) ?? "";
+			f.hindsight.observations = f.hindsight.observations.filter(
+				({ facts }) => !facts.includes(id),
+			);
+		}
 		return hindsight?.(url, init) ?? new Response("{}");
 	});
 	f.db
@@ -39,11 +46,17 @@ export async function steadyAccount(h: EngineHarness) {
 		.run();
 	let minutes = 600;
 	/** The person sends a message; the ones before it are its context. */
-	const write = async (id: string, said: string[], replaces = "") => {
+	const write = async (
+		id: string,
+		said: string[],
+		replaces = "",
+		chat?: string,
+	) => {
 		await c.write(
 			id,
 			said.map((value) => `Owns a ${value}`).join(". "),
 			replaces,
+			chat,
 		);
 		// The fake writes them in the future, where nothing is anything's context.
 		const at = new Date(Date.now() - --minutes * 60_000);
@@ -69,8 +82,13 @@ export async function steadyAccount(h: EngineHarness) {
 			)
 			.run();
 	};
-	const send = async (id: string, said: string[], replaces = "") => {
-		await write(id, said, replaces);
+	const send = async (
+		id: string,
+		said: string[],
+		replaces = "",
+		chat?: string,
+	) => {
+		await write(id, said, replaces, chat);
 		await f.drain();
 	};
 	const page = () =>

@@ -120,6 +120,7 @@ export async function submitMemoryAction(
 		let before = "";
 		let previousResultActionId: string | undefined;
 		let besideFacts: ActionIntentRecord["facts"] | undefined;
+		let sharedFactIds: string[] = [];
 		let sourceIds: string[] = [];
 		let facts: ActionIntentRecord["facts"] = [];
 		let familyFactIds: string[] | undefined;
@@ -144,11 +145,8 @@ export async function submitMemoryAction(
 					throw new MemoryRequestError("memory_action_pending", 409);
 			}
 			getMemoryDetail(userId, action.ref);
-			const row = readPublishedMemory(
-				userId,
-				bank.id,
-				action.ref.generation,
-			).find((r) => r.nativeId === action.ref.rowId);
+			const page = readPublishedMemory(userId, bank.id, action.ref.generation);
+			const row = page.find((r) => r.nativeId === action.ref.rowId);
 			if (!row) throw new MemoryRequestError("stale_memory", 409);
 			before = row.text;
 			if (action.kind === "edit") {
@@ -163,6 +161,18 @@ export async function submitMemoryAction(
 					...(row.covered ?? []),
 				].map((f) => f.id),
 			);
+			if (action.kind === "edit") {
+				const elsewhere = new Set(
+					page.flatMap((other) =>
+						other === row
+							? []
+							: readAcknowledgedFacts(other.sourceFingerprintsJson).map(
+									({ id }) => id,
+								),
+					),
+				);
+				sharedFactIds = [...targetIds].filter((id) => elsewhere.has(id));
+			}
 			// Every row of the generation the person saw, hidden ones too (a
 			// row whose other chat is withdrawn for the moment still shares the
 			// targeted facts' native observations).
@@ -226,6 +236,7 @@ export async function submitMemoryAction(
 			facts,
 			...(targetIds.size ? { entryFactIds: [...targetIds] } : {}),
 			...(besideFacts?.length ? { besideFacts } : {}),
+			...(sharedFactIds.length ? { sharedFactIds } : {}),
 			...(familyFactIds ? { familyFactIds } : {}),
 		};
 		tx.insert(memoryActions)
