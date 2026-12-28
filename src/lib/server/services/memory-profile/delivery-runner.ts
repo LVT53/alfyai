@@ -1392,7 +1392,7 @@ export async function runMemoryDelivery(
 		const consolidation = await client.consolidate();
 		await settle(client, [consolidation], ctx.signal);
 		let memories = await captureSettledNative(client, ctx.signal);
-		if (source.predecessorSourceId && !unchanged)
+		if (source.predecessorSourceId)
 			await leaveOutTakenAway(
 				ctx,
 				client,

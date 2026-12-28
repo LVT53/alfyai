@@ -935,3 +935,49 @@ describe("the same without the way out: what a Remove took stays away once its m
 		},
 	);
 });
+
+describe("what a Remove took stays away when its message, learned again, is rebuilt", () => {
+	it.each<[string, (c: SteadyAccount) => Promise<unknown>, string[]]>([
+		["by another Remove", (c) => c.change("remove", "vase"), ["mug", "drum"]],
+		["by an Edit", (c) => c.change("edit", "mug"), ["bell", "vase", "drum"]],
+		[
+			"by the deletion of a message before it",
+			async () => {
+				await deleteMessage("first");
+			},
+			["drum"],
+		],
+	])("%s", async (_what, then, left) => {
+		const c = await history();
+		const at = { step: HALFWAY, code: OWN };
+		const after = await stopEach(c, at);
+		await c.change("remove", "lamp");
+		await c.wait();
+		expect(after()).toBeGreaterThan(0);
+		at.step = 0;
+		learnsOtherwise(c);
+		// Each of these learns anew what was learned beside what it changes.
+		await then(c);
+		await c.f.drain();
+		await c.wait();
+		expect(inHindsight(c)).not.toContain("lamp");
+		expect(new Set(c.page())).toEqual(new Set(left));
+	});
+});
+
+it("does a standing Edit again when its message, learned again, is rebuilt", async () => {
+	const c = await history();
+	expect((await c.change("edit", "lamp", "bell")).status).toBe("applied");
+	const at = { step: HALFWAY, code: OWN };
+	const after = await stopEach(c, at);
+	await c.change("remove", "mug");
+	await c.wait();
+	expect(after()).toBeGreaterThan(0);
+	at.step = 0;
+	expect(new Set(c.page())).toEqual(new Set(["bell", "vase", "drum"]));
+	learnsOtherwise(c);
+	await c.change("remove", "vase");
+	await c.wait();
+	expect(inHindsight(c)).not.toContain("lamp");
+	expect(new Set(c.page())).toEqual(new Set(["bell", "drum"]));
+});
