@@ -1186,8 +1186,16 @@ async function history(seed: number) {
 					values.filter(isLeft),
 					values.filter((value) => !isLeft(value)),
 				];
-				if (await act({ kind: "remove", rowId: row.id }))
-					person.remove(taken, [...unsaid, ...left]);
+				// Said elsewhere too when they asked: a message changed meanwhile does not
+				// make the other saying the one they removed (40199).
+				const saidTwice = taken.filter(person.isSaidTwice);
+				if (await act({ kind: "remove", rowId: row.id })) {
+					const other = saidTwice.filter((value) => !person.isSaidTwice(value));
+					person.remove(
+						taken.filter((value) => !other.includes(value)),
+						[...unsaid, ...left, ...other],
+					);
+				}
 				// A refused Remove goes on holding the message that was rebuilt for it.
 				if (c.besideRefused.size && message)
 					person.doubt(message.said.map(({ value }) => value));
@@ -1289,6 +1297,8 @@ async function history(seed: number) {
 						[
 							"memory_edit_rejected",
 							"memory_dependency_check_rejected",
+							// Refused for good as well, with what stood beside it (41125).
+							"memory_edit_readback_mismatch",
 						].includes(errorCode ?? ""),
 				)
 			)
