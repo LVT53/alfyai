@@ -171,7 +171,7 @@ const WAYS: Array<[string, Way, string[]]> = [
 				if (
 					init?.method !== "POST" ||
 					!String(url).endsWith("/memories") ||
-					!body.includes("bell")
+					!body.includes("source_edit")
 				)
 					return native?.(url, init) ?? new Response("{}");
 				const { items, ...rest } = JSON.parse(body);

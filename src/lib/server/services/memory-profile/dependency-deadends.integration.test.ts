@@ -67,6 +67,52 @@ describe.each(["remove", "edit"] as const)("%s", (kind) => {
 		await c.ended(["drum", ...now]);
 	});
 
+	it("of an entry resting on messages before and after a changed one", async () => {
+		const c = await account();
+		await c.send("first", ["mug"]);
+		await c.send("second", ["vase"]);
+		await c.send("changed", ["drum"], "second");
+		await c.send("third", ["lamp"]);
+		c.join(["mug"], ["lamp"]);
+		c.f.publish();
+		expect((await c.change(kind, "mug")).status).toBe("applied");
+		await c.ended(["drum", ...now]);
+	});
+
+	it("of an entry resting on messages before and after one sent again", async () => {
+		const c = await account();
+		await c.send("first", ["mug"]);
+		await c.send("second", ["drum"]);
+		await c.send("again", ["drum"], "second");
+		await c.send("third", ["lamp"]);
+		c.join(["mug"], ["lamp"]);
+		c.f.publish();
+		expect((await c.change(kind, "mug")).status).toBe("applied");
+		await c.ended(["drum", ...now]);
+	});
+
+	it("of an entry resting on what a changed message brought, too", async () => {
+		const c = await account();
+		await c.send("first", ["mug"]);
+		await c.send("second", ["lamp", "vase"]);
+		await c.send("changed", ["lamp", "drum"], "second");
+		c.join(["mug"], ["drum"]);
+		c.f.publish();
+		expect((await c.change(kind, "mug")).status).toBe("applied");
+		await c.ended(["lamp", ...now]);
+	});
+
+	it("of an entry resting on a message sent again as it was, too", async () => {
+		const c = await account();
+		await c.send("first", ["mug"]);
+		await c.send("second", ["lamp", "drum"]);
+		await c.send("again", ["lamp", "drum"], "second");
+		c.join(["mug"], ["lamp"]);
+		c.f.publish();
+		expect((await c.change(kind, "mug")).status).toBe("applied");
+		await c.ended(["drum", ...now]);
+	});
+
 	it("beneath a message whose context was learned again before", async () => {
 		const c = await account();
 		await c.send("first", ["mug", "vase"]);
