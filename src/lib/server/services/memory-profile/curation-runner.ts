@@ -2560,6 +2560,25 @@ function recordedActionSources(intent: ActionIntentRecord) {
 	]);
 }
 
+/**
+ * The sources a change rests on, without a version of this message the person
+ * sent again unchanged and changed afterwards. That one was never sent to
+ * Hindsight: all that was learned of its words is the version's before it.
+ */
+function withoutCopies(tx: Tx, intent: ActionIntentRecord, message: Source) {
+	const recorded = recordedActionSources(intent);
+	for (const version of memorySourcePredecessors(tx, message)) {
+		const [before] = memorySourcePredecessors(tx, version);
+		if (
+			version.state === "revoked" &&
+			!version.nativeSubmitted &&
+			before?.textHash === version.textHash
+		)
+			recorded.delete(version.id);
+	}
+	return recorded;
+}
+
 function assertReplaySources(
 	tx: Tx,
 	bank: typeof memoryBanks.$inferSelect,
@@ -3382,7 +3401,9 @@ export async function replaySourceCuration(
 	for (const entry of actions) {
 		const { action } = entry;
 		let { intent } = entry;
-		const recordedIds = recordedActionSources(intent);
+		const recordedIds = db.transaction((tx) =>
+			withoutCopies(tx, intent, source),
+		);
 		const assertProvenance = (tx: Tx) => {
 			const bank = actionFence(tx, ctx);
 			const current = assertMemorySourceCurrent(
