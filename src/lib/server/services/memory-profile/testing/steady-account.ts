@@ -1,4 +1,4 @@
-import { inArray } from "drizzle-orm";
+import { and, inArray, isNotNull } from "drizzle-orm";
 import { expect, vi } from "vitest";
 import type { EngineHarness } from "../../jobs/testing/harness";
 import { randomAccount } from "./random-account";
@@ -56,6 +56,17 @@ export async function steadyAccount(h: EngineHarness) {
 			.update(f.s.memorySourceRevisions)
 			.set({ assertedAt: at })
 			.where(inArray(f.s.memorySourceRevisions.messageId, [id]))
+			.run();
+		// A changed one as well: the messages after it know it too.
+		f.db
+			.update(f.s.memorySourceRevisions)
+			.set({ explicitEditAt: at })
+			.where(
+				and(
+					inArray(f.s.memorySourceRevisions.messageId, [id]),
+					isNotNull(f.s.memorySourceRevisions.explicitEditAt),
+				),
+			)
 			.run();
 	};
 	const send = async (id: string, said: string[], replaces = "") => {
