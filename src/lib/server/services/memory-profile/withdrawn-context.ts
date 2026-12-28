@@ -104,6 +104,27 @@ const restsOnDeletedSchema = {
 };
 
 /**
+ * The day of a message, when a fact learned from it gives a year it does not:
+ * Hindsight counted a "yesterday" from that day, and the judge, not told of it,
+ * took "yesterday" for a word only the deleted message explained. Told to no
+ * other message, where it only made close answers less sure.
+ */
+function writtenDay(input: {
+	message: string;
+	writtenAt: Date;
+	facts: Array<{ text: string }>;
+}): string[] {
+	const years = (value: string) =>
+		value.match(/(?<!\d)(?:19|20)\d\d(?!\d)/g) ?? [];
+	const said = new Set(years(input.message));
+	return input.facts.some((fact) =>
+		years(factWords(fact)).some((year) => !said.has(year)),
+	)
+		? [`message was written on ${input.writtenAt.toISOString().slice(0, 10)}.`]
+		: [];
+}
+
+/**
  * The facts a message does not say without what was withdrawn: those the judge
  * says so of. Of one it gives no usable answer for, whether a word of it stands
  * in the withdrawn messages alone: what rests on them must not stay by default,
@@ -112,6 +133,8 @@ const restsOnDeletedSchema = {
 export async function restingOnWithdrawn(
 	input: {
 		message: string;
+		/** When the person wrote it. */
+		writtenAt: Date;
 		known: string;
 		withdrawn: string[];
 		facts: Array<{ id: string; text: string }>;
@@ -123,7 +146,7 @@ export async function restingOnWithdrawn(
 		RESTS_ON_DELETED,
 		{
 			message: input.message,
-			known_context: knownFacts(input.known),
+			known_context: [...writtenDay(input), ...knownFacts(input.known)],
 			facts: input.facts.map((fact) => ({
 				id: fact.id,
 				text: factWords(fact),

@@ -3356,6 +3356,7 @@ export async function leaveOutTakenAway(
 			const { resting, known: stillKnown } = await restingOnWithdrawn(
 				{
 					message: source.text,
+					writtenAt: source.assertedAt,
 					known: context,
 					withdrawn,
 					facts: [...rest, ...standing],
