@@ -30,7 +30,7 @@
 // Administration says so (`deletionsGoingOn`).
 
 import { randomUUID } from "node:crypto";
-import { and, eq, inArray, like, ne, or } from "drizzle-orm";
+import { and, eq, inArray, isNull, like, ne, or } from "drizzle-orm";
 import { db } from "$lib/server/db";
 import {
 	memoryActions,
@@ -260,6 +260,19 @@ export async function endStuckAction(
 			const { action, intent } = fence(tx);
 			work = touched(tx, ctx, action, intent);
 			const owed = [...work.messages.flat(), ...work.notes].map(({ id }) => id);
+			// Another repair may have learned one of these messages again and go on
+			// from that: it has to find that this is gone, and learn it anew.
+			tx.update(memorySourceRevisions)
+				.set({ state: "revoked" })
+				.where(
+					and(
+						inArray(memorySourceRevisions.id, owed),
+						eq(memorySourceRevisions.state, "repair_held"),
+						isNull(memorySourceRevisions.acceptedGeneration),
+						like(memorySourceRevisions.eventId, "dependency:%"),
+					),
+				)
+				.run();
 			const known = new Set(intent.wayOut?.sourceIds);
 			const begun: ActionIntentRecord = {
 				...intent,

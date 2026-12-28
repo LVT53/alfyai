@@ -16,6 +16,7 @@ afterEach(() => {
 	h.cleanup();
 });
 
+const OWN = "memory_edit_readback_mismatch";
 const versionsOf = (c: SteadyAccount, messageId: string) =>
 	c.f.db
 		.select()
@@ -24,6 +25,36 @@ const versionsOf = (c: SteadyAccount, messageId: string) =>
 		.all();
 const inHindsight = (c: SteadyAccount) =>
 	[...c.f.hindsight.facts.values()].flatMap(({ text }) => c.valuesIn(text));
+const actionOf = (c: SteadyAccount, id: string | null) => {
+	const row = c.f.db
+		.select()
+		.from(c.f.s.memoryActions)
+		.where(eq(c.f.s.memoryActions.id, id ?? ""))
+		.get();
+	return row && { row, intent: JSON.parse(row.intentJson ?? "{}") };
+};
+/** Each call of a running action, to Hindsight or the judge, before it is made. */
+function eachCall(
+	c: SteadyAccount,
+	then: (call: { actionId: string; path: string; method: string }) => unknown,
+) {
+	const native = c.f.fetcher.getMockImplementation();
+	c.f.fetcher.mockImplementation(async (url, init) => {
+		const job = c.f.db
+			.select()
+			.from(c.f.s.memoryDeliveryJobs)
+			.all()
+			.find(({ status }) => status === "running");
+		if (job?.actionId)
+			await then({
+				actionId: job.actionId,
+				path: String(url),
+				method: init?.method ?? "GET",
+			});
+		return native?.(url, init) ?? new Response("{}");
+	});
+}
+
 it("does not go by an older version once the person removed all the newest said", async () => {
 	const c = await steadyAccount(h);
 	await c.send("first", ["mug", "bell"]);
@@ -61,6 +92,84 @@ it("does not go by an older version once the person removed all the newest said"
 	expect(versionsOf(c, "second").length).toBeGreaterThan(versions);
 	expect(c.page()).toEqual([]);
 	expect(inHindsight(c)).not.toContain("vase");
+});
+
+describe("a draft of another Remove that a way out deletes", () => {
+	it("is learned anew by its owner, not accepted as saying nothing", async () => {
+		const { NativeMemoryError } = await import("./contracts");
+		const publication = await import("./publication");
+		const c = await steadyAccount(h);
+		await c.send("first", ["mug"]);
+		await c.send("second", ["lamp", "vase"]);
+		await c.send("third", ["drum"]);
+		let first = "";
+		let second = "";
+		let cleared = false;
+		let calls = 0;
+		/** Whether the second Remove knows it has learned the message again. */
+		const hasLearned = (is: "queued" | "running") =>
+			c.f.db
+				.select()
+				.from(c.f.s.memoryDeliveryJobs)
+				.all()
+				.some(
+					({ actionId, status, checkpoint }) =>
+						actionId === second &&
+						status === is &&
+						checkpoint?.includes("submittedContext"),
+				) &&
+			versionsOf(c, "second").some(
+				({ eventId, acknowledgedFactsJson }) =>
+					eventId.startsWith("dependency:") && acknowledgedFactsJson !== "[]",
+			);
+		eachCall(c, ({ actionId, path, method }) => {
+			first ||= actionId;
+			if (actionId !== first) second ||= actionId;
+			if (actionId === first) {
+				if (!actionOf(c, first)?.intent.wayOut) {
+					// Never ends as it was meant.
+					if (++calls > 5) throw new NativeMemoryError(OWN, false);
+				} else if (!cleared && !hasLearned("queued"))
+					throw new NativeMemoryError("native_unavailable", true);
+				return;
+			}
+			if (
+				!cleared &&
+				method === "GET" &&
+				path.includes("/memories/list") &&
+				hasLearned("running")
+			)
+				throw new NativeMemoryError("native_consolidation_incomplete", true);
+		});
+		// The way out has deleted all, and does not get to end the Remove before
+		// the other one is done.
+		const publish = publication.publishNativeSnapshot;
+		vi.spyOn(publication, "publishNativeSnapshot").mockImplementation(
+			(tx, input) => {
+				if (
+					input.ownActionId === first &&
+					actionOf(c, second)?.row.cleanupPending !== false
+				) {
+					cleared = true;
+					throw new NativeMemoryError("native_unavailable", true);
+				}
+				return publish(tx, input);
+			},
+		);
+		await c.change("remove", "lamp");
+		await c.change("remove", "mug");
+		await c.wait();
+		await c.wait();
+		expect(cleared).toBe(true);
+		expect(
+			versionsOf(c, "second").filter(
+				({ acceptedGeneration, acknowledgedFactsJson }) =>
+					acceptedGeneration && acknowledgedFactsJson === "[]",
+			),
+		).toEqual([]);
+		expect(c.page()).toEqual(["drum", "vase"]);
+		expect(inHindsight(c)).not.toContain("lamp");
+	});
 });
 
 describe("a message a page change rests on reaches acceptance", () => {
