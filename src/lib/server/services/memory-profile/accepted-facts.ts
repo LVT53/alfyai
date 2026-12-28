@@ -1,6 +1,7 @@
 import { and, eq, inArray, not, or } from "drizzle-orm";
 import { type DatabaseInstance, db } from "$lib/server/db";
 import {
+	type memoryActions,
 	memoryBanks,
 	memoryPublishedRows,
 	memoryRevocations,
@@ -8,6 +9,7 @@ import {
 } from "$lib/server/db/schema";
 import type { Tx } from "../jobs/types";
 import type { NativeMemory } from "./contracts";
+import type { ActionIntentRecord } from "./curation-intent";
 import {
 	carriedMemorySources,
 	isEditResendWithdrawal,
@@ -89,6 +91,53 @@ export function publishedRowsForGeneration(
 			),
 		)
 		.all();
+}
+
+/**
+ * The facts of the entry an action was made on. The release before cards
+ * recorded only its row, beside every fact of the messages it rests on: then
+ * that row says, or, once its page is no longer kept, what a Remove revoked
+ * when it was asked for. After that only more is known than the entry, its
+ * neighbours too (`familyFactIds`). Undefined when nothing says it: all facts of
+ * those messages would be more than the person pointed at.
+ *
+ * None of them may be left among `facts`: another repair has then learned the
+ * message anew without them (`carryUnfinishedRemoves`), and nothing is to be
+ * taken out of what it has now.
+ */
+export function entryOfAction(
+	database: Pick<DatabaseInstance, "select">,
+	action: typeof memoryActions.$inferSelect,
+	intent: Pick<ActionIntentRecord, "entryFactIds" | "familyFactIds">,
+): string[] | undefined {
+	if (intent.entryFactIds) return intent.entryFactIds;
+	const row = publishedRowsForGeneration(
+		database,
+		action.bankId,
+		action.epoch,
+		action.generation ?? "",
+	).find(({ nativeId }) => nativeId === action.rowId);
+	const known = [
+		() =>
+			row
+				? readAcknowledgedFacts(row.sourceFingerprintsJson).map(({ id }) => id)
+				: [],
+		() =>
+			action.kind === "remove"
+				? database
+						.select({ id: memoryRevocations.nativeFactId })
+						.from(memoryRevocations)
+						.where(eq(memoryRevocations.actionId, action.id))
+						.all()
+						.flatMap(({ id }) => id ?? [])
+				: [],
+		() => intent.familyFactIds ?? [],
+	];
+	for (const read of known) {
+		const entry = [...new Set(read())];
+		if (entry.length) return entry;
+	}
+	return undefined;
 }
 
 /** Whether publication kept a row that Hindsight itself does not show (`acceptedView`). */
