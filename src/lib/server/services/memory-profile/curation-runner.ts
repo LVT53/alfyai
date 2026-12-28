@@ -2385,8 +2385,8 @@ export async function askAboutEdits(
 	if (!questions.length) return undefined;
 	const verifiedSources = new Set(sourceIds);
 	const compared = new Set(
-		questions.flatMap(({ card, facts }) =>
-			[...card.own, ...card.covered, ...facts].map(({ id }) => id),
+		questions.flatMap(({ card, saved, facts }) =>
+			[...saved, ...card.covered, ...facts].map(({ id }) => id),
 		),
 	);
 	const assertCurrent = (tx: Tx) => {
@@ -2412,13 +2412,21 @@ export async function askAboutEdits(
 		NATIVE_DELIVERY_ATTEMPT_LIMIT;
 	const replaced = new Map<EditedCard, Map<string, Replacement>>();
 	const overruled = new Map<string, ReturnType<typeof overruledFact>[]>();
-	for (const { card, source, saidAt, newer, facts, message } of questions) {
+	for (const question of questions) {
+		const { card, saved, since, source, saidAt, newer, facts, message } =
+			question;
+		const savedFacts = saved.map(factWords);
 		const comparison = {
-			saved: {
-				text: card.words,
-				at: new Date(card.editedAt),
-				...(newer ? {} : { before: card.before }),
-			},
+			saved: since
+				? {
+						text: savedFacts.join("; "),
+						at: new Date(Math.max(...saved.map((fact) => fact.saidAt))),
+					}
+				: {
+						text: card.words,
+						at: new Date(card.editedAt),
+						...(newer ? {} : { before: card.before }),
+					},
 			said: { text: source.text, at: new Date(saidAt) },
 			facts: facts.map((fact) => ({ id: fact.id, text: factWords(fact) })),
 		};
@@ -2433,7 +2441,6 @@ export async function askAboutEdits(
 		}
 		try {
 			// What the person left of the entry as it was is not the Edit's to lose.
-			const savedFacts = card.own.map(factWords);
 			const values = await replacedSavedFacts(
 				{ ...comparison, savedFacts },
 				model,
@@ -2441,7 +2448,12 @@ export async function askAboutEdits(
 			const found = replaced.get(card) ?? new Map<string, Replacement>();
 			for (const [index, value] of values) {
 				const by = replacementOf(value, savedFacts[index], source, message);
-				if (by) found.set(card.own[index].id, by);
+				if (!by) continue;
+				// The value the Edit had is what an entry must not say, still.
+				if (since)
+					for (const id of since.recordedIds)
+						found.set(id, { ...by, old: since.by.old });
+				else found.set(saved[index].id, by);
 			}
 			if (found.size) replaced.set(card, found);
 		} catch (error) {

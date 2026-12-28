@@ -31,6 +31,7 @@ import {
 	type EditedCard,
 	editedCards,
 	partlyTakenFacts,
+	type ReplacedFact,
 	statesValue,
 } from "./edited-cards";
 import {
@@ -317,6 +318,10 @@ export function acceptedView(
 /** One Edit something the person said may change, and what they said. */
 export interface EditQuestion {
 	card: EditedCard;
+	/** What it may change: the Edit's own facts, or what replaced one of them (`since`). */
+	saved: AcceptedFact[];
+	/** The fact of the Edit another chat replaced before, whose new value this may change again. */
+	since?: ReplacedFact;
 	source: typeof memorySourceRevisions.$inferSelect;
 	saidAt: number;
 	/** Said after the Edit: it may have replaced it. Else it may repeat what the Edit corrected. */
@@ -335,6 +340,10 @@ export interface EditQuestion {
  * repair's replacement (`dependency:`). What that repeats of a chat already
  * overruled is so too (`EditedCard.overruled`); `overruled` are those of them
  * their Edits have yet to record.
+ *
+ * What replaced a fact of an Edit has a line of its own until an entry says it
+ * (`acceptedView`), so a still newer chat is asked about that value too, or it
+ * would stay on the page after Hindsight moved on to the next one.
  */
 export function editQuestions(
 	tx: Tx,
@@ -354,7 +363,16 @@ export function editQuestions(
 				overruled.push({ card, fact });
 		}
 	const { standing } = cardRule(cards, []);
-	if (options.pending || !standing.length) return { questions, overruled };
+	const changed = cards.flatMap((card) =>
+		card.replaced.flatMap((since) => {
+			const saved = since.by.words.length
+				? since.newerIds.flatMap((id) => accepted.get(id) ?? [])
+				: [];
+			return saved.length ? [{ card, since, saved }] : [];
+		}),
+	);
+	if (options.pending || !(standing.length || changed.length))
+		return { questions, overruled };
 	for (const source of tx
 		.select()
 		.from(memorySourceRevisions)
@@ -370,14 +388,44 @@ export function editQuestions(
 			source.eventId.startsWith("dependency:")
 		)
 			continue;
+		const message = [...accepted.values()].filter(
+			(fact) => fact.source.lineageId === source.lineageId,
+		);
+		/** What of it Hindsight joined with one of these facts, and whether it mentions them. */
+		const joinedWith = (citing: NativeMemory[]) =>
+			said.filter(({ id }) =>
+				citing.some(({ source_memory_ids: ids }) => ids?.includes(id)),
+			);
+		const mentions = (words: string) =>
+			mentionsMemoryEntry(
+				[source.text, ...said.map(factWords)].join("\n"),
+				words,
+			);
+		for (const { card, since, saved } of changed)
+			if (
+				since.by.lineageId !== source.lineageId &&
+				saved.every((fact) => fact.saidAt < saidAt) &&
+				(joinedWith(
+					citingObservations(live, new Set(saved.map(({ id }) => id))),
+				).length ||
+					saved.some((fact) => mentions(factWords(fact))))
+			)
+				questions.push({
+					card,
+					saved,
+					since,
+					source,
+					saidAt,
+					newer: true,
+					facts: said,
+					message,
+				});
 		for (const card of standing) {
 			const own = new Set(card.own.map(({ id }) => id));
 			if (said.some(({ id }) => own.has(id))) continue;
 			const newer = saidAt > card.editedAt;
 			const citing = citingObservations(live, own);
-			const joined = said.filter(({ id }) =>
-				citing.some(({ source_memory_ids: ids }) => ids?.includes(id)),
-			);
+			const joined = joinedWith(citing);
 			const stoppedCiting =
 				!citing.length &&
 				published.some(
@@ -386,26 +434,21 @@ export function editQuestions(
 				);
 			if (
 				joined.length ||
-				(newer &&
-					!citing.length &&
-					(stoppedCiting ||
-						mentionsMemoryEntry(
-							[source.text, ...said.map(factWords)].join("\n"),
-							card.words,
-						)))
+				(newer && !citing.length && (stoppedCiting || mentions(card.words)))
 			)
 				questions.push({
 					card,
+					saved: card.own,
 					source,
 					saidAt,
 					newer,
 					facts: newer ? said : joined,
-					message: [...accepted.values()].filter(
-						(fact) => fact.source.lineageId === source.lineageId,
-					),
+					message,
 				});
 		}
 	}
+	// Of two values that arrive together, the later one counts.
+	questions.sort((a, b) => a.saidAt - b.saidAt);
 	return { questions, overruled };
 }
 
@@ -424,14 +467,20 @@ export interface EditVerdicts {
 }
 
 /** What a question asked, so publication can tell it is the same one. */
-export function editQuestionKey({ card, source, newer, facts }: EditQuestion) {
+export function editQuestionKey({
+	card,
+	saved,
+	source,
+	newer,
+	facts,
+}: EditQuestion) {
 	return memoryTextHash(
 		JSON.stringify([
 			card.action.id,
 			source.id,
 			newer,
 			facts.map(({ id, text }) => [id, text]).sort(),
-			card.own.map(({ id, text }) => [id, text]).sort(),
+			saved.map(({ id, text }) => [id, text]).sort(),
 		]),
 	);
 }

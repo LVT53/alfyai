@@ -317,3 +317,93 @@ describe("an Edit the judge has no reason to refuse", () => {
 		}
 	});
 });
+
+describe("a value a chat replaced in an Edit, and another chat after that", () => {
+	/** The boat is red in the Edit, then blue, then white: Hindsight has one entry about it. */
+	const twice = async (more: string) => {
+		const c = await steadyAccount(h);
+		await c.send("one", ["mug"]);
+		const [red, blue, white] = [1, 2, 3].map(() => c.claim("boat"));
+		expect(await edit(c, "mug", `${red.text}${more}`)).toMatchObject(applied);
+		await saysLater(c, blue, [red.value]);
+		const said = () => c.f.shown().flatMap(c.valuesIn);
+		return { c, red, blue, white, said };
+	};
+
+	it.each([
+		["all of it", ""],
+		["a part of it", "; Owns a drum"],
+	])(
+		"shows the last value only, when the first replaced %s",
+		async (_part, more) => {
+			const { c, red, blue, white, said } = await twice(more);
+			expect(said()).toContain(blue.value);
+			const chat = await saysLater(c, white, [red.value, blue.value]);
+			const { recallMemory } = await import("../memory-context/native");
+			const hold = async () => {
+				expect(said()).toContain(white.value);
+				expect(said()).not.toContain(red.value);
+				expect(said()).not.toContain(blue.value);
+				if (more) expect(said()).toContain("drum");
+				const recalled = await recallMemory(h.userId, {
+					conversationId: "garden-chat",
+					query: "What is my boat",
+					tokenBudget: 2000,
+				});
+				expect(
+					recalled
+						.flatMap(({ text }) => c.valuesIn(text))
+						.filter((value) => [red.value, blue.value].includes(value)),
+				).toEqual([]);
+			};
+			await hold();
+			await c.send("more", ["rug"]);
+			await hold();
+			// With that chat gone, what it had replaced is so again, but not the Edit's.
+			await c.f.forget(chat.source.id, () => {
+				const hindsight = c.f.hindsight;
+				hindsight.observations.push({
+					id: "boat-again",
+					text: blue.text,
+					facts: [...hindsight.facts]
+						.filter(([, { text }]) =>
+							[red.value, blue.value].some((value) => text.includes(value)),
+						)
+						.map(([id]) => id),
+				});
+			});
+			expect(said()).toContain(blue.value);
+			expect(said()).not.toContain(red.value);
+		},
+	);
+
+	it("stays on the page when Hindsight joins it with a later fact and leaves it out", async () => {
+		const { c, red, blue, said } = await twice("");
+		await saysLater(
+			c,
+			{ value: "rug", text: "Owns a rug" },
+			[red.value, blue.value],
+			"Owns a rug, goes sailing",
+		);
+		expect(said()).toContain(blue.value);
+		await c.send("more", ["bell"]);
+		expect(said()).toContain(blue.value);
+		expect(said()).not.toContain(red.value);
+	});
+
+	it("stays on the page when nobody can tell whether the later chat changed it", async () => {
+		const { c, red, blue, white, said } = await twice("");
+		const judge = c.f.model.getMockImplementation();
+		let asked = 0;
+		c.f.model.mockImplementation(async (prompt, payload) => {
+			if (!(payload as { saved_facts?: unknown }).saved_facts)
+				return judge?.(prompt, payload);
+			asked++;
+			return { replaced: [{ id: "1" }] };
+		});
+		await saysLater(c, white, [red.value, blue.value]);
+		expect(asked).toBe(1);
+		expect(said()).toEqual(expect.arrayContaining([blue.value, white.value]));
+		expect(said()).not.toContain(red.value);
+	});
+});

@@ -100,12 +100,14 @@ export interface EditedCard {
 }
 
 /** A fact of an Edit that is no longer so. */
-interface ReplacedFact {
+export interface ReplacedFact {
 	by: Replacement;
 	/** The accepted facts that still state it. */
 	factIds: string[];
 	/** The accepted facts of the newer chat that state the new value. */
 	newerIds: string[];
+	/** The ids it has among the card's `facts`. */
+	recordedIds: string[];
 }
 
 /** A fact as an Edit recorded it. */
@@ -368,6 +370,7 @@ export function editedCards(
 				by: fact.replaced,
 				factIds: [...found.keys()],
 				newerIds: newerThan(fact.replaced),
+				recordedIds: found.size ? [...found.keys()] : [fact.id],
 			})),
 			ended: intent.ended?.by ?? null,
 			facts: [
