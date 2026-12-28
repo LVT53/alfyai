@@ -437,22 +437,37 @@ function endedActionIds(tx: Tx, actionIds: string[]) {
  * candidate. A Remove holds the bank only while its job may still run: once
  * it ended without applying, its exclusion stays (`excludedNativeEvidence`)
  * and the bank learns again.
+ *
+ * One that is ended another way (`action-way-out.ts`) holds it from its first
+ * DELETE until Hindsight is seen to hold nothing it deleted, whatever became of
+ * its job, and nobody after that. Getting there needs no publication, so none of
+ * several waits for another. A person who asks for a change meanwhile publishes
+ * nothing yet (`onlyAsks`): behind a Remove they may, as behind any that ended.
  */
 export function assertCurationPublication(
 	tx: Tx,
 	bankId: string,
 	epoch: number,
-	options: { checkedActionIds?: string[]; replaySourceIds?: string[] } = {},
+	options: {
+		checkedActionIds?: string[];
+		replaySourceIds?: string[];
+		onlyAsks?: boolean;
+	} = {},
 ) {
 	const replaySources = options.replaySourceIds ?? [];
 	const outstanding = tx
-		.select({ id: memoryActions.id, kind: memoryActions.kind })
+		.select({
+			id: memoryActions.id,
+			kind: memoryActions.kind,
+			deletes: sql<number>`json_type(${memoryActions.intentJson}, '$.wayOut') IS NOT NULL`,
+		})
 		.from(memoryActions)
 		.where(
 			and(
 				eq(memoryActions.bankId, bankId),
 				eq(memoryActions.epoch, epoch),
 				notInArray(memoryActions.id, options.checkedActionIds ?? []),
+				sql`json_extract(${memoryActions.intentJson}, '$.wayOut.cleared') IS NULL`,
 				or(
 					and(
 						eq(memoryActions.kind, "remove"),
@@ -482,9 +497,14 @@ export function assertCurationPublication(
 	if (!outstanding.length) return;
 	const ended = endedActionIds(
 		tx,
-		outstanding.filter(({ kind }) => kind === "remove").map(({ id }) => id),
+		outstanding
+			.filter(
+				({ kind, deletes }) =>
+					kind === "remove" && (options.onlyAsks || !deletes),
+			)
+			.map(({ id }) => id),
 	);
-	if (outstanding.some(({ id, kind }) => kind !== "remove" || !ended.has(id)))
+	if (outstanding.some(({ id }) => !ended.has(id)))
 		throw new NativeMemoryError("memory_curation_publication_held", true);
 }
 

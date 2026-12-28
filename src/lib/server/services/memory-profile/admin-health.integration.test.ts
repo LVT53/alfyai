@@ -639,7 +639,7 @@ const CASES: Case[] = [
 		{ state: "needs_look", reason: "deletion_failed", since: HOUR },
 	],
 	[
-		"a failed Remove, with Memory switched off since",
+		"a failed Remove, with Memory switched off since: it goes on by itself",
 		{
 			off: HOUR,
 			jobs: [
@@ -652,7 +652,7 @@ const CASES: Case[] = [
 				},
 			],
 		},
-		{ state: "needs_look", reason: "deletion_failed", since: 2 * HOUR },
+		{ state: "repairing", since: 2 * HOUR },
 	],
 	[
 		"an erased bank that could not be deleted",

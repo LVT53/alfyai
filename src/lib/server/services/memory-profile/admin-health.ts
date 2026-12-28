@@ -257,10 +257,10 @@ function readRepairs(tx: Tx, userId: string | null): RepairReading {
 		} catch {
 			continue;
 		}
-		const goesOn = new Set(outlook.goesOn);
+		const goesOn = new Set([...outlook.goesOn, ...reading.goesOn]);
 		reading.retry.push(...outlook.retry.map(({ jobId }) => jobId));
 		reading.repair.push(...outlook.repair.map(({ jobId }) => jobId));
-		reading.goesOn.push(...goesOn);
+		reading.goesOn.push(...outlook.goesOn);
 		if (outlook.hindsightSince !== null) away(person, outlook.hindsightSince);
 		for (const { why, jobId } of outlook.blockers) {
 			if (why === "bank_closed") reading.closed.add(person);
