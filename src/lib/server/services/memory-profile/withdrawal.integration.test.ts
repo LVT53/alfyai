@@ -327,3 +327,52 @@ describe("one earlier message deleted", () => {
 		await c.ended(["lamp"]);
 	});
 });
+
+describe("a deletion the release before left unfinished", () => {
+	/** That release's last check: the whole result, refused with these codes. */
+	async function refusing(code: string, retryable: boolean) {
+		const runner = await import("./curation-runner");
+		const { NativeMemoryError } = await import("./contracts");
+		return vi
+			.spyOn(runner, "checkDeletedSourceRepair")
+			.mockImplementation(() => {
+				throw new NativeMemoryError(code, retryable);
+			});
+	}
+	it.each([
+		["memory_dependency_check_rejected", true],
+		["memory_candidate_unaccepted", false],
+	] as const)("failed with %s: goes on by itself", async (code, retry) => {
+		const c = await chats(2);
+		const old = await refusing(code, retry);
+		await deleteMessage("first-0");
+		await deleteMessage("first-1");
+		await c.f.drain();
+		expect(old).toHaveBeenCalled();
+		expect(c.jobs()).toEqual([0, 1].map(() => `source_cleanup failed ${code}`));
+		expect(page(c)).toEqual([]);
+		old.mockRestore();
+		await c.wait();
+		expect(page(c)).toEqual(KEPT.slice(0, 2).sort());
+		expect(c.jobs()).toEqual([]);
+		expect(inHindsight(c)).toEqual(
+			expect.not.arrayContaining([...GONE, ...TAKEN]),
+		);
+	});
+
+	it("queued for its next try, with what it learned again already there", async () => {
+		const c = await chats(2);
+		const old = await refusing("memory_dependency_check_rejected", true);
+		await deleteMessage("first-0");
+		await deleteMessage("first-1");
+		const { memoryDeliveryJob } = await import("./delivery-job");
+		await h.engine.drain(memoryDeliveryJob);
+		expect(deletions(c).map(({ status }) => status)).toContain("queued");
+		expect(inHindsight(c)).toContain(KEPT[0]);
+		old.mockRestore();
+		await c.f.drain();
+		await c.wait();
+		expect(page(c)).toEqual(KEPT.slice(0, 2).sort());
+		expect(c.jobs()).toEqual([]);
+	});
+});
