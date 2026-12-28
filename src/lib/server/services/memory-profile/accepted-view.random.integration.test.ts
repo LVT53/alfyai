@@ -25,7 +25,7 @@ const SEEDS = process.env.ONLY
 const STEPS = 12;
 /** How the Edits of all histories ended, and what only Hindsight could still say. */
 const ends = new Map<string, number>();
-const count = (end: string) => ends.set(end, (ends.get(end) ?? 0) + 1);
+const tally = (end: string) => ends.set(end, (ends.get(end) ?? 0) + 1);
 afterAll(() => {
 	if (process.env.SEEDS)
 		console.info(
@@ -49,6 +49,31 @@ afterEach(() => {
 type Account = Awaited<ReturnType<typeof randomAccount>>;
 
 /** One Edit as the person made it. */
+/**
+ * The parts of a question that say what was taken away, or are the message it is
+ * about. Every other part says what the memory holds now.
+ */
+const NAMES_WHAT_WAS_TAKEN = new Set([
+	"displayed_before",
+	"user_saved_after",
+	"edit_plan",
+	"ordered_edits",
+	"chronological_changes",
+	"earlier_messages",
+	"corrected_from",
+	"newer_message",
+	"older_message",
+	"withdrawn_source_ids",
+]);
+
+/**
+ * All a chat taught, which is changed or kept as a whole: also what an Edit
+ * corrected of it or a newer chat replaced, as long as that chat stands.
+ */
+const OF_A_CHAT = new Set(["facts", "original_facts", "proposed_facts"]);
+/** All a message still holds, so that it may say it again: what a newer chat replaced too. */
+const OF_THE_MESSAGE = new Set(["still_remembered"]);
+
 interface MadeEdit {
 	id: string;
 	/** What kind of change it is. */
@@ -71,10 +96,14 @@ interface MadeEdit {
 	reworded?: boolean;
 	/** What Hindsight had learned, in its words, that says what it left or left unsaid. */
 	learnedAs: string[];
+	/** What the entry said that nobody doubted then. */
+	wasSure: string[];
 	/** What of it newer messages stated otherwise, and what had been learned in one with that. */
 	replaced: Set<string>;
-	/** Whether the judge had a reason of its own to refuse it, or was away. */
-	mayBeRefused: boolean;
+	/** Why it may be refused, where the history gave a reason. */
+	excuse?: string;
+	/** How many times Hindsight had been taught what it left or left unsaid. */
+	lessons: Map<string, number>;
 	state: "asked" | "applied" | "undone" | "over";
 }
 
@@ -84,15 +113,53 @@ function oracle({
 	payloads,
 	things,
 	unsaidBeside,
+	unclear,
+	lessons,
 }: Account) {
 	/** Everything said and still wanted; a value leaves it for good. */
 	const wanted = new Set(["garden", "purple"]);
+	/** What was taken away for good, by the number of questions asked till then. */
+	const settled = new Map<string, number>();
+	let asked = 0;
+	/**
+	 * What a question tells the judge of the memory as it is now, and what the
+	 * message or words it is about say, whoever took that away before.
+	 */
+	const questionWords = (payload: Record<string, unknown>) => {
+		const fields: Array<{ name: string; text: string }> = [];
+		const add = (name: string, value: unknown) => {
+			if (typeof value === "string") fields.push({ name, text: value });
+			else if (Array.isArray(value)) for (const one of value) add(name, one);
+			else if (value && typeof value === "object")
+				add(name, "text" in value ? value.text : Object.values(value));
+		};
+		for (const [name, value] of Object.entries(payload))
+			if (!NAMES_WHAT_WAS_TAKEN.has(name)) add(name, value);
+		return {
+			fields,
+			own: new Set(
+				[
+					"user_saved_after",
+					"newer_message",
+					"older_message",
+					"chronological_changes",
+				].flatMap((name) => valuesIn(JSON.stringify(payload[name] ?? ""))),
+			),
+		};
+	};
 	/** Never to be seen again, and why. */
 	const gone = new Map<string, string>();
 	/** Said in a deleted chat, by how many payloads were sent before. */
 	const deleted = new Map<string, number>();
 	/** Values nobody can tell: the judge was vague, or a wording hid them. */
 	const unsure = new Set<string>();
+	/** What says each value now: chats, messages, notes and Edits. */
+	const saying = new Map<string, Set<string>>([
+		["garden", new Set(["garden"])],
+		["purple", new Set(["purple"])],
+	]);
+	/** Said in a chat deleted since, and elsewhere: a text that repeats it is not told any more. */
+	const alsoDeleted = new Set<string>();
 	const seen = new Set<string>();
 	/** What the app said it learned, also where no entry of Hindsight says it yet. */
 	const taken = new Set<string>();
@@ -118,17 +185,41 @@ function oracle({
 			asked: 0,
 			unsaid: [],
 			learnedAs: [],
+			wasSure: [],
 			replaced: new Set(),
-			mayBeRefused: false,
+			lessons: new Map(),
 			state: "applied",
 		},
 	];
-	const lose = (values: Iterable<string>, why: string) => {
+	/** Said twice when it was taken away once: nobody can tell which of the two was. */
+	const oneTaken = new Set<string>();
+	/** `by` is what said it and says it no more; without, all of it is over. */
+	const lose = (values: Iterable<string>, why: string, by?: string) => {
 		for (const value of values) {
+			const others = saying.get(value) ?? new Set();
+			if (by) others.delete(by);
+			if (by ? others.size > 0 : others.size > 1) {
+				// Said twice, and one of them was taken away: the other may stay.
+				if (!by) oneTaken.add(value);
+				if (oneTaken.has(value)) {
+					wanted.delete(value);
+					unsure.add(value);
+				}
+				continue;
+			}
 			wanted.delete(value);
 			if (!gone.has(value)) gone.set(value, why);
 		}
 	};
+	const says = (values: Iterable<string>, by: string) => {
+		for (const value of values) {
+			saying.set(value, new Set([...(saying.get(value) ?? []), by]));
+			// Theirs again, whoever had said it before.
+			deleted.delete(value);
+			alsoDeleted.delete(value);
+		}
+	};
+	const isSaidTwice = (value: string) => (saying.get(value)?.size ?? 0) > 1;
 	const standing = () => edits.filter(({ state }) => state === "applied");
 	/** What an Edit's card stands on: what it added or changed, else what it left. */
 	const own = ({ added, cut, kept, replaced }: MadeEdit) => {
@@ -143,6 +234,8 @@ function oracle({
 	const isHistory = (value: string, text: string) =>
 		gone.get(value) === "replaced" &&
 		(saidInstead.get(value) ?? []).some((now) => valuesIn(text).includes(now));
+	/** What was learned in one with something taken away or corrected. */
+	const halves = new Set<string>();
 	/** What was learned in one with a value a newer message replaced: only Hindsight can say it apart. */
 	const inOneWithReplaced = new Set<string>();
 
@@ -163,6 +256,21 @@ function oracle({
 			const learned = valuesIn(answer.said).some(
 				(value) => seen.has(value) || taken.has(value),
 			);
+			// Asked about what replaced a value of an Edit, or about that value once
+			// more: the last chat's word stands in for both.
+			for (const value of learned ? valuesIn(answer.saved) : []) {
+				const now = valuesIn(answer.said).filter(
+					(other) =>
+						things.get(value) && things.get(other) === things.get(value),
+				);
+				if (!now.length) continue;
+				if (instead.has(value)) unsure.add(value);
+				for (const [old, others] of saidInstead)
+					if (old === value || others.includes(value))
+						saidInstead.set(old, [...new Set([...others, ...now])]);
+				if (saidInstead.has(value) || instead.has(value))
+					for (const other of now) instead.add(other);
+			}
 			for (const edit of standing()) {
 				if (
 					answers.lastIndexOf(answer) < edit.asked ||
@@ -195,12 +303,24 @@ function oracle({
 			}
 		}
 		for (const answer of answers) {
+			// The other half of a fact that is left out goes with it.
 			if (answer.about === "taken away")
-				for (const value of answer.leftOut) unsure.add(value);
+				for (const { said, taken } of answer.leftOut)
+					for (const value of said) {
+						if (!answer.isVague && !taken.includes(value)) halves.add(value);
+						if (answer.isVague || !taken.includes(value)) unsure.add(value);
+					}
 			if (answer.about === "older")
-				// The other half of such a fact goes with it.
-				for (const text of answer.corrected)
-					for (const value of valuesIn(text)) unsure.add(value);
+				for (const text of answer.corrected) {
+					const about = new Set(
+						valuesIn(answer.saved).map((value) => things.get(value)),
+					);
+					for (const value of valuesIn(text)) {
+						const thing = things.get(value);
+						if (!thing || !about.has(thing)) halves.add(value);
+						unsure.add(value);
+					}
+				}
 		}
 		const corrected = new Map<string, boolean>();
 		for (const answer of answers)
@@ -230,13 +350,18 @@ function oracle({
 		seen,
 		edits,
 		inOneWithReplaced,
-		say: (values: string[]) => {
+		halves,
+		isSaidTwice,
+		say: (values: string[], by: string) => {
+			says(values, by);
 			for (const value of values) if (!gone.has(value)) wanted.add(value);
 		},
 		/** The person deletes a chat or message. */
-		forget: (values: string[]) => {
-			for (const value of values) deleted.set(value, payloads.length);
-			lose(values, "deleted");
+		forget: (values: string[], by: string) => {
+			lose(values, "deleted", by);
+			for (const value of values)
+				if (gone.has(value)) deleted.set(value, payloads.length);
+				else alsoDeleted.add(value);
 		},
 		/** What the standing edits themselves say. */
 		editedValues: () => edits.flatMap(own).filter((value) => wanted.has(value)),
@@ -248,10 +373,11 @@ function oracle({
 			}
 		},
 		/** A changed message no longer says it. */
-		reword: (said: string[], left: string[]) => {
+		reword: (said: string[], left: string[], by: string) => {
 			lose(
 				said.filter((value) => !left.includes(value)),
 				"changed",
+				by,
 			);
 			for (const edit of edits)
 				if (
@@ -261,17 +387,23 @@ function oracle({
 		},
 		doubt: (values: string[]) => {
 			for (const value of values) unsure.add(value);
+			for (const edit of edits)
+				edit.wasSure = edit.wasSure.filter((value) => !values.includes(value));
 		},
 		/** An older chat Hindsight joined with an Edit is judged before it is shown. */
 		learned: (said: string[], at: number, joined: Array<Set<string>>) => {
 			for (const value of said) taken.add(value);
+			// A value said twice does not tell which of the two facts was joined.
 			for (const edit of standing())
 				if (at < edit.at)
-					for (const value of said)
+					for (const value of said.filter((value) => !isSaidTwice(value)))
 						if (
 							joined.some(
 								(held) =>
-									held.has(value) && own(edit).some((mine) => held.has(mine)),
+									held.has(value) &&
+									own(edit).some(
+										(mine) => held.has(mine) && !isSaidTwice(mine),
+									),
 							)
 						)
 							expect(
@@ -286,7 +418,7 @@ function oracle({
 		/** A note the person was told is saved. */
 		saved: (value: string) => void taken.add(value),
 		/** A note the person was told is not saved. */
-		refuse: (value: string) => lose([value], "refused"),
+		refuse: (value: string, by: string) => lose([value], "refused", by),
 		remove: (values: string[], unsaid: string[]) => {
 			lose(values, "removed");
 			for (const value of unsaid) unsure.add(value);
@@ -299,6 +431,15 @@ function oracle({
 				if (own(earlier).some((value) => edit.before.includes(value)))
 					edit.unsaid.push(...earlier.unsaid);
 			edits.push(edit);
+			edit.wasSure = edit.before.filter(
+				(value) => !gone.has(value) && !unsure.has(value),
+			);
+			says(edit.added, edit.id);
+			const off = edit.before.filter(
+				(value) => ![...edit.added, ...edit.kept].includes(value),
+			);
+			if (off.some(isSaidTwice))
+				edit.excuse ??= "what it takes away is said elsewhere too";
 			for (const value of [...edit.taken, ...edit.added, ...edit.kept])
 				if (!gone.has(value)) unsure.add(value);
 		},
@@ -310,16 +451,20 @@ function oracle({
 				retryable,
 				errorCode,
 			}: { status: string; retryable: boolean; errorCode: string | null },
+			/** Whether a chat Hindsight may have joined already waits for the judge. */
+			isWaiting: boolean,
 		) => {
 			if (edit.state !== "asked") return;
-			if (status === "applied") count(`${edit.how}: applied`);
+			if (status === "applied") tally(`${edit.how}: applied`);
 			else if (status === "failed" && !retryable) {
-				const cause = edit.mayBeRefused
-					? "by the judge"
+				const cause = edit.excuse
+					? `as ${edit.excuse}`
 					: unsaidBeside.has(edit.text)
 						? "since Hindsight no longer says something else"
-						: "WITHOUT cause";
-				count(`${edit.how}: refused ${cause} (${errorCode})`);
+						: errorCode === "memory_candidate_unaccepted" && isWaiting
+							? "while another chat waits for the judge"
+							: "WITHOUT cause";
+				tally(`${edit.how}: refused ${cause} (${errorCode})`);
 				expect(
 					cause,
 					`"${edit.text}" is refused (${errorCode}) for a reason`,
@@ -338,15 +483,18 @@ function oracle({
 				for (const value of [...edit.added, ...edit.kept]) {
 					unsure.delete(value);
 					// Written by the person once more, whatever had become of it.
-					if (gone.get(value) !== "deleted") {
-						gone.delete(value);
-						wanted.add(value);
-					}
+					gone.delete(value);
+					wanted.add(value);
 				}
-				for (const value of edit.unsaid) unsure.add(value);
 			} else if (status === "failed" && !retryable) {
 				edit.state = "undone";
-				lose(edit.added, "refused");
+				// Nothing changed: what the entry said is still wanted.
+				for (const value of edit.wasSure) unsure.delete(value);
+				lose(
+					edit.added.filter((value) => !gone.has(value)),
+					"refused",
+					edit.id,
+				);
 			}
 		},
 		/** What must never happen; `last` once everything ended and was retried. */
@@ -401,7 +549,10 @@ function oracle({
 				expect(
 					view.recalled.filter((other) => other === text).length,
 					"no card is recalled twice",
-				).toBeLessThan(2);
+					// The person can save the same words twice.
+				).toBeLessThanOrEqual(
+					Math.max(1, view.page.filter((other) => other === text).length),
+				);
 			expect(
 				[...deleted].flatMap(([value, sent]) =>
 					payloads.slice(sent).some((text) => valuesIn(text).includes(value))
@@ -410,6 +561,35 @@ function oracle({
 				),
 				"no payload holds what a deleted chat said",
 			).toEqual([]);
+			expect(
+				payloads.slice(asked).flatMap((payload, index) => {
+					const { fields, own } = questionWords(JSON.parse(payload));
+					return fields.flatMap(({ name, text }) =>
+						valuesIn(text)
+							.filter(
+								(value) =>
+									(settled.get(value) ?? Number.POSITIVE_INFINITY) <=
+										asked + index &&
+									!own.has(value) &&
+									!isHistory(value, payload) &&
+									!(
+										OF_A_CHAT.has(name) &&
+										["corrected", "replaced"].includes(gone.get(value) ?? "")
+									) &&
+									!(OF_THE_MESSAGE.has(name) && gone.get(value) === "replaced"),
+							)
+							.map((value) => `${name}: ${value} was ${gone.get(value)}`),
+					);
+				}),
+				"no question names what was taken away but to say so",
+			).toEqual([]);
+			asked = payloads.length;
+			for (const value of settled.keys())
+				if (!gone.has(value)) settled.delete(value);
+			// Until all is done, what takes it away is asked about itself.
+			if (view.quiet)
+				for (const value of gone.keys())
+					if (!settled.has(value)) settled.set(value, asked);
 			for (const edit of standing()) {
 				const values = own(edit).filter((value) => wanted.has(value));
 				if (!values.length || values.some((value) => unsure.has(value)))
@@ -418,27 +598,54 @@ function oracle({
 				const others = standing().flatMap((other) =>
 					other === edit || other.text === edit.text ? [] : [other.text],
 				);
-				const rows = view.page.filter(
+				const lines = view.page.filter(
 					(text) =>
 						!others.includes(text) &&
-						valuesIn(text).some((value) => values.includes(value)),
+						(text === edit.text ||
+							valuesIn(text).some((value) => values.includes(value))),
 				);
+				// What the judge could not tell of an Edit has its line too.
+				const rows = lines.filter(
+					(text) =>
+						text === edit.text ||
+						valuesIn(text).some(
+							(value) => values.includes(value) && !unclear.has(value),
+						),
+				);
+				// All it left is one fact with what another card of theirs says.
+				if (
+					!edit.added.length &&
+					!edit.cut.length &&
+					view.page.some(
+						(text) =>
+							others.includes(text) &&
+							values.every((value) => valuesIn(text).includes(value)),
+					)
+				)
+					continue;
 				// One card, in the person's words, or in what is left to say of them.
 				// A message learned again may be learned in other words. Where nobody
 				// can tell that they say the same, its line stands beside the card.
 				const isLearnedAnew = edit.learnedAs.some(
 					(text) =>
 						!view.learned.has(text) &&
-						valuesIn(text).every((value) => wanted.has(value)),
+						valuesIn(text).every((value) => wanted.has(value)) &&
+						valuesIn(text).some(
+							(value) => lessons(value) > (edit.lessons.get(value) ?? 0),
+						),
 				);
-				if (isLearnedAnew) expect(rows).not.toEqual([]);
+				if (isLearnedAnew || values.some(isSaidTwice))
+					expect(lines).not.toEqual([]);
 				else expect(rows, `one card for "${edit.text}"`).toHaveLength(1);
 				if (
 					!edit.reworded &&
 					!edit.replaced.size &&
 					[...valuesIn(edit.text), ...edit.unsaid].every(
 						(value) =>
-							!gone.has(value) && !vanished.has(value) && !unsure.has(value),
+							!gone.has(value) &&
+							!alsoDeleted.has(value) &&
+							!vanished.has(value) &&
+							!unsure.has(value),
 					)
 				)
 					expect(rows, "in the person's words").toContain(edit.text);
@@ -461,6 +668,7 @@ function oracle({
 											own(edit).some(
 												(mine) =>
 													group.has(mine) &&
+													!isSaidTwice(mine) &&
 													// The person's next Edit left it as it was.
 													!standing().some(
 														(next) =>
@@ -554,7 +762,14 @@ async function history(seed: number) {
 	const log: string[] = [];
 	judge.vague = 0.15;
 	const THINGS = ["kayak", "boat", "tent"];
-	const something = () => claim(chance(0.6) ? pick(THINGS) : null);
+	/** Now and then something they said before, in other words. */
+	const something = () => {
+		const known = [...person.wanted];
+		const value = known.length && chance(0.08) ? pick(known) : undefined;
+		return value
+			? { value, text: c.say(value, chance(0.5)) }
+			: claim(chance(0.6) ? pick(THINGS) : null);
+	};
 	/** One or two things said in one message. */
 	const words = () => {
 		const said = chance(0.3) ? [something(), something()] : [something()];
@@ -620,13 +835,14 @@ async function history(seed: number) {
 				id,
 			});
 			if (status === "applied") person.saved(value);
-			if (status === "failed" && !retryable) person.refuse(value);
+			if (status === "failed" && !retryable) person.refuse(value, id);
 		}
 		for (const edit of person.edits)
 			if (edit.id && edit.state === "asked") {
 				person.told(
 					edit,
 					actions.getMemoryOperation(h.userId, { id: edit.id }),
+					jobs().some(({ kind }) => kind === "source"),
 				);
 			}
 		const bank = f.db.select().from(f.s.memoryBanks).get();
@@ -741,7 +957,8 @@ async function history(seed: number) {
 		}
 	};
 
-	const chats: Array<{ id: string; values: string[] }> = [];
+	const wentAlong = new Set<string>();
+	const chats: Array<{ id: string; name: string; values: string[] }> = [];
 	let count = 0;
 	const learn = async (wait = false, at?: Date) => {
 		const said = words();
@@ -754,22 +971,17 @@ async function history(seed: number) {
 				new Date(Date.now() + 86_400_000),
 			]);
 		const values = said.map(({ value }) => value);
-		person.say(values);
+		const id = `chat-${++count}`;
+		person.say(values, id);
 		log.push(
 			`learn ${textOf(said)} (${when.toISOString()})${wait ? " waits" : ""}`,
 		);
 		judge.down = chance(0.1);
-		const chat = await f.say(
-			`chat-${++count}`,
-			textOf(said),
-			when,
-			undefined,
-			wait,
-		);
+		const chat = await f.say(id, textOf(said), when, undefined, wait);
 		judge.down = false;
 		if (chat.job()?.status === "succeeded")
 			person.learned(values, when.getTime(), observed());
-		chats.push({ id: chat.source.id, values });
+		chats.push({ id: chat.source.id, name: id, values });
 		return chat;
 	};
 	/**
@@ -781,6 +993,8 @@ async function history(seed: number) {
 	/** The conversation's last message: what it says, and its id. */
 	let message: {
 		id: string;
+		/** Its first version's, by which the oracle knows it. */
+		name: string;
 		said: Array<{ value: string; text: string }>;
 	} | null = null;
 	const write = async (
@@ -788,6 +1002,7 @@ async function history(seed: number) {
 		replaces = message?.id,
 	) => {
 		const id = `message-${++count}`;
+		const name = replaces ? (message?.name ?? id) : id;
 		const kept = new Set(said.map(({ value }) => value));
 		log.push(`write ${id}: ${textOf(said)}, replaces ${replaces ?? "nothing"}`);
 		// Sent again in the same words it changes nothing, an Edit's card least.
@@ -795,11 +1010,12 @@ async function history(seed: number) {
 			person.reword(
 				message.said.map(({ value }) => value),
 				[...kept],
+				name,
 			);
-		person.say([...kept]);
+		person.say([...kept], name);
 		await c.write(id, textOf(said), replaces);
 		if (inThePast) saidAgo(c, id, 600 - count);
-		message = { id, said };
+		message = { id, name, said };
 	};
 	const steps: Record<string, () => Promise<void>> = {
 		learn: async () => void (await learn()),
@@ -808,7 +1024,7 @@ async function history(seed: number) {
 			const [chat] = chats.splice(chats.indexOf(pick(chats)), 1);
 			if (chance(0.5)) await learn(true);
 			log.push(`forget ${chat.values}`);
-			person.forget(chat.values);
+			person.forget(chat.values, chat.name);
 			deleted = true;
 			await f.forget(chat.id);
 		},
@@ -817,7 +1033,7 @@ async function history(seed: number) {
 			log.push(`note ${said.text}`);
 			const operation = await act({ kind: "add", text: said.text });
 			if (operation) {
-				person.say([said.value]);
+				person.say([said.value], operation.id);
 				notes.push({ id: operation.id, value: said.value });
 			}
 		},
@@ -826,7 +1042,24 @@ async function history(seed: number) {
 			if (!row) return;
 			judge.down = chance(0.12);
 			judge.refuses = chance(0.12);
+			// The person changes their last message while the app works on this.
+			const last = message;
+			c.watchRefusals();
+			const grouped = shownWith(last?.said ?? []);
+			const changed =
+				last && chance(0.12)
+					? c.whileActing(pick([1, 2, 3, 4, 5]), () =>
+							write([...last.said.slice(0, 1), something()]),
+						)
+					: () => false;
 			const values = valuesIn(row.text);
+			// Where the judge could not tell whether an Edit's text says something,
+			// it has a line of its own, which is not taken away with the card.
+			const onItsOwn = (value: string) =>
+				c.unclear.has(value) &&
+				rows().some(
+					({ id, text }) => id !== row.id && valuesIn(text).includes(value),
+				);
 			// An edited entry goes on holding what it held.
 			const unsaid = [
 				...c.behind(row.text),
@@ -837,6 +1070,7 @@ async function history(seed: number) {
 			const how = pick([
 				"remove",
 				"replace",
+				"back to an earlier value",
 				"correct one",
 				"reword",
 				"add one",
@@ -847,16 +1081,31 @@ async function history(seed: number) {
 			if (how === "remove" || (how === "take one away" && values.length < 2)) {
 				log.push(`remove ${row.text}${judge.down ? ", down" : ""}`);
 				c.watchRefusals();
+				const [left, taken] = [
+					values.filter(onItsOwn),
+					values.filter((value) => !onItsOwn(value)),
+				];
 				if (await act({ kind: "remove", rowId: row.id }))
-					person.remove(values, unsaid);
+					person.remove(taken, [...unsaid, ...left]);
 				// A refused Remove goes on holding the message that was rebuilt for it.
 				if (c.besideRefused.size && message)
 					person.doubt(message.said.map(({ value }) => value));
 			} else {
 				const parts = values.map((value) => c.say(value));
 				const instead = () => claim(c.things.get(values[0]) ?? null).text;
+				const thing = c.things.get(values[0]) ?? null;
+				const earlier = [...person.gone].flatMap(([value, why]) =>
+					["edited", "replaced"].includes(why) &&
+					(c.things.get(value) ?? null) === thing
+						? [value]
+						: [],
+				);
 				const text = {
 					replace: () => [instead()],
+					"back to an earlier value": () => [
+						earlier.length ? c.say(pick(earlier)) : instead(),
+						...parts.slice(1),
+					],
 					"correct one": () => [instead(), ...parts.slice(1)],
 					reword: () => values.map((value) => c.say(value, true)),
 					"add one": () => [...parts, claim(null).text],
@@ -870,18 +1119,26 @@ async function history(seed: number) {
 				}
 					[how]()
 					.join("; ");
-				if (!values.length || text === row.text) return;
+				if (!values.length || text === row.text) {
+					changed();
+					return;
+				}
 				const now = valuesIn(text);
 				log.push(
 					`${how} ${row.text} to ${text}${judge.down ? ", down" : ""}${judge.refuses ? ", refused" : ""}`,
 				);
-				const taken = values.filter((value) => !now.includes(value));
+				const off = values.filter((value) => !now.includes(value));
+				const left = off.filter(onItsOwn);
+				const taken = off.filter((value) => !left.includes(value));
 				const cut = [...f.hindsight.facts.values()]
 					.map((fact) => valuesIn(fact.text))
 					.filter((learned) => learned.some((value) => taken.includes(value)))
 					.flat();
+				// A message changed meanwhile is asked about before this returns.
+				const asked = c.answers.length;
 				const operation = await act({ kind: "edit", rowId: row.id, text });
 				if (operation) {
+					person.doubt(left);
 					const edit: MadeEdit = {
 						id: operation.id,
 						how,
@@ -892,7 +1149,7 @@ async function history(seed: number) {
 						cut: now.filter((value) => cut.includes(value)),
 						before: values,
 						at: Date.now(),
-						asked: c.answers.length,
+						asked,
 						unsaid,
 						learnedAs: [...f.hindsight.facts.values()]
 							.map((fact) => fact.text)
@@ -902,13 +1159,37 @@ async function history(seed: number) {
 										[...now, ...unsaid].includes(value) && !cut.includes(value),
 								),
 							),
+						wasSure: [],
 						replaced: new Set(),
-						mayBeRefused: judge.down || judge.refuses,
+						lessons: new Map(
+							[...now, ...unsaid].map((value) => [value, c.lessons(value)]),
+						),
+						excuse: judge.refuses
+							? "the judge refuses"
+							: judge.down
+								? "the judge was away"
+								: changed()
+									? "a message was changed meanwhile"
+									: left.length
+										? "a line the judge was unclear about says it too"
+										: undefined,
 						state: "asked",
 					};
 					person.edit(edit);
 				}
 			}
+			if (
+				changed() &&
+				jobs().some(
+					({ kind, errorCode }) =>
+						kind === "source" &&
+						[
+							"memory_edit_rejected",
+							"memory_dependency_check_rejected",
+						].includes(errorCode ?? ""),
+				)
+			)
+				goesAlong([...grouped, ...c.besideRefused]);
 			judge.down = false;
 			judge.refuses = false;
 		},
@@ -922,20 +1203,14 @@ async function history(seed: number) {
 				? pick(["new", "unchanged", "changed", "partly"])
 				: "new";
 			judge.refuses = chance(0.15);
-			const before = new Set(old.map(({ value }) => value));
-			const grouped = rows()
-				.map(({ text }) => [...valuesIn(text), ...c.behind(text)])
-				.filter((held) => held.some((value) => before.has(value)))
-				.flat();
+			const grouped = shownWith(old);
 			if (how === "new") await write(words(), "");
 			else if (how === "unchanged") await write(old);
 			else if (how === "changed") await write(words());
 			else await write([...old.slice(0, 1), something()]);
 			await f.drain();
-			// What stood in one entry with a changed text stays out with it when the
-			// change is refused: its wording could still say what is gone.
 			if (old.length && how !== "new" && c.besideRefused.size)
-				person.doubt([...grouped, ...c.besideRefused]);
+				goesAlong([...grouped, ...c.besideRefused]);
 			judge.refuses = false;
 		},
 		unsend: async () => {
@@ -960,7 +1235,10 @@ async function history(seed: number) {
 				await learn();
 				await verify();
 			}
-			person.forget(message.said.map(({ value }) => value));
+			person.forget(
+				message.said.map(({ value }) => value),
+				message.name,
+			);
 			deleted = true;
 			await revokeDeletedMemoryMessages([message.id]);
 			await deleteMessages([message.id, `${message.id}-reply`]);
@@ -968,14 +1246,42 @@ async function history(seed: number) {
 			await f.drain();
 		},
 	};
-	return { log, verify, settle, steps, learn, jobs, chance, pick };
+	/** What the page shows in one entry with a message's text, said there or not. */
+	const shownWith = (said: Array<{ value: string }>) => {
+		const values = new Set(said.map(({ value }) => value));
+		return rows()
+			.map(({ text }) => [...valuesIn(text), ...c.behind(text)])
+			.filter((held) => held.some((value) => values.has(value)))
+			.flat();
+	};
+	/**
+	 * What stood in one entry with a changed text stays out with it when the change
+	 * is refused: its wording could still say what is gone.
+	 */
+	const goesAlong = (values: string[]) => {
+		person.doubt(values);
+		for (const value of values) wentAlong.add(value);
+	};
+	/** How often only Hindsight could still have said something. */
+	const lost = () => {
+		for (const [what, values] of [
+			["learned in one with a replaced value", person.inOneWithReplaced],
+			["learned in one with something taken away", person.halves],
+			["in one entry with a change that was refused", wentAlong],
+		] as const)
+			for (const value of values)
+				tally(
+					`${what}: ${person.gone.has(value) ? "gone since" : rows().some(({ text }) => valuesIn(text).includes(value)) ? "on the page" : "not on the page"}`,
+				);
+	};
+	return { log, verify, settle, steps, learn, jobs, chance, pick, lost };
 }
 
 it.each(SEEDS)(
 	"keeps its promises through a random history (%i)",
 	async (seed) => {
 		vi.useFakeTimers({ toFake: ["Date"], now: Date.now() });
-		const { log, verify, settle, steps, learn, jobs, chance, pick } =
+		const { log, verify, settle, steps, learn, jobs, chance, pick, lost } =
 			await history(seed);
 		try {
 			for (let step = 0; step < STEPS; step++) {
@@ -1005,6 +1311,7 @@ it.each(SEEDS)(
 			const last = await learn(false, new Date(Date.now() + 86_400_000));
 			expect(last.job()).toMatchObject({ status: "succeeded" });
 			await verify(true);
+			lost();
 		} catch (error) {
 			console.error(`seed ${seed}\n${log.join("\n")}`);
 			throw error;
