@@ -36,6 +36,7 @@ import {
 	unsaidFacts,
 } from "./edited-cards";
 import {
+	type ExcludedEvidence,
 	excludedNativeEvidence,
 	withoutExcludedEvidence,
 } from "./excluded-evidence";
@@ -104,7 +105,7 @@ export function publishedEntries(tx: Tx, bank: Bank) {
 
 export interface AcceptedViewOptions {
 	prepared?: ReadonlyMap<string, string>;
-	excluded?: ReturnType<typeof excludedNativeEvidence>;
+	excluded?: ExcludedEvidence;
 	/** Sources this publication accepts, or a check reads as if it did. */
 	stagedSourceIds?: ReadonlySet<string>;
 	/** The Edit being judged or published, not recorded as accepted yet. */
@@ -143,7 +144,7 @@ function groundOf(
 		pending: options.pending,
 		staged,
 	});
-	return { included, raw, accepted, published, cards };
+	return { included, raw, accepted, published, cards, excluded };
 }
 
 function citingObservations(live: NativeMemory[], own: ReadonlySet<string>) {
@@ -168,7 +169,7 @@ export function acceptedView(
 	live: NativeMemory[],
 	options: AcceptedViewOptions = {},
 ) {
-	const { included, raw, accepted, published, cards } = groundOf(
+	const { included, raw, accepted, published, cards, excluded } = groundOf(
 		tx,
 		bank,
 		live,
@@ -201,7 +202,9 @@ export function acceptedView(
 	const shown = new Set<string>();
 	const intact = (entry: AcceptedEntry) =>
 		entry.facts.length > 0 &&
-		entry.facts.every(({ id, text }) => stands(id, text)) &&
+		entry.facts.every(
+			({ id, text }) => stands(id, text) && !excluded.aloneIds.has(id),
+		) &&
 		!isOutdated(idsOf(entry), entry.text) &&
 		rule.of(idsOf(entry), entry.text) === "shown";
 
@@ -242,6 +245,7 @@ export function acceptedView(
 		const sole =
 			isPending &&
 			citing.length === 1 &&
+			included.includes(citing[0]) &&
 			citing[0].source_memory_ids?.length === facts.length &&
 			facts.every(({ id }) => citing[0].source_memory_ids?.includes(id))
 				? citing[0]
