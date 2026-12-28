@@ -25,6 +25,82 @@ let tempDir: string;
 let sqlite: Database.Database;
 let db: TestDb;
 
+async function readArchive() {
+	const result = await createAccountDataArchive("user-1", {
+		password: "correct-password",
+		db,
+		rootDir: tempDir,
+	});
+	if (result.status !== "ok") throw new Error(result.status);
+	return JSZip.loadAsync(await new Response(result.zipStream).arrayBuffer());
+}
+
+async function everyWordOf(zip: JSZip) {
+	const files = Object.values(zip.files).filter((file) => !file.dir);
+	const bodies = await Promise.all(files.map((file) => file.async("string")));
+	return files.map((file, index) => file.name + bodies[index]).join("\n");
+}
+
+async function memoryRecordsCounted(zip: JSZip) {
+	const entry = await zip
+		.file("Open AlfyAI Data Archive.html")
+		?.async("string");
+	return Number(entry?.match(/(\d+) remembered items/)?.[1]);
+}
+
+async function seedHindsightAccount(
+	banks: Array<
+		Partial<typeof schema.memoryBanks.$inferInsert> & { id: string }
+	>,
+	account: Partial<typeof schema.memoryAccounts.$inferInsert> = {},
+) {
+	await db.insert(schema.memoryAccounts).values({
+		userId: "user-1",
+		tenantId: "tenant",
+		authority: "hindsight",
+		...account,
+	});
+	for (const bank of banks)
+		await db.insert(schema.memoryBanks).values({
+			userId: "user-1",
+			scopeKey: "personal",
+			epoch: 0,
+			generation: "generation",
+			...bank,
+		});
+}
+
+/** One learned memory, published in the bank's current generation. */
+async function seedPublishedMemory(bankId: string, text: string, key = bankId) {
+	const fact = { id: `fact-${key}`, text };
+	await db.insert(schema.memorySourceRevisions).values({
+		id: `source-${key}`,
+		userId: "user-1",
+		bankId,
+		epoch: 0,
+		eventId: `event-${key}`,
+		lineageId: `source-${key}`,
+		text,
+		context: "",
+		textHash: `hash-${key}`,
+		assertedAt: new Date(),
+		state: "accepted",
+		acknowledgedFactsJson: JSON.stringify([fact]),
+	});
+	await db.insert(schema.memoryPublishedRows).values({
+		id: `row-${key}`,
+		bankId,
+		epoch: 0,
+		generation: "generation",
+		nativeId: `native-${key}`,
+		text,
+		nativeText: text,
+		sourceIdsJson: JSON.stringify([fact.id]),
+		sourceFingerprintsJson: JSON.stringify([fact]),
+		updatedAt: new Date(),
+	});
+}
+
 async function seedArchiveUser() {
 	const passwordHash = await bcrypt.hash("correct-password", 4);
 	await db.insert(schema.users).values({
@@ -582,6 +658,117 @@ describe("createAccountDataArchive", () => {
 			await revoked.file("Memory/Memory.html")?.async("string"),
 		).not.toContain("Purple kayak");
 	});
+	const LEFT_OUT = "Some of your memories are not in this archive";
+
+	it.each([
+		["a part of the Memory is closed", { status: "repair_blocked" }, {}],
+		["the account is held", {}, { lifecycleState: "rollback_blocked" }],
+	])(
+		"still builds the archive while %s, without a word of those memories, and says so in it",
+		async (_, bank, account) => {
+			await seedArchiveUser();
+			await seedHindsightAccount([{ id: "bank", ...bank }], account);
+			await seedPublishedMemory("bank", "Purple zanzibar kayak");
+			await db.insert(schema.memoryActions).values({
+				id: "edit",
+				userId: "user-1",
+				bankId: "bank",
+				epoch: 0,
+				requestId: "edit",
+				kind: "edit",
+				text: "The zanzibar kayak is purple",
+				previousText: "Green zanzibar kayak",
+				resultRowId: "native-bank",
+				intentJson: JSON.stringify({
+					outcome: "accepted",
+					resultGeneration: "generation",
+				}),
+			});
+
+			const zip = await readArchive();
+			expect(await everyWordOf(zip)).not.toContain("zanzibar");
+			const memory = await zip.file("Memory/Memory.html")?.async("string");
+			expect(memory).toContain(LEFT_OUT);
+			expect(memory).not.toContain("No memory records were found");
+			expect(
+				await zip.file("Open AlfyAI Data Archive.html")?.async("string"),
+			).toContain(LEFT_OUT);
+			expect(
+				Object.keys(zip.files).some((name) => name.startsWith("Chats/")),
+			).toBe(true);
+		},
+	);
+
+	it("exports and counts the other memories when one project's Memory is closed, and nothing that waits to be deleted", async () => {
+		await seedArchiveUser();
+		const recordsBefore = await memoryRecordsCounted(await readArchive());
+		await db.insert(schema.projects).values({
+			id: "closed-project",
+			userId: "user-1",
+			name: "Closed project",
+		});
+		await seedHindsightAccount([
+			{ id: "bank" },
+			{
+				id: "closed-bank",
+				scopeKey: "project:closed-project",
+				status: "repair_blocked",
+			},
+		]);
+		await seedPublishedMemory("bank", "Purple kayak", "kept");
+		await seedPublishedMemory("bank", "Red zanzibar canoe", "removed");
+		await db.insert(schema.memoryRevocations).values({
+			id: "revoked",
+			userId: "user-1",
+			bankId: "bank",
+			epoch: 0,
+			sourceId: "source-removed",
+		});
+		await seedPublishedMemory("closed-bank", "Blue zanzibar raft");
+
+		const zip = await readArchive();
+		expect(await everyWordOf(zip)).not.toContain("zanzibar");
+		const memory = await zip.file("Memory/Memory.html")?.async("string");
+		expect(memory).toContain("Purple kayak");
+		expect(memory).toContain(LEFT_OUT);
+		expect(await memoryRecordsCounted(zip)).toBe(recordsBefore + 1);
+	});
+
+	it("fails the whole archive when the memories cannot be read for any other reason", async () => {
+		await seedArchiveUser();
+		await seedHindsightAccount([{ id: "bank" }]);
+		await seedPublishedMemory("bank", "Purple kayak");
+		sqlite.pragma("foreign_keys = OFF");
+		sqlite.exec("DROP TABLE memory_published_rows");
+		await expect(readArchive()).rejects.toThrow(/memory_published_rows/);
+	});
+
+	it.each([
+		["has learned nothing yet", {}, {}],
+		[
+			"is having its Memory erased",
+			{ generation: "generation" },
+			{ epoch: 1, lifecycleState: "erasing" },
+		],
+		["was closed before it learned anything", { status: "repair_blocked" }, {}],
+	])(
+		"speaks of no missing memories for an account that %s",
+		async (_, bank, account) => {
+			await seedArchiveUser();
+			await seedHindsightAccount(
+				[{ id: "bank", generation: null, ...bank }],
+				account,
+			);
+			await seedPublishedMemory("bank", "Purple zanzibar kayak");
+			if (!("epoch" in account)) await db.delete(schema.memoryPublishedRows);
+
+			const words = await everyWordOf(await readArchive());
+			expect(words).not.toContain("not in this archive");
+			expect(words).not.toContain("Remembered information");
+			expect(words).not.toContain("zanzibar");
+		},
+	);
+
 	it("creates a human-readable archive for the signed-in user only", async () => {
 		await seedArchiveUser();
 
