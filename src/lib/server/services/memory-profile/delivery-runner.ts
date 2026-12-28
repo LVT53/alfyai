@@ -22,7 +22,10 @@ import {
 	type NativeMemory,
 	type NativeOperation,
 } from "./contracts";
-import { memoryResendTransitions } from "./curation-lineage";
+import {
+	memoryResendTransitions,
+	memorySourcePredecessors,
+} from "./curation-lineage";
 import { errorClass, memoryDeliveryFailure } from "./delivery-errors";
 import {
 	countedDeliveryAttempt,
@@ -377,6 +380,22 @@ function assertNoUnpublishedChatFacts(
 	).filter((writer) => writer.live || writer.kind === "chat");
 	if (blocking.length) throw unpublishedChatsError(blocking, "wait");
 }
+/**
+ * Whether Memory learned a version of this message already. The move's inventory
+ * says which earlier messages the move may take, and leaves out each one
+ * something was ever removed from or corrected in. Asked of one that is learned
+ * again, it took away all else that message says. Such a one goes by the rule
+ * for every earlier message, which `assertMemorySourceCurrent` has just applied.
+ */
+function learnedBefore(
+	tx: Tx,
+	source: typeof memorySourceRevisions.$inferSelect,
+) {
+	for (const previous of memorySourcePredecessors(tx, source))
+		if (previous.nativeAcknowledged && previous.acceptedGeneration) return true;
+	return false;
+}
+
 function assertDelivery(tx: Tx, row: typeof memoryDeliveryJobs.$inferSelect) {
 	const bank = assertMemoryBankFence(tx, row.userId, row.bankId, row.epoch);
 	const account = tx
@@ -400,7 +419,10 @@ function assertDelivery(tx: Tx, row: typeof memoryDeliveryJobs.$inferSelect) {
 		source.epoch !== row.epoch
 	)
 		throw new NativeMemoryError("memory_source_control_changed", false);
-	if (parseJsonRecord(source.context).migrationDefaultHistory === true) {
+	if (
+		parseJsonRecord(source.context).migrationDefaultHistory === true &&
+		!(account.authority === "hindsight" && learnedBefore(tx, source))
+	) {
 		const intended = inspectMemoryMigration(row.userId).sources.find(
 			({ id }) => id === source.messageId,
 		);

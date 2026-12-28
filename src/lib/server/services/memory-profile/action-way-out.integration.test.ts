@@ -1006,3 +1006,88 @@ it("does a standing Edit again when its message, learned again, is rebuilt", asy
 	expect(inHindsight(c)).not.toContain("lamp");
 	expect(new Set(c.page())).toEqual(new Set(["bell", "drum"]));
 });
+
+describe("messages Memory was moved over with", () => {
+	/** Without context a change has fewer calls to be stopped at. */
+	const EARLY = 8;
+	/** As the move recorded them: without context, from before Memory's switch. */
+	async function moved() {
+		const c = await history();
+		c.f.db
+			.update(c.f.s.memoryControlIntervals)
+			.set({ startedAt: new Date() })
+			.run();
+		for (const { id, context } of messageRows(c))
+			c.f.db
+				.update(c.f.s.memorySourceRevisions)
+				.set({
+					context: JSON.stringify({
+						...JSON.parse(context || "{}"),
+						messages: [],
+						migration: true,
+						migrationDefaultHistory: true,
+					}),
+				})
+				.where(eq(c.f.s.memorySourceRevisions.id, id))
+				.run();
+		return c;
+	}
+
+	it.each<Kind>(["remove", "edit"])(
+		"are learned again after a %s, which the move itself would leave out",
+		async (kind) => {
+			const c = await moved();
+			const began = await stopAtStep(c, kind, EARLY, OWN);
+			await c.change(kind, "mug");
+			await c.wait();
+			expect(began()).toBe(true);
+			// A refused Edit is listed as refused.
+			expect(c.jobs().filter((job) => !job.startsWith("action"))).toEqual([]);
+			expect([...new Set(c.page())]).toEqual(
+				kind === "remove"
+					? ["drum", "lamp", "vase"]
+					: ["drum", "lamp", "mug", "vase"],
+			);
+		},
+	);
+
+	it("without what the person had removed before the move", async () => {
+		const c = await moved();
+		expect((await c.change("remove", "vase")).status).toBe("applied");
+		// As the move wrote such a Remove down: no job, and never marked as done.
+		const { memoryActions } = c.f.s;
+		const removed = intentOf(c, "remove");
+		const { outcome: _, ...intent } = removed.intent;
+		c.f.db
+			.update(memoryActions)
+			.set({
+				kind: "migration_remove",
+				cleanupPending: true,
+				intentJson: JSON.stringify(intent),
+			})
+			.where(eq(memoryActions.id, removed.action?.id ?? ""))
+			.run();
+		const began = await stopAtStep(c, "remove", EARLY, OWN);
+		learnsOtherwise(c);
+		await c.change("remove", "mug");
+		await c.wait();
+		expect(began()).toBe(true);
+		expect(inHindsight(c)).not.toContain("vase");
+		expect(c.page()).not.toContain("vase");
+		expect(c.page()).toEqual(expect.arrayContaining(["drum", "lamp"]));
+	});
+
+	it("are not learned again once the person declined to have earlier chats learned", async () => {
+		const c = await moved();
+		const began = await stopAtStep(c, "remove", EARLY, OWN);
+		await c.change("remove", "mug");
+		c.f.db
+			.update(c.f.s.memoryAccounts)
+			.set({ historyChoice: "decline", historyCutoff: new Date() })
+			.run();
+		await c.wait();
+		expect(began()).toBe(true);
+		// What the others were learned with is the choice's own to take back.
+		expect(c.page()).toEqual(["drum", "lamp"]);
+	});
+});
