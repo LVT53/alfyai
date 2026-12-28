@@ -31,6 +31,7 @@ afterEach(() => {
 type Edited = Awaited<ReturnType<typeof editedMemory>>;
 const BEFORE = "Owns a green boat and a drum";
 const AFTER = "Owns a red boat and a drum";
+const BOAT = "Owns a boat";
 
 /** A model that lets a changed message take its earlier version's facts away. */
 const editsMessages = ({ f }: Awaited<ReturnType<typeof editedMemoryChat>>) =>
@@ -67,6 +68,73 @@ describe("a message sent again while other chats publish", () => {
 			expect(c.f.shown()).toContain(BEFORE);
 		},
 	);
+	it("keeps what it added once when Hindsight says nothing of it any more", async () => {
+		const c = await editedMemoryChat(h);
+		const { hindsight } = c.f;
+		// The changed message adds something and takes nothing away.
+		c.f.model.mockImplementation(async (_prompt, input) => {
+			const payload = input as Record<string, unknown>;
+			if (!("edit_plan" in payload))
+				return { forget: [], replace: ["maps"], preserve: ["boat"] };
+			if ("proposed_facts" in payload || "displayed_observations" in payload)
+				return valid;
+			return {
+				facts: (
+					(payload.facts ?? []) as Array<{ id: string; text: string }>
+				).map(({ id, text }) => ({ id, text })),
+			};
+		});
+		await c.write("first", BOAT);
+		await c.f.drain();
+		const both = `${BOAT}. Collects maps`;
+		const second = await c.write("second", both, "first");
+		hindsight.learns.set(second.source.id, () => {
+			hindsight.learns.delete(second.source.id);
+			hindsight.facts.set("second", {
+				text: "Collects maps",
+				document: second.source.id,
+				at: second.source.assertedAt.toISOString(),
+			});
+			hindsight.observations.push({
+				id: "o-second",
+				text: "Collects maps",
+				facts: ["second"],
+			});
+		});
+		await c.f.drain();
+		expect(c.f.shown()).toEqual(
+			expect.arrayContaining([BOAT, "Collects maps"]),
+		);
+		// Another chat publishes while the message is withdrawn, and Hindsight
+		// writes what is left of it anew.
+		await c.f.say(
+			"tea",
+			"Drinks green tea",
+			NEWER,
+			() => {
+				hindsight.observations = [
+					...hindsight.observations.filter(
+						({ facts }) =>
+							!facts.includes("first") && !facts.includes("second"),
+					),
+					{
+						id: "o-tea",
+						text: `${BOAT}; Drinks green tea`,
+						facts: ["first", "tea"],
+					},
+				];
+			},
+			true,
+		);
+		const third = await c.write("third", both, "second");
+		hindsight.learns.set(third.source.id, () => {
+			for (const row of hindsight.observations)
+				if (row.id === "o-tea") row.text = `Drinks green tea; ${BOAT}`;
+		});
+		await c.f.drain();
+		expect(c.jobOf(third.source.id)).toMatchObject({ status: "succeeded" });
+		expect(c.f.shown().join("; ")).toContain("Collects maps");
+	});
 	it.each([0, 1, 2])(
 		"is learned when an edited message changes once more (%s others)",
 		async (others) => {

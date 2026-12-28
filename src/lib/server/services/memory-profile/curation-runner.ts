@@ -2768,7 +2768,8 @@ export function prepareUnchangedSourceCuration(
 		if (!bank.generation) return true;
 		const { memories, facts } = shown(live, tx);
 		// Another publication while the resend waited showed nothing of the
-		// withdrawn message: keeping that generation would hide it.
+		// withdrawn message: keeping that generation would hide it, also what
+		// only a line of its own would say.
 		const listed = new Set(
 			publishedRowsForGeneration(
 				tx,
@@ -2779,8 +2780,13 @@ export function prepareUnchangedSourceCuration(
 				readAcknowledgedFacts(row.sourceFingerprintsJson).map(({ id }) => id),
 			),
 		);
-		const cited = new Set(live.flatMap((row) => row.source_memory_ids ?? []));
-		if (facts.some(({ id }) => cited.has(id) && !listed.has(id))) return true;
+		const view = acceptedView(tx, bank, live, {
+			stagedSourceIds: new Set([source.id, ...sourceIds]),
+		});
+		const said = new Set(
+			view.memories.flatMap((row) => row.source_memory_ids ?? []),
+		);
+		if (facts.some(({ id }) => said.has(id) && !listed.has(id))) return true;
 		const raw = new Map(
 			memories
 				.filter((fact) => fact.fact_type !== "observation")
