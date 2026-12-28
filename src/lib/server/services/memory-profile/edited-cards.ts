@@ -658,13 +658,15 @@ function resolveAll(
  */
 function restsOn(card: EditedCard, factIds: Iterable<string>) {
 	const ids = new Set(factIds);
-	const own = new Set(card.own.map(({ id }) => id));
-	const facts = [
-		...card.facts.filter(({ id }) => own.has(id)),
-		...editFacts(card.intent).own,
-	];
-	const alone = facts.filter(({ shared }) => !shared);
-	return (alone.length ? alone : facts).some(({ id }) => ids.has(id));
+	const recorded = editFacts(card.intent).own;
+	const shared = new Set(
+		[...card.facts, ...recorded].flatMap((fact) =>
+			fact.shared ? [fact.id] : [],
+		),
+	);
+	const own = [...card.own, ...recorded];
+	const alone = own.filter(({ id }) => !shared.has(id));
+	return (alone.length ? alone : own).some(({ id }) => ids.has(id));
 }
 
 /** A card's row id when the one it had is taken by an entry of its own. */
