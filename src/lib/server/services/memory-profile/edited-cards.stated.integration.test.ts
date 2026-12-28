@@ -274,6 +274,33 @@ describe("a fact the entry held and the saved text does not say", () => {
 	});
 });
 
+describe("a fact the card says in part, of which the judge says it does not", () => {
+	const bela: Entry = {
+		own: "Has a shed",
+		other: "Owns a cat called Bela",
+		card: "Has a big shed and a cat",
+		adds: "The shed is big",
+	};
+
+	it("leaves the page whole when its chat is deleted", async () => {
+		const c = await edited(bela, says(bela.own));
+		expect(c.page()).toEqual([bela.card, bela.other]);
+		await c.f.forget(c.second.source.id);
+		expect(c.page()).toEqual([bela.own, bela.adds].sort());
+		expect(c.isSaid("cat")).toBe(false);
+	});
+
+	it("leaves the page whole when the person removes its line", async () => {
+		const c = await edited(bela, says(bela.own));
+		c.change({ other: "" }, { forget: ["it"] });
+		expect(await c.remove(bela.other)).toMatchObject(applied);
+		expect(c.page()).toEqual([bela.own, bela.adds].sort());
+		c.f.answer(keepsEverything);
+		await c.f.say("last", "Sings", after());
+		expect(c.isSaid("cat")).toBe(false);
+	});
+});
+
 describe("the answer about an entry's facts", () => {
 	it("is asked for once, with the plan, by short ids", async () => {
 		const c = await edited(garden, says(garden.own));

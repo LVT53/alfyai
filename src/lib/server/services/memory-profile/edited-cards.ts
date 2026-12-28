@@ -566,13 +566,13 @@ const tellingWords = (text: string) => [
 
 /**
  * Whether words speak against what the judge answered of a fact, that a text
- * says it or that it does not: they have no telling word in common, or the text
- * has them all. The answer is then as good as none.
+ * says it or that it does not: they have no telling word in common, or they
+ * have one. The answer is then as good as none: a text that says a part of a
+ * fact must not go on saying it once the fact is gone.
  */
 export function isDoubtful(text: string, fact: string, isSaid: boolean) {
-	return isSaid
-		? !tellingWords(fact).some(standsIn(text))
-		: tellsAll(text, fact);
+	const telling = tellingWords(fact);
+	return !telling.length || telling.some(standsIn(text)) !== isSaid;
 }
 
 const standsIn = (text: string) => {
