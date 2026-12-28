@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { bootEngine, type EngineHarness } from "../jobs/testing/harness";
 import { type SteadyAccount, steadyAccount } from "./testing/steady-account";
 
@@ -271,4 +271,220 @@ it("stays out once an administrator set it aside", async () => {
 	for (let tick = 0; tick < 24; tick++) await c.tick();
 	expect(await aloneTries(c, "one-2")).toBe(0);
 	expect(c.jobs()).toHaveLength(1);
+});
+
+/**
+ * A message changed while Hindsight or its judge is away. The edit was sent and
+ * waited so long that the earlier version was cleaned up meanwhile, so it can
+ * not go on as an edit any more.
+ */
+describe("a message changed during an outage", () => {
+	type Away = "the judge" | "Hindsight, mid way" | "Hindsight, at the end";
+
+	const outage = async (c: SteadyAccount, who: Away) => {
+		const { NativeMemoryError } = await import("./contracts");
+		const state = { on: true };
+		const runningChat = () =>
+			c.f.db
+				.select()
+				.from(c.f.s.memoryDeliveryJobs)
+				.where(
+					and(
+						eq(c.f.s.memoryDeliveryJobs.status, "running"),
+						eq(c.f.s.memoryDeliveryJobs.kind, "source"),
+					),
+				)
+				.get();
+		let attempt = "";
+		let calls = 0;
+		const native = c.f.fetcher.getMockImplementation();
+		c.f.fetcher.mockImplementation(async (url, init) => {
+			const job = state.on && who !== "the judge" ? runningChat() : undefined;
+			if (job) {
+				if (attempt !== `${job.id}:${job.attemptCount}`) calls = 0;
+				attempt = `${job.id}:${job.attemptCount}`;
+				if (++calls > (who === "Hindsight, mid way" ? 3 : 8))
+					throw new NativeMemoryError("native_unavailable", true);
+			}
+			return (await native?.(url, init)) ?? new Response("{}");
+		});
+		const judged = c.f.model.getMockImplementation();
+		c.f.model.mockImplementation(async (prompt, payload) => {
+			if (state.on && who === "the judge" && runningChat())
+				throw new NativeMemoryError("memory_curation_unavailable", true);
+			return judged?.(prompt, payload);
+		});
+		return state;
+	};
+	/** The worker's tick, once a minute; how many it took until `done`. */
+	const minutes = async (
+		c: SteadyAccount,
+		count: number,
+		done: () => boolean = () => false,
+	) => {
+		const { coordinateBankRepairs } = await import("./bank-repair-steps");
+		const { retryDeletions } = await import("./deletion-retry");
+		const { memoryDeliveryJob, enqueueMemoryMutation } = await import(
+			"./delivery-job"
+		);
+		const queue = { kind: memoryDeliveryJob, enqueue: enqueueMemoryMutation };
+		for (let minute = 1; minute <= count; minute++) {
+			vi.setSystemTime(Date.now() + 60_000);
+			await retryDeletions(queue);
+			await coordinateBankRepairs(queue);
+			await c.f.drain();
+			if (done()) return minute;
+		}
+		return count;
+	};
+
+	it.each(
+		(
+			["the judge", "Hindsight, mid way", "Hindsight, at the end"] as const
+		).flatMap((who) => [
+			{ who, hours: 1, removed: false },
+			{ who, hours: 1, removed: true },
+			{ who, hours: 26, removed: false },
+		]),
+	)(
+		"$who away for $hours h, a part removed before: $removed",
+		async ({ who, hours, removed }) => {
+			const c = await steadyAccount(h);
+			await c.send("one", ["mug", "vase"]);
+			await c.send("two", ["lamp"]);
+			if (removed) await c.change("remove", "mug");
+			const state = await outage(c, who);
+			await c.send("one-2", ["mug", "vase", "drum"], "one");
+			await minutes(c, hours * 60);
+			// By itself it needs the judge only where something was taken away.
+			if (who === "the judge" && !removed)
+				expect(c.page()).toEqual(["drum", "lamp", "mug", "vase"]);
+			else expect(c.page()).not.toContain("drum");
+			// No try is spent on an outage, however long.
+			expect(await aloneTries(c, "one-2")).toBeLessThanOrEqual(1);
+			state.on = false;
+			const took = await minutes(
+				c,
+				120,
+				() => deliveryOf(c, "one-2").status === "succeeded",
+			);
+			expect(took).toBeLessThanOrEqual(30);
+			await minutes(c, 5);
+			expect(c.page()).toEqual([
+				"drum",
+				"lamp",
+				...(removed ? [] : ["mug"]),
+				"vase",
+			]);
+			expect(c.jobs()).toEqual([]);
+			expect(await account()).toMatchObject({ look: false, problems: [] });
+			expect(await aloneTries(c, "one-2")).toBeLessThanOrEqual(1);
+		},
+		60_000,
+	);
+});
+
+/**
+ * The same without an outage: the edit fails of its own before anything of it
+ * is recorded, and the earlier version is cleaned up.
+ */
+describe("a changed message whose edit failed of its own", () => {
+	/** Its delivery fails at this request to Hindsight, `times` runs over. */
+	const failing = async (
+		c: SteadyAccount,
+		code: string,
+		at: number,
+		times: number,
+	) => {
+		const { NativeMemoryError } = await import("./contracts");
+		const { memoryDeliveryJobs: jobs, memorySourceRevisions: sources } = c.f.s;
+		const native = c.f.fetcher.getMockImplementation();
+		const state = { runs: 0 };
+		let calls = 0;
+		let attempt = "";
+		c.f.fetcher.mockImplementation(async (url, init) => {
+			const job = c.f.db
+				.select({ id: jobs.id, count: jobs.attemptCount })
+				.from(jobs)
+				.innerJoin(sources, eq(sources.id, jobs.sourceId))
+				.where(
+					and(
+						eq(jobs.status, "running"),
+						eq(jobs.kind, "source"),
+						eq(sources.messageId, "two-2"),
+					),
+				)
+				.get();
+			if (job && state.runs < times) {
+				if (attempt !== `${job.id}:${job.count}`) calls = 0;
+				attempt = `${job.id}:${job.count}`;
+				if (++calls === at) {
+					state.runs++;
+					throw new NativeMemoryError(code, false);
+				}
+			}
+			return (await native?.(url, init)) ?? new Response("{}");
+		});
+		return state;
+	};
+	/** One entry rests on two messages, and one of them is changed. */
+	const joined = async () => {
+		const c = await steadyAccount(h);
+		await c.send("one", ["mug", "vase"]);
+		await c.send("two", ["lamp"]);
+		const { observations } = c.f.hindsight;
+		const parts = observations.filter(({ text }) => /vase|lamp/.test(text));
+		c.f.hindsight.observations = [
+			...observations.filter((entry) => !parts.includes(entry)),
+			{
+				id: "joined",
+				facts: parts.flatMap(({ facts }) => facts),
+				text: parts.map(({ text }) => text).join("; "),
+			},
+		];
+		await c.send("three", ["drum"]);
+		return c;
+	};
+
+	it.each([
+		["memory_edit_readback_mismatch", 16],
+		["memory_edit_readback_mismatch", 18],
+		["memory_edit_readback_mismatch", 20],
+		["memory_edit_readback_mismatch", 22],
+		["memory_curation_incomplete", 18],
+		["memory_dependency_context_changed", 18],
+		["memory_dependency_cleanup_incomplete", 18],
+	] as const)("%s at request %i", async (code, at) => {
+		const c = await joined();
+		const state = await failing(c, code, at, 1);
+		await c.send("two-2", ["bell"], "two");
+		expect(state.runs).toBe(1);
+		await c.wait();
+		await c.wait();
+		expect(c.page()).toEqual(["bell", "drum", "mug", "vase"]);
+		expect(c.jobs()).toEqual([]);
+		expect(await account()).toMatchObject({ look: false, problems: [] });
+	});
+
+	it("fails every time: it is left out after three tries by itself", async () => {
+		const c = await joined();
+		const state = await failing(
+			c,
+			"memory_edit_readback_mismatch",
+			8,
+			Number.POSITIVE_INFINITY,
+		);
+		await c.send("two-2", ["bell"], "two");
+		for (let day = 0; day < 8; day++) await c.wait();
+		expect(await aloneTries(c, "two-2")).toBe(3);
+		const { runs } = state;
+		for (let day = 0; day < 4; day++) await c.wait();
+		expect(state.runs).toBe(runs);
+		expect(await account()).toEqual({
+			state: "set_aside",
+			look: false,
+			problems: ["set_aside"],
+		});
+		expect(c.page()).toEqual(["drum", "mug", "vase"]);
+	});
 });
