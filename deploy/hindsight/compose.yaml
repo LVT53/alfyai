@@ -49,6 +49,10 @@ services:
       HINDSIGHT_API_LLM_BASE_URL: http://127.0.0.1:8888/ext/alfyai/inference/v1
       HINDSIGHT_API_SKIP_LLM_VERIFICATION: "true"
       HINDSIGHT_API_RETAIN_LLM_EXTRA_BODY: '{"chat_template_kwargs":{"enable_thinking":true},"max_tokens":8192}'
+      # Without a limit an answer the model cannot end runs until the gateway cuts it off,
+      # three minutes at a time and up to twelve times over, and every account waits behind
+      # it. Of 12,776 answers two were longer than this and still ended.
+      HINDSIGHT_API_CONSOLIDATION_LLM_EXTRA_BODY: '{"max_tokens":16384}'
       HINDSIGHT_API_ADMISSION_RETAIN_MAX_WAIT_MS: "1000"
     extra_hosts:
       - "host.docker.internal:host-gateway"
